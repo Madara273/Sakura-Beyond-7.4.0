@@ -1810,8 +1810,9 @@ bool cfg80211_reg_check_beaconing(struct wiphy *wiphy,
 }
 EXPORT_SYMBOL(cfg80211_reg_check_beaconing);
 
-static bool cfg80211_can_set_monitor_channel(struct cfg80211_registered_device *rdev,
-					     struct cfg80211_chan_def *chandef)
+static bool __maybe_unused
+cfg80211_can_set_monitor_channel(struct cfg80211_registered_device *rdev,
+				 struct cfg80211_chan_def *chandef)
 {
 	struct wireless_dev *wdev;
 	int radio_idx;
@@ -1847,8 +1848,11 @@ int cfg80211_set_monitor_channel(struct cfg80211_registered_device *rdev,
 {
 	if (!rdev->ops->set_monitor_channel)
 		return -EOPNOTSUPP;
-	if (!cfg80211_can_set_monitor_channel(rdev, chandef))
-		return -EBUSY;
+
+	// Always allow user to change channel, even if there is another normal
+	// virtual interface using the device.
+	//if (!cfg80211_can_set_monitor_channel(rdev, chandef))
+	//	return -EBUSY;
 
 	return rdev_set_monitor_channel(rdev, dev, chandef);
 }
