@@ -75,6 +75,7 @@ obj-$(CONFIG_SENSORS_SSC)	+= sensors_ssc.o
 obj-$(CONFIG_QCOM_GLINK_PKT)	+= glink_pkt.o
 obj-$(CONFIG_QCOM_GLINK)	+= glink_probe.o
 obj-$(CONFIG_MSM_GLINK_SSR)	+= msm_glink_ssr.o
+obj-$(CONFIG_QTI_PMIC_PON_LOG)	+= pmic-pon-log.o
 obj-$(CONFIG_QTI_PMIC_GLINK)	+= qti_pmic_glink.o
 obj-$(CONFIG_QTI_ALTMODE_GLINK)	+= altmode-glink.o
 obj-$(CONFIG_MSM_SPSS_UTILS)	+= spss_utils.o
