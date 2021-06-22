@@ -147,6 +147,7 @@ struct spmi_pmic_arb;
  * @apid_owner:		on v8: address of APID owner mapping table registers
  * @spmic:		spmi controller registered for this bus
  * @lock:		lock to synchronize accesses.
+ * @irq_lock:		lock to ensure mutual exclusion for IRQ type setting
  * @base_apid:		on v7 and v8: minimum APID associated with the
  *			particular SPMI bus instance
  * @apid_count:		on v5, v7 and v8: number of APIDs associated with the
@@ -169,6 +170,7 @@ struct spmi_pmic_arb_bus {
 	void __iomem		*apid_owner;
 	struct spmi_controller	*spmic;
 	raw_spinlock_t		lock;
+	raw_spinlock_t		irq_lock;
 	u16			base_apid;
 	int			apid_count;
 	u32			*mapping_table;
@@ -880,10 +882,12 @@ static void qpnpint_irq_unmask(struct irq_data *d)
 
 static int qpnpint_irq_set_type(struct irq_data *d, unsigned int flow_type)
 {
+	struct spmi_pmic_arb_bus *bus = irq_data_get_irq_chip_data(d);
 	struct spmi_pmic_arb_qpnpint_type type = {0};
 	struct spmi_pmic_arb_qpnpint_type mask;
 	irq_flow_handler_t flow_handler;
 	u8 irq_bit = BIT(hwirq_to_irq(d->hwirq));
+	unsigned long flags;
 	int rc;
 
 	if (flow_type & (IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING)) {
@@ -911,8 +915,10 @@ static int qpnpint_irq_set_type(struct irq_data *d, unsigned int flow_type)
 	mask.polarity_high = irq_bit;
 	mask.polarity_low = irq_bit;
 
+	raw_spin_lock_irqsave(&bus->irq_lock, flags);
 	rc = qpnpint_spmi_masked_write(d, QPNPINT_REG_SET_TYPE, &type, &mask,
 				       sizeof(type));
+	raw_spin_unlock_irqrestore(&bus->irq_lock, flags);
 	irq_set_handler_locked(d, flow_handler);
 
 	return rc;
@@ -1982,6 +1988,7 @@ static int spmi_pmic_arb_bus_init(struct platform_device *pdev,
 	pmic_arb->buses[bus_index] = bus;
 
 	raw_spin_lock_init(&bus->lock);
+	raw_spin_lock_init(&bus->irq_lock);
 
 	bus->ppid_to_apid = devm_kcalloc(dev, PMIC_ARB_MAX_PPID,
 					 sizeof(*bus->ppid_to_apid),
