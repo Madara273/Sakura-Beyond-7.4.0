@@ -279,6 +279,21 @@ u64 cpu_logical_map(unsigned int cpu)
 }
 EXPORT_SYMBOL_GPL(cpu_logical_map);
 
+static int __init androidboot_startupmode(char *p)
+{
+	char *offset_addr;
+
+	if (!p || strcmp(p, "usb_charger"))
+		return 0;
+
+	offset_addr = strstr(boot_command_line, "androidboot.mode=normal");
+	if (offset_addr)
+		memset(offset_addr, ' ', strlen("androidboot.mode=normal"));
+
+	return 0;
+}
+early_param("androidboot.startupmode", androidboot_startupmode);
+
 #define ANDROID_TASK_STRUCT_VENDOR_SIZE_MAX 512
 
 static u8 android_init_task_vendor_data_pad[ANDROID_TASK_STRUCT_VENDOR_SIZE_MAX]
