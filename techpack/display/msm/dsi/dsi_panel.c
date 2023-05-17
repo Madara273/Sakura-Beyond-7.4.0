@@ -5462,6 +5462,15 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 	if (!panel->panel_initialized)
 		goto exit;
 
+	/*
+	 * LP2 is often entered without LP1 before it, and then the regulator
+	 * would stay in NORMAL mode for the whole time of the doze.
+	 */
+	if (dsi_panel_is_type_oled(panel) &&
+	    panel->power_mode != SDE_MODE_DPMS_LP1)
+		dsi_pwr_panel_regulator_mode_set(&panel->power_info,
+			"ibb", REGULATOR_MODE_IDLE);
+
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_LP2);
 	if (rc)
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_LP2 cmd, rc=%d\n",
@@ -5469,6 +5478,7 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 #ifdef OPLUS_BUG_STABILITY
 	set_oplus_display_power_status(OPLUS_DISPLAY_POWER_DOZE_SUSPEND);
 #endif
+	panel->need_power_on_backlight = true;
 exit:
 	mutex_unlock(&panel->panel_lock);
 	return rc;
