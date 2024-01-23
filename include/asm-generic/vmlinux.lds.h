@@ -375,6 +375,8 @@
 	*(.ref.data)							\
 	*(.data..shared_aligned) /* percpu related */			\
 	*(.data..unlikely)						\
+	/* list walked by the OnePlus wireless charger */		\
+	*(.oplus_wls_chg_fw.data)					\
 	__start_once = .;						\
 	*(.data..once)							\
 	__end_once = .;							\
