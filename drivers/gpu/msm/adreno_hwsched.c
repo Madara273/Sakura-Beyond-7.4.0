@@ -1329,6 +1329,16 @@ done:
 	adreno_hwsched_init_replay(hwsched);
 }
 
+void adreno_hwsched_clear_fault(struct adreno_device *adreno_dev)
+{
+	struct adreno_hwsched *hwsched = to_hwsched(adreno_dev);
+
+	atomic_set(&hwsched->fault, 0);
+
+	/* make sure other CPUs see the update */
+	smp_wmb();
+}
+
 static void adreno_hwsched_recovery(struct adreno_device *adreno_dev)
 {
 	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
