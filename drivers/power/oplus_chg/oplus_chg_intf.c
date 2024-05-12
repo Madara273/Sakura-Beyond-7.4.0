@@ -1557,7 +1557,11 @@ static int oplus_chg_intf_batt_get_prop(struct oplus_chg_mod *ocm,
 		pval->intval = chip->ui_soc * chip->batt_capacity_mah * 1000 / 100;
 		break;
 	case OPLUS_CHG_PROP_CHARGE_FULL_DESIGN:
-		pval->intval = chip->batt_fcc * 1000;
+		rc = oplus_gauge_get_design_capacity();
+		if (rc < 0)
+			pval->intval = -ENODATA;
+		else
+			pval->intval = rc * 1000 * chip->vbatt_num;
 		break;
 	case OPLUS_CHG_PROP_CHARGE_FULL:
 		pval->intval = chip->batt_fcc * 1000;
