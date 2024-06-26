@@ -576,8 +576,10 @@ static int32_t cam_handle_mem_ptr(uint64_t handle, struct cam_sensor_ctrl_t *s_c
 
 	for (i = 0; i < pkt->num_cmd_buf; i++) {
 		rc = cam_packet_util_validate_cmd_desc(&cmd_desc[i]);
-		if (rc)
+		if (rc) {
+			cam_mem_put_cpu_buf(handle);
 			return rc;
+		}
 
 		if (!(cmd_desc[i].length))
 			continue;
