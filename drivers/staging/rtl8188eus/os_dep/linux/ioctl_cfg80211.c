@@ -17,6 +17,10 @@
 #include <drv_types.h>
 #include <hal_data.h>
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 2, 0))
+# include "linux/istring.h"
+#endif
+
 #ifdef CONFIG_IOCTL_CFG80211
 
 #ifndef DBG_RTW_CFG80211_STA_PARAM
@@ -1662,7 +1666,12 @@ exit:
 	return ret;
 }
 
-static int cfg80211_rtw_add_key(struct wiphy *wiphy, struct net_device *ndev
+static int cfg80211_rtw_add_key(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	, struct wireless_dev *wdev
+#else
+	, struct net_device *ndev
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 	, int key
 #endif
@@ -1672,6 +1681,9 @@ static int cfg80211_rtw_add_key(struct wiphy *wiphy, struct net_device *ndev
 #endif
 	, const u8 *mac_addr, struct key_params *params)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 	char *alg_name;
 	u32 param_len;
 	struct ieee_param *param = NULL;
@@ -1810,7 +1822,11 @@ addkey_end:
 }
 
 static int cfg80211_rtw_get_key(struct wiphy *wiphy
-								,struct net_device *ndev
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+								, struct wireless_dev *wdev
+#else
+								, struct net_device *ndev
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 								,int value
 #endif
@@ -1832,6 +1848,10 @@ static int cfg80211_rtw_get_key(struct wiphy *wiphy
 #endif
 #define GET_KEY_PARAM_FMT_E ", addr=%pM"
 #define GET_KEY_PARAM_ARG_E , mac_addr
+
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 
 	_adapter *adapter = (_adapter *)rtw_netdev_priv(ndev);
 	struct security_priv *sec = &adapter->securitypriv;
@@ -1978,7 +1998,12 @@ exit:
 	return ret;
 }
 
-static int cfg80211_rtw_del_key(struct wiphy *wiphy, struct net_device *ndev
+static int cfg80211_rtw_del_key(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+								, struct wireless_dev *wdev
+#else
+								, struct net_device *ndev
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 								,int value
 #endif
@@ -1991,6 +2016,9 @@ static int cfg80211_rtw_del_key(struct wiphy *wiphy, struct net_device *ndev
 								,const u8 *mac_addr)
 #endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 	_adapter *padapter = (_adapter *)rtw_netdev_priv(ndev);
 	struct security_priv *psecuritypriv = &padapter->securitypriv;
 
@@ -2057,8 +2085,12 @@ static int cfg80211_rtw_set_default_key(struct wiphy *wiphy
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 30))
-int cfg80211_rtw_set_default_mgmt_key(struct wiphy *wiphy,
-									  struct net_device *ndev
+int cfg80211_rtw_set_default_mgmt_key(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+										, struct wireless_dev *wdev
+#else
+										, struct net_device *ndev
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 									  ,int value
 #endif									  
@@ -2066,6 +2098,10 @@ int cfg80211_rtw_set_default_mgmt_key(struct wiphy *wiphy,
 {
 #define SET_DEF_KEY_PARAM_FMT " key_index=%d"
 #define SET_DEF_KEY_PARAM_ARG , key_index
+
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 
 	RTW_INFO(FUNC_NDEV_FMT
 		SET_DEF_KEY_PARAM_FMT
@@ -2207,15 +2243,22 @@ static void rtw_cfg80211_fill_mesh_only_sta_info(struct mesh_plink_ent *plink, s
 }
 #endif /* CONFIG_RTW_MESH */
 
-static int cfg80211_rtw_get_station(struct wiphy *wiphy,
-	struct net_device *ndev,
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
-	u8 *mac,
+static int cfg80211_rtw_get_station(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	, struct wireless_dev *wdev
 #else
-	const u8 *mac,
+	, struct net_device *ndev
 #endif
-	struct station_info *sinfo)
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+	, u8 *mac
+#else
+	, const u8 *mac
+#endif
+	, struct station_info *sinfo)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 	int ret = 0;
 	_adapter *padapter = (_adapter *)rtw_netdev_priv(ndev);
 	struct mlme_priv *pmlmepriv = &padapter->mlmepriv;
@@ -3113,7 +3156,13 @@ exit:
 
 }
 
-static int cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, u32 changed)
+static int cfg80211_rtw_set_wiphy_params(
+	struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+	, int radio_idx
+#endif
+	, u32 changed
+)
 {
 #if 0
 	struct iwm_priv *iwm = wiphy_to_iwm(wiphy);
@@ -3954,15 +4003,20 @@ static int cfg80211_rtw_disconnect(struct wiphy *wiphy, struct net_device *ndev,
 	return 0;
 }
 
-static int cfg80211_rtw_set_txpower(struct wiphy *wiphy,
+static int cfg80211_rtw_set_txpower(
+	struct wiphy *wiphy
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0))
-	struct wireless_dev *wdev,
+	, struct wireless_dev *wdev
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+	, int radio_idx
 #endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 36)) || defined(COMPAT_KERNEL_RELEASE)
-	enum nl80211_tx_power_setting type, int mbm)
+	, enum nl80211_tx_power_setting type, int mbm
 #else
-	enum tx_power_setting type, int dbm)
+	, enum tx_power_setting type, int dbm
 #endif
+	)
 {
 
 _adapter *padapter = wiphy_to_adapter(wiphy);
@@ -4014,11 +4068,19 @@ if(type == NL80211_TX_POWER_FIXED) {
 	return 0;
 }
 
-static int cfg80211_rtw_get_txpower(struct wiphy *wiphy,
+static int cfg80211_rtw_get_txpower(
+	struct wiphy *wiphy
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0))
-	struct wireless_dev *wdev,
+	, struct wireless_dev *wdev
 #endif
-	int *dbm)
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+	, int radio_idx
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 14, 0))
+  , unsigned int link_id
+#endif
+	, int *dbm
+)
 {
 	_adapter *padapter = wiphy_to_adapter(wiphy);
 	HAL_DATA_TYPE *pHalData = GET_HAL_DATA(padapter);
@@ -4183,7 +4245,16 @@ void rtw_cfg80211_indicate_sta_assoc(_adapter *padapter, u8 *pmgmt_frame, uint f
 		sinfo.filled = STATION_INFO_ASSOC_REQ_IES;
 		sinfo.assoc_req_ies = pmgmt_frame + WLAN_HDR_A3_LEN + ie_offset;
 		sinfo.assoc_req_ies_len = frame_len - WLAN_HDR_A3_LEN - ie_offset;
-		cfg80211_new_sta(ndev, get_addr2_ptr(pmgmt_frame), &sinfo, GFP_ATOMIC);
+		cfg80211_new_sta(
+			#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+			pwdev,
+			#else
+			ndev,
+			#endif
+			get_addr2_ptr(pmgmt_frame),
+			&sinfo,
+			GFP_ATOMIC
+		);
 	}
 #else /* defined(RTW_USE_CFG80211_STA_EVENT) */
 	channel = pmlmeext->cur_channel;
@@ -4227,7 +4298,15 @@ void rtw_cfg80211_indicate_sta_disassoc(_adapter *padapter, const u8 *da, unsign
 	RTW_INFO(FUNC_ADPT_FMT"\n", FUNC_ADPT_ARG(padapter));
 
 #if defined(RTW_USE_CFG80211_STA_EVENT) || defined(COMPAT_KERNEL_RELEASE)
-	cfg80211_del_sta(ndev, da, GFP_ATOMIC);
+	cfg80211_del_sta(
+		#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+		wdev,
+		#else
+		ndev,
+		#endif
+		da,
+		GFP_ATOMIC
+	);
 #else /* defined(RTW_USE_CFG80211_STA_EVENT) */
 	channel = pmlmeext->cur_channel;
 	freq = rtw_ch2freq(channel);
@@ -5141,14 +5220,22 @@ void dump_station_parameters(void *sel, struct wiphy *wiphy, const struct statio
 #endif /* DBG_RTW_CFG80211_STA_PARAM */
 }
 
-static int	cfg80211_rtw_add_station(struct wiphy *wiphy, struct net_device *ndev,
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
-	u8 *mac,
+static int	cfg80211_rtw_add_station(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	, struct wireless_dev *wdev
 #else
-	const u8 *mac,
+	, struct net_device *ndev
 #endif
-	struct station_parameters *params)
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+	, u8 *mac
+#else
+	, const u8 *mac
+#endif
+	, struct station_parameters *params)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 	int ret = 0;
 	_adapter *padapter = (_adapter *)rtw_netdev_priv(ndev);
 	struct sta_priv *pstapriv = &padapter->stapriv;
@@ -5272,7 +5359,16 @@ release_plink_ctl:
 
 			/* indicate new sta */
 			_rtw_memset(&sinfo, 0, sizeof(sinfo));
-			cfg80211_new_sta(ndev, mac, &sinfo, GFP_ATOMIC);
+			cfg80211_new_sta(
+				#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+				wdev,
+				#else
+				ndev,
+				#endif
+				mac,
+				&sinfo,
+				GFP_ATOMIC
+			);
 		}
 		goto exit;
 	}
@@ -5294,16 +5390,24 @@ exit:
 	return ret;
 }
 
-static int	cfg80211_rtw_del_station(struct wiphy *wiphy, struct net_device *ndev,
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
-	u8 *mac
-#elif (LINUX_VERSION_CODE < KERNEL_VERSION(3, 19, 0))
-	const u8 *mac
+static int	cfg80211_rtw_del_station(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	, struct wireless_dev *wdev
 #else
-	struct station_del_parameters *params
+	, struct net_device *ndev
+#endif
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+	, u8 *mac
+#elif (LINUX_VERSION_CODE < KERNEL_VERSION(3, 19, 0))
+	, const u8 *mac
+#else
+	, struct station_del_parameters *params
 #endif
 )
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 	int ret = 0;
 	_irqL irqL;
 	_list	*phead, *plist;
@@ -5400,14 +5504,22 @@ static int	cfg80211_rtw_del_station(struct wiphy *wiphy, struct net_device *ndev
 
 }
 
-static int	cfg80211_rtw_change_station(struct wiphy *wiphy, struct net_device *ndev,
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
-	u8 *mac,
+static int	cfg80211_rtw_change_station(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	, struct wireless_dev *wdev
 #else
-	const u8 *mac,
+	, struct net_device *ndev
 #endif
-	struct station_parameters *params)
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+	, u8 *mac
+#else
+	, const u8 *mac
+#endif
+	, struct station_parameters *params)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 	_adapter *adapter = (_adapter *)rtw_netdev_priv(ndev);
 	struct sta_priv *stapriv = &adapter->stapriv;
 	struct sta_info *sta = NULL;
@@ -5517,10 +5629,18 @@ struct sta_info *rtw_sta_info_get_by_idx(struct sta_priv *pstapriv, const int id
 	return psta;
 }
 
-static int	cfg80211_rtw_dump_station(struct wiphy *wiphy, struct net_device *ndev,
-		int idx, u8 *mac, struct station_info *sinfo)
+static int	cfg80211_rtw_dump_station(struct wiphy *wiphy
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+		, struct wireless_dev *wdev
+#else
+		, struct net_device *ndev
+#endif
+		, int idx, u8 *mac, struct station_info *sinfo)
 {
 #define DBG_DUMP_STATION 0
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *ndev = wdev->netdev;
+#endif
 
 	int ret = 0;
 	_irqL irqL;
@@ -5584,7 +5704,8 @@ exit:
 	return ret;
 }
 
-static int	cfg80211_rtw_change_bss(struct wiphy *wiphy, struct net_device *ndev,
+static int	cfg80211_rtw_change_bss(struct wiphy *wiphy,
+		struct net_device *ndev,
 		struct bss_parameters *params)
 {
 	u8 i;
@@ -6288,17 +6409,26 @@ inline s32 rtw_cfg80211_get_last_ro_ch_passing_ms(_adapter *adapter)
 	return rtw_get_passing_time_ms(adapter->cfg80211_wdinfo.last_ro_ch_time);
 }
 
-static s32 cfg80211_rtw_remain_on_channel(struct wiphy *wiphy,
+static s32 cfg80211_rtw_remain_on_channel(struct wiphy *wiphy
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 6, 0))
-	struct wireless_dev *wdev,
+	, struct wireless_dev *wdev
 #else
-	struct net_device *ndev,
+	, struct net_device *ndev
 #endif
-	struct ieee80211_channel *channel,
+	, struct ieee80211_channel *channel
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 8, 0))
-	enum nl80211_channel_type channel_type,
+	, enum nl80211_channel_type channel_type
 #endif
-	unsigned int duration, u64 *cookie)
+	, unsigned int duration
+	, u64
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(7, 3, 0))
+		*
+#endif
+		__cookie
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 2, 0))
+	, const u8* rx_addr
+#endif
+)
 {
 	s32 err = 0;
 	u8 remain_ch = (u8) ieee80211_frequency_to_channel(channel->center_freq);
@@ -6309,6 +6439,13 @@ static s32 cfg80211_rtw_remain_on_channel(struct wiphy *wiphy,
 	struct wifidirect_info *pwdinfo;
 	struct cfg80211_wifidirect_info *pcfg80211_wdinfo;
 	u8 is_p2p_find = _FALSE;
+	u64* cookie = NULL;
+
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(7, 3, 0))
+	cookie = __cookie;
+#else
+	cookie = &__cookie;
+#endif
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 6, 0))
 	#if defined(RTW_DEDICATED_P2P_DEVICE)
@@ -6892,7 +7029,11 @@ static int cfg80211_rtw_mgmt_tx(struct wiphy *wiphy,
 #else
 	struct cfg80211_mgmt_tx_params *params,
 #endif
-	u64 *cookie)
+	u64
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(7, 3, 0))
+	*
+#endif
+	__cookie)
 {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0)) || defined(COMPAT_KERNEL_RELEASE)
 	struct ieee80211_channel *chan = params->chan;
@@ -6928,6 +7069,13 @@ static int cfg80211_rtw_mgmt_tx(struct wiphy *wiphy,
 	struct dvobj_priv *dvobj;
 	struct rtw_wdev_priv *pwdev_priv;
 	struct rf_ctl_t *rfctl;
+	u64* cookie = NULL;
+
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(7, 3, 0))
+	cookie = __cookie;
+#else
+	cookie = &__cookie;
+#endif
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 6, 0))
 	#if defined(RTW_DEDICATED_P2P_DEVICE)
