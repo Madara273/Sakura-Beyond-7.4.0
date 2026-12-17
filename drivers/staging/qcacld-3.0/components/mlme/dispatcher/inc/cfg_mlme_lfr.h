@@ -2690,7 +2690,7 @@ enum roam_bg_scan {
  * enable_self_bss_roam - enable/disable roaming to self bss
  * @Min: 0
  * @Max: 1
- * @Default: 1
+ * @Default: 0
  *
  * This INI is used to enable/disable roaming to already connected BSSID
  *
@@ -2704,7 +2704,7 @@ enum roam_bg_scan {
  */
 #define CFG_LFR3_ENABLE_SELF_BSS_ROAM CFG_INI_BOOL( \
 	"enable_self_bss_roam", \
-	1, \
+	0, \
 	"enable self bss roam")
 
 /*

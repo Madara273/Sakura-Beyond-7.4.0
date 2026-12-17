@@ -575,7 +575,7 @@ int cnss_pci_get_iommu_addr(struct cnss_pci_data *pci_priv,
 	const u32 *end;
 	int size;
 
-	of_node = of_find_node_by_name(pci_dev->dev.of_node,
+	of_node = of_find_node_by_name(of_node_get(pci_dev->dev.of_node),
 				       "cnss_pci0_iommu_region_partition");
 	if (!of_node)
 		return -EINVAL;
@@ -602,6 +602,10 @@ int cnss_pci_get_iommu_addr(struct cnss_pci_data *pci_priv,
 
 		maps = of_translate_dma_region(pci_dev->dev.of_node, maps,
 					       &iova, &length);
+		if (!maps || !length) {
+			of_node_put(of_node);
+			return -EINVAL;
+		}
 
 		/*
 		 * Assuming a single contiguous DMA address range
@@ -655,10 +659,14 @@ int cnss_pci_init_smmu(struct cnss_pci_data *pci_priv)
 	ret = of_property_read_string(of_node, "qcom,iommu-dma",
 				      &iommu_dma_type);
 	if (!ret && !strcmp("fastmap", iommu_dma_type)) {
+		if (!pci_priv->iommu_domain) {
+			cnss_pr_err("No IOMMU domain for fastmap\n");
+			of_node_put(of_node);
+			return -ENODEV;
+		}
+
 		cnss_pr_dbg("Enabling SMMU S1 stage\n");
 		pci_priv->smmu_s1_enable = true;
-		cnss_register_iommu_fault_handler(pci_priv);
-		cnss_register_iommu_fault_handler_irq(pci_priv);
 	}
 
 	ret = cnss_pci_get_iommu_addr(pci_priv, of_node);
@@ -671,6 +679,11 @@ int cnss_pci_init_smmu(struct cnss_pci_data *pci_priv)
 	cnss_pr_dbg("smmu_iova_start: %pa, smmu_iova_len: 0x%zx\n",
 		    &pci_priv->smmu_iova_start,
 		    pci_priv->smmu_iova_len);
+
+	if (pci_priv->smmu_s1_enable) {
+		cnss_register_iommu_fault_handler(pci_priv);
+		cnss_register_iommu_fault_handler_irq(pci_priv);
+	}
 
 	res = platform_get_resource_byname(plat_priv->plat_dev, IORESOURCE_MEM,
 					   "smmu_iova_ipa");

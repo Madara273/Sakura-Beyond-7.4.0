@@ -24,7 +24,7 @@
 #include "pci_platform.h"
 #include "reg.h"
 #include "genl.h"
-#include "cnss2.h"
+#include <net/cnss2.h>
 
 #define PCI_LINK_UP			1
 #define PCI_LINK_DOWN			0
@@ -7979,8 +7979,7 @@ static char *cnss_mhi_notify_status_to_str(enum mhi_callback status)
 		return "FATAL_ERROR";
 	case MHI_CB_EE_MISSION_MODE:
 		return "MISSION_MODE";
-#if IS_ENABLED(CONFIG_MHI_BUS_MISC) && \
-(LINUX_VERSION_CODE < KERNEL_VERSION(6, 2, 0))
+#if IS_ENABLED(CONFIG_MHI_BUS_MISC)
 	case MHI_CB_FALLBACK_IMG:
 		return "FW_FALLBACK";
 #endif
@@ -8139,8 +8138,7 @@ static void cnss_mhi_notify_status(struct mhi_controller *mhi_ctrl,
 		cnss_pci_update_status(pci_priv, CNSS_FW_DOWN);
 		cnss_reason = CNSS_REASON_RDDM;
 		break;
-#if IS_ENABLED(CONFIG_MHI_BUS_MISC) && \
-(LINUX_VERSION_CODE < KERNEL_VERSION(6, 2, 0))
+#if IS_ENABLED(CONFIG_MHI_BUS_MISC)
 	case MHI_CB_FALLBACK_IMG:
 		plat_priv->use_fw_path_with_prefix = false;
 		cnss_pci_update_fw_name(pci_priv);
@@ -8391,9 +8389,7 @@ static bool cnss_is_tme_supported(struct cnss_pci_data *pci_priv)
 static void cnss_mhi_misc_init(struct cnss_pci_data *pci_priv,
 			       struct mhi_controller *mhi_ctrl)
 {
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 2, 0))
 	mhi_ctrl->fallback_fw_image = pci_priv->plat_priv->fw_fallback_name;
-#endif
 	mhi_ctrl->runtime_get_sync = cnss_mhi_pm_runtime_get_sync;
 	mhi_ctrl->runtime_put_autosuspend = cnss_mhi_pm_runtime_put_autosuspend;
 	mhi_ctrl->tme_supported_image = cnss_is_tme_supported(pci_priv);

@@ -31,7 +31,7 @@
 #include <linux/component.h>
 
 #include "cnss_plat_ipc_qmi.h"
-#include "cnss_utils.h"
+#include <net/cnss_utils.h>
 #include "main.h"
 #include "bus.h"
 #include "debug.h"
@@ -179,7 +179,7 @@ static unsigned int cnssprobestate = 0;
 
 bool cnss_check_driver_loading_allowed(void)
 {
-	return cnss_allow_driver_loading;
+	return READ_ONCE(cnss_allow_driver_loading);
 }
 
 #ifdef CONFIG_CNSS_SUPPORT_DUAL_DEV
@@ -299,8 +299,16 @@ struct cnss_plat_data *cnss_get_plat_priv_by_rc_num(int rc_num)
 static inline int
 cnss_get_qrtr_node_id(struct cnss_plat_data *plat_priv)
 {
-	return of_property_read_u32(plat_priv->dev_node,
-		"qcom,qrtr_node_id", &plat_priv->qrtr_node_id);
+	struct device *dev;
+	struct device_node *dt_node;
+
+	if (!plat_priv || !plat_priv->plat_dev)
+		return -EINVAL;
+
+	dev = &plat_priv->plat_dev->dev;
+	dt_node = (plat_priv->dev_node ? plat_priv->dev_node : dev->of_node);
+	return of_property_read_u32(dt_node, "qcom,qrtr_node_id",
+				    &plat_priv->qrtr_node_id);
 }
 
 void cnss_get_qrtr_info(struct cnss_plat_data *plat_priv)
@@ -1486,8 +1494,10 @@ static int cnss_fw_ready_hdlr(struct cnss_plat_data *plat_priv)
 						    CNSS_WALTEST);
 	} else if (test_bit(CNSS_IN_COLD_BOOT_CAL, &plat_priv->driver_state)) {
 		cnss_request_antenna_sharing(plat_priv);
-		cnss_cal_file_download_to_mem(plat_priv, &cal_file_size);
-		cnss_wlfw_cal_report_req_send_sync(plat_priv, cal_file_size);
+		if (plat_priv->cbc_file_download &&
+		    !cnss_cal_file_download_to_mem(plat_priv, &cal_file_size) &&
+		    cal_file_size)
+			cnss_wlfw_cal_report_req_send_sync(plat_priv, cal_file_size);
 		plat_priv->cal_time = jiffies;
 		ret = cnss_wlfw_wlan_mode_send_sync(plat_priv,
 						    CNSS_CALIBRATION);
@@ -7810,6 +7820,10 @@ static void cnss_vendor_wonder_dev_remove(void)
 	wonder_priv_data = NULL;
 }
 
+static bool defer_qca6490_probe;
+module_param(defer_qca6490_probe, bool, 0600);
+MODULE_PARM_DESC(defer_qca6490_probe, "Hold QCA6490 until manual platform bind");
+
 static int cnss_probe(struct platform_device *plat_dev)
 {
 	int ret = 0;
@@ -7827,6 +7841,10 @@ static int cnss_probe(struct platform_device *plat_dev)
 	}
 
 	device_id = of_id->data;
+	if (device_id->driver_data == QCA6490_DEVICE_ID &&
+	    READ_ONCE(defer_qca6490_probe))
+		return -ENODEV;
+
 	if (device_id->driver_data == DIRECT_LINK_DEVICE_ID) {
 		cnss_pr_info("cnss direct link device probed!\n");
 		return 0;
@@ -7854,6 +7872,9 @@ static int cnss_probe(struct platform_device *plat_dev)
 	plat_priv->plat_dev = plat_dev;
 	plat_priv->dev_node = NULL;
 	plat_priv->device_id = device_id->driver_data;
+	plat_priv->recovery_enabled =
+		of_property_read_bool(plat_dev->dev.of_node,
+				      "qcom,enable-wlan-fw-recovery");
 	plat_priv->dt_type = cnss_dt_type(plat_priv);
 	cnss_pr_info("Device id: 0x%lx\n", plat_priv->device_id);
 	cnss_pr_dbg("Probing platform driver from dt type: %d\n",
@@ -8154,19 +8175,7 @@ static struct platform_driver cnss_platform_driver = {
 	},
 };
 
-static bool cnss_check_compatible_node(void)
-{
-	struct device_node *dn = NULL;
 
-	for_each_matching_node(dn, cnss_of_match_table) {
-		if (of_device_is_available(dn)) {
-			cnss_allow_driver_loading = true;
-			return true;
-		}
-	}
-
-	return false;
-}
 
 /**
  * cnss_is_valid_dt_node_found - Check if valid device tree node present
@@ -8176,20 +8185,7 @@ static bool cnss_check_compatible_node(void)
  *
  * Return: true if valid device tree node found, false if not found
  */
-static bool cnss_is_valid_dt_node_found(void)
-{
-	struct device_node *dn = NULL;
 
-	for_each_matching_node(dn, cnss_of_match_table) {
-		if (of_device_is_available(dn))
-			break;
-	}
-
-	if (dn)
-		return true;
-
-	return false;
-}
 
 #ifdef OPLUS_FEATURE_WIFI_DCS_SWITCH
 //Add for wifi switch monitor
@@ -8218,31 +8214,45 @@ static void icnss_create_device_id_kobj(void)
 #endif /* OPLUS_FEATURE_WIFI_FTM */
 static int __init cnss_initialize(void)
 {
-	int ret = 0;
+	struct device_node *node;
+	int ret;
 
-	if (!cnss_is_valid_dt_node_found())
+	for_each_matching_node(node, cnss_of_match_table) {
+		if (of_device_is_available(node))
+			break;
+	}
+	if (!node)
 		return -ENODEV;
 
-	if (!cnss_check_compatible_node())
+	pr_info("cnss2: matched %pOF\n", node);
+	of_node_put(node);
+	cnss_init_plat_env_count();
+
+	ret = cnss_debug_init();
+	if (ret)
 		return ret;
 
-	cnss_debug_init();
-	ret = platform_driver_register(&cnss_platform_driver);
-	if (ret)
-		cnss_debug_deinit();
-
 	ret = cnss_genl_init();
-	if (ret < 0)
-		cnss_pr_err("CNSS genl init failed %d\n", ret);
+	if (ret)
+		goto deinit_debug;
 
-	cnss_init_plat_env_count();
+	WRITE_ONCE(cnss_allow_driver_loading, true);
+	ret = platform_driver_register(&cnss_platform_driver);
+	if (!ret)
+		return 0;
+
+	WRITE_ONCE(cnss_allow_driver_loading, false);
+	cnss_genl_exit();
+deinit_debug:
+	cnss_debug_deinit();
 	return ret;
 }
 
 static void __exit cnss_exit(void)
 {
-	cnss_genl_exit();
+	WRITE_ONCE(cnss_allow_driver_loading, false);
 	platform_driver_unregister(&cnss_platform_driver);
+	cnss_genl_exit();
 	cnss_debug_deinit();
 }
 

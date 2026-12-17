@@ -564,7 +564,7 @@ void *wcnss_prealloc_get(size_t size)
 {
 
 	void *mem = NULL;
-	gfp_t gfp_mask = __GFP_ZERO;
+	gfp_t gfp_mask = __GFP_NOWARN;
 	unsigned long irq_flags;
 	int i;
 	int ret = 0;
@@ -575,7 +575,7 @@ void *wcnss_prealloc_get(size_t size)
 	if (in_interrupt() || !preemptible() || rcu_preempt_depth())
 		gfp_mask |= GFP_ATOMIC;
 	else
-		gfp_mask |= GFP_KERNEL;
+		gfp_mask |= GFP_KERNEL & ~__GFP_DIRECT_RECLAIM;
 
 	if (size > cnss_pool_alloc_threshold()) {
 
@@ -605,8 +605,8 @@ void *wcnss_prealloc_get(size_t size)
 	}
 
 	if (!mem && size > cnss_pool_alloc_threshold()) {
-		pr_err("cnss_prealloc: not available for size %zu, flag %x\n",
-		       size, gfp_mask);
+		pr_debug_ratelimited("cnss_prealloc: not available for size %zu, flag %x\n",
+				     size, gfp_mask);
 	}
 
 	return mem;
