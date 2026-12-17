@@ -1,12 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+ccflags-y += -Wmissing-prototypes
+
+ccflags-y += -I$(WLAN_PLATFORM_ROOT)/cnss_utils
+ccflags-y += -I$(WLAN_PLATFORM_ROOT)/inc
+
+ifeq ($(CONFIG_CNSS_HW_SECURE_DISABLE), y)
+ccflags-y += -I$(srctree)/drivers/soc/qcom/securemsm/smcinvoke/
+ccflags-y += -I$(srctree)/drivers/soc/qcom/securemsm/linux/
+ccflags-y += -I$(srctree)/drivers/soc/qcom/securemsm/include/linux/
+ccflags-y += -I$(srctree)/drivers/soc/qcom/securemsm/include/uapi/linux/
+endif
+
 obj-$(CONFIG_CNSS2) += cnss2.o
 
-ccflags-y += -I$(srctree)/drivers/net/wireless/cnss_utils/
 cnss2-y := main.o
 cnss2-y += bus.o
 cnss2-y += debug.o
 cnss2-y += pci.o
 cnss2-y += power.o
 cnss2-y += genl.o
-cnss2-$(CONFIG_CNSS2_QMI) += qmi.o coexistence_service_v01.o ip_multimedia_subsystem_private_service_v01.o
+cnss2-$(CONFIG_PCI_MSM) += pci_qcom.o
+cnss2-$(CONFIG_PCIE_QCOM_ECAM) += pci_qcom_ecam.o
+cnss2-$(CONFIG_CNSS2_QMI) += qmi.o coexistence_service_v01.o
