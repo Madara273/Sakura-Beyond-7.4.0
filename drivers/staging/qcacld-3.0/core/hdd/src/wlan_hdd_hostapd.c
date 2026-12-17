@@ -1325,7 +1325,7 @@ static uint16_t wlan_hdd_get_link_id_from_sta_ctx(
 
 #else
 static inline
-static QDF_STATUS wlan_hdd_get_standby_channel(struct wlan_hdd_link_info *link_info,
+QDF_STATUS wlan_hdd_get_standby_channel(struct wlan_hdd_link_info *link_info,
 					struct wlan_channel *chan)
 {
 	return QDF_STATUS_E_INVAL;
