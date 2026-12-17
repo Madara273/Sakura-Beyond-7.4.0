@@ -277,7 +277,7 @@ void hal_rx_proc_phyrx_other_receive_info_tlv_6490(void *rx_tlv_hdr,
 static void hal_rx_dump_msdu_start_tlv_6490(void *pkttlvs, uint8_t dbg_level)
 {
 	struct rx_pkt_tlvs *pkt_tlvs = (struct rx_pkt_tlvs *)pkttlvs;
-	struct rx_msdu_start *msdu_start =
+	struct rx_msdu_start *msdu_start __maybe_unused =
 					&pkt_tlvs->msdu_start_tlv.rx_msdu_start;
 
 	__QDF_TRACE_RL(dbg_level, QDF_MODULE_ID_DP,
@@ -357,7 +357,8 @@ static void hal_rx_dump_msdu_end_tlv_6490(void *pkttlvs,
 					  uint8_t dbg_level)
 {
 	struct rx_pkt_tlvs *pkt_tlvs = (struct rx_pkt_tlvs *)pkttlvs;
-	struct rx_msdu_end *msdu_end = &pkt_tlvs->msdu_end_tlv.rx_msdu_end;
+	struct rx_msdu_end *msdu_end __maybe_unused =
+					&pkt_tlvs->msdu_end_tlv.rx_msdu_end;
 
 	__QDF_TRACE_RL(dbg_level, QDF_MODULE_ID_DP,
 		       "rx_msdu_end tlv (1/3) - "

@@ -44,7 +44,7 @@
 #endif
 #include <linux/iommu.h>
 #include "qmi.h"
-#include "cnss_prealloc.h"
+#include <net/cnss_prealloc.h>
 #include "cnss_common.h"
 #include <linux/pm_runtime.h>
 #if IS_ENABLED(CONFIG_PCIE_QCOM_ECAM)

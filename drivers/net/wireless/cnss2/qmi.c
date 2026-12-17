@@ -4,7 +4,9 @@
  * Copyright (c) 2021-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/etherdevice.h>
 #include <linux/module.h>
+#include <net/cnss_utils.h>
 #include <linux/soc/qcom/qmi.h>
 #include <linux/vmalloc.h>
 
@@ -21,6 +23,7 @@
 
 #define WLFW_SERVICE_INS_ID_V01		1
 #define WLFW_CLIENT_ID			0x4b4e454c
+#define WLFW_QMI_ERR_INVALID_MSG_ID	57
 #define BDF_FILE_NAME_PREFIX		"bdwlan"
 #define ELF_BDF_FILE_NAME		"bdwlan.elf"
 #define ELF_BDF_FILE_NAME_GF		"bdwlang.elf"
@@ -165,6 +168,10 @@ static int qmi_send_wait(struct qmi_handle *qmi, void *req, void *rsp,
 		err_msg = "Qmi fail: wait timeout,";
 		goto out;
 	} else if (resp->result != QMI_RESULT_SUCCESS_V01) {
+		if (req_id == QMI_WLFW_SUBSYS_RESTART_LEVEL_REQ_V01 &&
+		    resp->error == WLFW_QMI_ERR_INVALID_MSG_ID)
+			return -EOPNOTSUPP;
+
 		err_msg = "Qmi fail: request rejected,";
 		cnss_pr_err("Qmi fail: respons with error:%d\n",
 			    resp->error);
@@ -1773,6 +1780,8 @@ int cnss_wlfw_wlan_mac_req_send_sync(struct cnss_plat_data *plat_priv,
 		cnss_pr_err("WLAN mac req failed, result: %d, err: %d\n",
 			    resp.resp.result);
 		ret = -resp.resp.result;
+	} else if (IS_REACHABLE(CONFIG_CNSS_UTILS) && is_valid_ether_addr(mac)) {
+		cnss_utils_set_wlan_mac_address(mac, mac_len);
 	}
 out:
 	return ret;
@@ -4536,8 +4545,8 @@ int cnss_wlfw_xo_trim_result_send_sync(struct cnss_plat_data *plat_priv,
 int cnss_send_subsys_restart_level_msg(struct cnss_plat_data *plat_priv)
 {
 	int ret;
-	struct wlfw_subsys_restart_level_req_msg_v01 req;
-	struct wlfw_subsys_restart_level_resp_msg_v01 resp;
+	struct wlfw_subsys_restart_level_req_msg_v01 req = {};
+	struct wlfw_subsys_restart_level_resp_msg_v01 resp = {};
 	u8 pcss_enabled;
 
 	if (!plat_priv)
@@ -4561,6 +4570,8 @@ int cnss_send_subsys_restart_level_msg(struct cnss_plat_data *plat_priv)
 			    WLFW_SUBSYS_RESTART_LEVEL_REQ_MSG_V01_MAX_MSG_LEN,
 			    QMI_WLFW_TIMEOUT_JF);
 
+	if (ret == -EOPNOTSUPP && !pcss_enabled)
+		return 0;
 	if (ret < 0)
 		cnss_pr_err("pcss recovery setting failed with ret %d\n", ret);
 	return ret;

@@ -901,7 +901,7 @@
 		"g_enable_ilp", \
 		0, \
 		3, \
-		1, \
+		2, \
 		CFG_VALUE_OR_DEFAULT, \
 		"ILP configuration")
 
@@ -958,7 +958,7 @@
 /*
  * <ini>
  * g_enable_pci_gen - To enable pci gen switch
- * @Default: 1
+ * @Default: 0
  *
  * Related: None
  *
@@ -971,7 +971,7 @@
 
 #define CFG_ENABLE_PCI_GEN CFG_INI_BOOL( \
 		"g_enable_pci_gen", \
-		1, \
+		0, \
 		"enable pci gen")
 
 #ifdef FEATURE_ETM_TRACE_SUPPORT
