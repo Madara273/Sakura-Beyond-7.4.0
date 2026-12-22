@@ -12854,7 +12854,7 @@ static void hdd_delete_sta(struct hdd_adapter *adapter)
 
 	hdd_debug("[SSR] send restart supplicant");
 	/* event supplicant to restart */
-	cfg80211_del_sta(adapter->dev,
+	cfg80211_del_sta(adapter->dev->ieee80211_ptr,
 			 (const u8 *)&bcast_mac.bytes[0],
 			 GFP_KERNEL);
 }
@@ -13171,10 +13171,10 @@ QDF_STATUS hdd_get_next_adapter_no_lock(struct hdd_context *hdd_ctx,
 	QDF_STATUS status;
 	qdf_list_node_t *node;
 
+	*out_adapter = NULL;
+
 	if (!current_adapter)
 		return QDF_STATUS_E_INVAL;
-
-	*out_adapter = NULL;
 
 	status = qdf_list_peek_next(&hdd_ctx->hdd_adapters,
 				    &current_adapter->node,

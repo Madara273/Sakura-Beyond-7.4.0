@@ -6,6 +6,7 @@
 #define _CNSS_DEBUG_H
 
 #include <linux/printk.h>
+#include <soc/oplus/system/oplus_project.h>
 
 enum log_level {
 	EMERG_LOG = 0,
@@ -25,7 +26,6 @@ extern enum log_level cnss_kernel_log_level;
 #if IS_ENABLED(CONFIG_IPC_LOGGING)
 #include <linux/ipc_logging.h>
 #include <asm/current.h>
-#include <soc/oplus/system/oplus_project.h>
 
 extern void *cnss_ipc_log_context;
 extern void *cnss_ipc_log_long_context;
@@ -48,7 +48,7 @@ extern enum log_level cnss_ipc_log_level;
 		 cnss_debug_ipc_log_print((void *)NULL, _x)
 #endif
 
-#define proc_name (in_irq() ? "irq" : \
+#define proc_name (in_hardirq() ? "irq" : \
 		   (in_softirq() ? "soft_irq" : current->comm))
 
 #ifndef OPLUS_FEATURE_WIFI_DCS_SWITCH

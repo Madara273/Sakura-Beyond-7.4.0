@@ -4721,7 +4721,7 @@ void cnss_unregister_subsys(struct cnss_plat_data *plat_priv)
 	subsys_unregister(subsys_info->subsys_device);
 }
 
-static void *cnss_create_ramdump_device(struct cnss_plat_data *plat_priv)
+static void __maybe_unused *cnss_create_ramdump_device(struct cnss_plat_data *plat_priv)
 {
 	struct cnss_subsys_info *subsys_info = &plat_priv->subsys_info;
 
@@ -4729,7 +4729,7 @@ static void *cnss_create_ramdump_device(struct cnss_plat_data *plat_priv)
 				     subsys_info->subsys_desc.dev);
 }
 
-static void cnss_destroy_ramdump_device(struct cnss_plat_data *plat_priv,
+static void __maybe_unused cnss_destroy_ramdump_device(struct cnss_plat_data *plat_priv,
 					void *ramdump_dev)
 {
 	destroy_ramdump_device(ramdump_dev);
@@ -7586,7 +7586,7 @@ int cnss_thermal_cdev_register(struct device *dev, unsigned long max_state,
 	cnss_pr_dbg("tcdev node->name=%s\n", dev_node->name);
 
 	if (of_find_property(dev_node, "#cooling-cells", NULL)) {
-		cnss_tcdev->tcdev = thermal_of_cooling_device_register(dev_node,
+		cnss_tcdev->tcdev = thermal_of_cooling_device_register(dev_node, 0,
 								       cdev_node_name,
 								       cnss_tcdev,
 								       &cnss_cooling_ops);
