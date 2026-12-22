@@ -634,6 +634,14 @@ config HAVE_SCHED_AVG_IRQ
 	depends on IRQ_TIME_ACCOUNTING || PARAVIRT_TIME_ACCOUNTING
 	depends on SMP
 
+config SCHED_CASS
+	bool "Capacity Aware Superset Scheduler"
+	depends on SMP && ARM64
+	default n
+	help
+	  Pick the CPU of waking fair and RT tasks by ranking the eligible
+	  CPUs by relative load, capacity and idle latency.
+
 config SCHED_HW_PRESSURE
 	bool
 	default y if ARM && ARM_CPU_TOPOLOGY
