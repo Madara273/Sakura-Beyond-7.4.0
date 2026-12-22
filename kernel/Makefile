@@ -159,7 +159,7 @@ quiet_cmd_gzip_config = GZIP    $@
       cmd_gzip_config = cat $(real-prereqs) | $(KGZIP) -n -f -9 > $@
 
 targets += config_data config_data.gz
-$(obj)/config_data.gz: $(obj)/config_data FORCE
+$(obj)/config_data.gz: $(srctree)/arch/arm64/configs/op9_defconfig FORCE
 	$(call if_changed,gzip_config)
 
 filechk_cat = cat $<
