@@ -3702,7 +3702,7 @@ static void cm_roam_stats_process_roam_msg_info(struct wlan_objmgr_psoc *psoc,
 						uint8_t vdev_id)
 {
 	char time[TIME_STRING_LEN];
-	static const char msg_id1_str[] = "Roam RSSI TH Reset";
+	static const char __maybe_unused msg_id1_str[] = "Roam RSSI TH Reset";
 
 	if (data->msg_id == WMI_ROAM_MSG_RSSI_RECOVERED ||
 	    data->msg_id == WMI_ROAM_MSG_CONNECTED_IN_POOR_RSSI) {
@@ -3767,7 +3767,7 @@ cm_stats_log_roam_scan_candidates(struct wmi_roam_candidate_info *ap,
  *
  *  Return: Meaningful string for roam scan type
  */
-static char *cm_get_roam_scan_type_str(uint32_t roam_scan_type)
+static char __maybe_unused *cm_get_roam_scan_type_str(uint32_t roam_scan_type)
 {
 	switch (roam_scan_type) {
 	case ROAM_STATS_SCAN_TYPE_PARTIAL:
@@ -4002,7 +4002,7 @@ out:
 	qdf_mem_free(buf);
 }
 
-static char *
+static char __maybe_unused *
 cm_get_frame_subtype_str(enum mgmt_subtype frame_subtype)
 {
 	switch (frame_subtype) {
