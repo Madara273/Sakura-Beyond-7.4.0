@@ -1685,8 +1685,12 @@ static unsigned int __maybe_unused sysctl_sched_uclamp_util_max = SCHED_CAPACITY
  *
  * This knob will not override the system default sched_util_clamp_min defined
  * above.
+ *
+ * Default to half of the capacity. The display threads are RT and run every
+ * frame: the full boost pins the prime CPU at fmax, and without any boost they
+ * need too long for a frame at 120 Hz.
  */
-unsigned int sysctl_sched_uclamp_util_min_rt_default = SCHED_CAPACITY_SCALE;
+unsigned int sysctl_sched_uclamp_util_min_rt_default = SCHED_CAPACITY_SCALE / 2;
 
 /* All clamps are required to be less or equal than these values */
 static struct uclamp_se uclamp_default[UCLAMP_CNT];
