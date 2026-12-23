@@ -104,7 +104,7 @@ static int ntfs_read_folio(struct file *file, struct folio *folio)
 			return ntfs_read_compressed_block(folio);
 	}
 
-	iomap_read_folio(ntfs_read_iomap_next, &ctx, NULL);
+	iomap_read_folio(&ntfs_read_iomap_ops, &ctx, NULL);
 	return 0;
 }
 
@@ -248,7 +248,7 @@ static void ntfs_readahead(struct readahead_control *rac)
 	if (!NInoNonResident(ni) || NInoEncrypted(ni) || NInoCompressed(ni) ||
 	    NInoWofCompressed(ni))
 		return;
-	iomap_readahead(ntfs_read_iomap_next, &ctx, NULL);
+	iomap_readahead(&ntfs_read_iomap_ops, &ctx, NULL);
 }
 
 static int ntfs_writepages(struct address_space *mapping,
@@ -264,8 +264,9 @@ static int ntfs_writepages(struct address_space *mapping,
 	bool need_iput = false;
 	int ret;
 
-	if (NVolShutdown(ni->vol))
-		return -EIO;
+	ret = ntfs_emergency_state(ni->vol);
+	if (ret)
+		return ret;
 
 	if (!NInoNonResident(ni))
 		return 0;
@@ -302,7 +303,7 @@ static int ntfs_swap_activate(struct swap_info_struct *sis,
 		return -EOPNOTSUPP;
 
 	return iomap_swapfile_activate(sis, swap_file, span,
-			ntfs_read_iomap_next);
+			&ntfs_read_iomap_ops);
 }
 
 /**
