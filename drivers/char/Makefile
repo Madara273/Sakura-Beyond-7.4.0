@@ -3,7 +3,7 @@
 # Makefile for the kernel character device drivers.
 #
 
-obj-y				+= random.o
+obj-$(CONFIG_RANDOM_DEFAULT_IMPL) += random.o
 obj-$(CONFIG_TTY_PRINTK)	+= ttyprintk.o
 obj-y				+= misc.o
 obj-$(CONFIG_TEST_MISC_MINOR)	+= misc_minor_kunit.o
@@ -44,3 +44,5 @@ obj-$(CONFIG_ADI)		+= adi.o
 obj-$(CONFIG_MSM_ADSPRPC)	+= frpc-adsprpc.o
 frpc-adsprpc-y			:= adsprpc.o
 frpc-adsprpc-$(CONFIG_COMPAT)	+= adsprpc_compat.o
+
+obj-$(CONFIG_LRNG)		+= lrng/

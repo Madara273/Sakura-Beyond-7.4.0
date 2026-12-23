@@ -389,4 +389,6 @@ config ADSPRPC_QGKI
 		in a GKI kernel or not.
 		Say Y if the driver is being compiled in a QGKI kernel.
 
+source "drivers/char/lrng/Kconfig"
+
 endmenu
