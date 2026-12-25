@@ -9751,7 +9751,22 @@ static struct ufs_hba_variant_params ufs_hba_vps = {
 	.ondemand_data.downdifferential	= 5,
 };
 
+static int ufshcd_ioctl(struct scsi_device *sdev, unsigned int cmd,
+			void __user *arg)
+{
+	struct ufs_hba *hba = shost_priv(sdev->host);
+
+	if (hba->vops && hba->vops->ioctl)
+		return hba->vops->ioctl(sdev, cmd, arg);
+
+	return -EINVAL;
+}
+
 static const struct scsi_host_template ufshcd_driver_template = {
+	.ioctl			= ufshcd_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl		= ufshcd_ioctl,
+#endif
 	.module			= THIS_MODULE,
 	.name			= UFSHCD,
 	.proc_name		= UFSHCD,

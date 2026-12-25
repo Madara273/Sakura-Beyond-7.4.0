@@ -29,4 +29,6 @@ source "drivers/ufs/core/Kconfig"
 
 source "drivers/ufs/host/Kconfig"
 
+source "drivers/scsi/ufs/Kconfig"
+
 endif
