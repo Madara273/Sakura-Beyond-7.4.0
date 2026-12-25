@@ -239,7 +239,7 @@ static void diag_update_pid_and_serial_num(struct diag_context *ctxt)
 
 		for (s = (*table)->strings; s && s->s; s++) {
 			if (s->id == cdev->desc.iSerialNumber) {
-				strlcpy(local_diag_dload.serial_number, s->s,
+				strscpy(local_diag_dload.serial_number, s->s,
 					SERIAL_NUMBER_LENGTH);
 				goto update_dload;
 			}
@@ -1030,7 +1030,7 @@ static ssize_t diag_serial_store(struct config_item *item, const char *page,
 		return 0;
 	}
 
-	strlcpy(serial_number, page, SERIAL_NUMBER_LENGTH);
+	strscpy(serial_number, page, SERIAL_NUMBER_LENGTH);
 	p = strnchr(serial_number, SERIAL_NUMBER_LENGTH, '\n');
 	if (p)
 		*p = '\0';

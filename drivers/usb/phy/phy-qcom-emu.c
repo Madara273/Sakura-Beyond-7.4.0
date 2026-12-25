@@ -104,7 +104,7 @@ static int qcusb_emu_phy_probe(struct platform_device *pdev)
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
 							"qscratch_base");
 	if (res) {
-		qphy->qscratch_base = devm_ioremap_nocache(dev, res->start,
+		qphy->qscratch_base = devm_ioremap(dev, res->start,
 						resource_size(res));
 		if (IS_ERR(qphy->qscratch_base)) {
 			dev_dbg(dev, "error mapping qscratch\n");
@@ -115,13 +115,11 @@ static int qcusb_emu_phy_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int qcusb_emu_phy_remove(struct platform_device *pdev)
+static void qcusb_emu_phy_remove(struct platform_device *pdev)
 {
 	struct qcusb_emu_phy *qcphy = platform_get_drvdata(pdev);
 
 	usb_remove_phy(&qcphy->phy);
-
-	return 0;
 }
 
 static const struct of_device_id emu_phy_dt_ids[] = {

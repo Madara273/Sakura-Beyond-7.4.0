@@ -1395,7 +1395,7 @@ static void gsi_ring_db(struct usb_ep *ep, struct usb_gsi_request *request)
 	int num_trbs = (dep->direction) ? (2 * (request->num_bufs) + 2)
 					: (request->num_bufs + 2);
 
-	gsi_dbl_address_lsb = ioremap_nocache(request->db_reg_phs_addr_lsb,
+	gsi_dbl_address_lsb = ioremap(request->db_reg_phs_addr_lsb,
 				sizeof(u32));
 	if (!gsi_dbl_address_lsb) {
 		dev_err(mdwc->dev, "Failed to map GSI DBL address LSB 0x%x\n",
@@ -1403,7 +1403,7 @@ static void gsi_ring_db(struct usb_ep *ep, struct usb_gsi_request *request)
 		return;
 	}
 
-	gsi_dbl_address_msb = ioremap_nocache(request->db_reg_phs_addr_msb,
+	gsi_dbl_address_msb = ioremap(request->db_reg_phs_addr_msb,
 				sizeof(u32));
 	if (!gsi_dbl_address_msb) {
 		dev_err(mdwc->dev, "Failed to map GSI DBL address MSB 0x%x\n",
@@ -1537,8 +1537,7 @@ static int gsi_allocate_data_buffers(struct usb_ep *ep,
 	}
 
 	len = TCM_MEM_REQ;
-	ret = iommu_map(usb_domain, TCM_IOVA_BASE, req->tcm_mem->phys_addr, len,
-			IOMMU_READ | IOMMU_WRITE | IOMMU_NOEXEC);
+	ret = iommu_map(usb_domain, TCM_IOVA_BASE, req->tcm_mem->phys_addr, len, IOMMU_READ | IOMMU_WRITE | IOMMU_NOEXEC, GFP_KERNEL);
 	if (ret) {
 		dev_err(dwc->dev, "%s: can't map TCM mem, using DDR\n",
 				dep->name);
@@ -3618,7 +3617,7 @@ static int dwc3_msm_resume(struct dwc3_msm *mdwc)
 	if (!mdwc->dual_port)
 		dwc3_pwr_event_handler(mdwc);
 
-	if (pm_qos_request_active(&mdwc->pm_qos_req_dma))
+	if (cpu_latency_qos_request_active(&mdwc->pm_qos_req_dma))
 		schedule_delayed_work(&mdwc->perf_vote_work,
 			msecs_to_jiffies(1000 * PM_QOS_SAMPLE_SEC));
 
@@ -4811,7 +4810,7 @@ static int dwc3_msm_probe(struct platform_device *pdev)
 		goto err;
 	}
 
-	mdwc->base = devm_ioremap_nocache(&pdev->dev, res->start,
+	mdwc->base = devm_ioremap(&pdev->dev, res->start,
 			resource_size(res));
 	if (!mdwc->base) {
 		dev_err(&pdev->dev, "ioremap failed\n");
@@ -4822,7 +4821,7 @@ static int dwc3_msm_probe(struct platform_device *pdev)
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
 							"ahb2phy_base");
 	if (res) {
-		mdwc->ahb2phy_base = devm_ioremap_nocache(&pdev->dev,
+		mdwc->ahb2phy_base = devm_ioremap(&pdev->dev,
 					res->start, resource_size(res));
 		if (IS_ERR_OR_NULL(mdwc->ahb2phy_base)) {
 			dev_err(dev, "couldn't find ahb2phy_base addr.\n");
@@ -5191,7 +5190,7 @@ err:
 	return ret;
 }
 
-static int dwc3_msm_remove(struct platform_device *pdev)
+static void dwc3_msm_remove(struct platform_device *pdev)
 {
 	struct dwc3_msm	*mdwc = platform_get_drvdata(pdev);
 	struct dwc3 *dwc = platform_get_drvdata(mdwc->dwc3);
@@ -5280,8 +5279,6 @@ static int dwc3_msm_remove(struct platform_device *pdev)
 
 	destroy_workqueue(mdwc->sm_usb_wq);
 	destroy_workqueue(mdwc->dwc3_wq);
-
-	return 0;
 }
 
 static int dwc3_msm_host_notifier(struct notifier_block *nb,
@@ -5350,9 +5347,9 @@ static void msm_dwc3_perf_vote_update(struct dwc3_msm *mdwc, bool perf_mode)
 		return;
 
 	if (perf_mode)
-		pm_qos_update_request(&mdwc->pm_qos_req_dma, latency);
+		cpu_latency_qos_update_request(&mdwc->pm_qos_req_dma, latency);
 	else
-		pm_qos_update_request(&mdwc->pm_qos_req_dma,
+		cpu_latency_qos_update_request(&mdwc->pm_qos_req_dma,
 						PM_QOS_DEFAULT_VALUE);
 
 	mdwc->perf_mode = perf_mode;
@@ -5510,8 +5507,7 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 			atomic_read(&mdwc->dev->power.usage_count));
 		pm_runtime_mark_last_busy(mdwc->dev);
 		pm_runtime_put_sync_autosuspend(mdwc->dev);
-		pm_qos_add_request(&mdwc->pm_qos_req_dma,
-				PM_QOS_CPU_DMA_LATENCY, PM_QOS_DEFAULT_VALUE);
+		cpu_latency_qos_add_request(&mdwc->pm_qos_req_dma, PM_QOS_DEFAULT_VALUE);
 		/* start in perf mode for better performance initially */
 		msm_dwc3_perf_vote_update(mdwc, true);
 		schedule_delayed_work(&mdwc->perf_vote_work,
@@ -5528,7 +5524,7 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 
 		cancel_delayed_work_sync(&mdwc->perf_vote_work);
 		msm_dwc3_perf_vote_update(mdwc, false);
-		pm_qos_remove_request(&mdwc->pm_qos_req_dma);
+		cpu_latency_qos_remove_request(&mdwc->pm_qos_req_dma);
 
 		pm_runtime_get_sync(mdwc->dev);
 		dbg_event(0xFF, "StopHost gsync",
@@ -5639,8 +5635,7 @@ static int dwc3_otg_start_peripheral(struct dwc3_msm *mdwc, int on)
 		}
 
 		usb_gadget_vbus_connect(&dwc->gadget);
-		pm_qos_add_request(&mdwc->pm_qos_req_dma,
-				PM_QOS_CPU_DMA_LATENCY, PM_QOS_DEFAULT_VALUE);
+		cpu_latency_qos_add_request(&mdwc->pm_qos_req_dma, PM_QOS_DEFAULT_VALUE);
 		/* start in perf mode for better performance initially */
 		msm_dwc3_perf_vote_update(mdwc, true);
 		schedule_delayed_work(&mdwc->perf_vote_work,
@@ -5650,7 +5645,7 @@ static int dwc3_otg_start_peripheral(struct dwc3_msm *mdwc, int on)
 					__func__, dwc->gadget.name);
 		cancel_delayed_work_sync(&mdwc->perf_vote_work);
 		msm_dwc3_perf_vote_update(mdwc, false);
-		pm_qos_remove_request(&mdwc->pm_qos_req_dma);
+		cpu_latency_qos_remove_request(&mdwc->pm_qos_req_dma);
 
 		mdwc->in_device_mode = false;
 		usb_gadget_vbus_disconnect(&dwc->gadget);

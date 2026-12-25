@@ -15,6 +15,7 @@
 #include <linux/pinctrl/consumer.h>
 #include <linux/of_gpio.h>
 #include <linux/usb/redriver.h>
+#include <linux/sakura_compat.h>
 
 /* priority: INT_MAX >= x >= 0 */
 #define NOTIFIER_PRIORITY		1
@@ -659,7 +660,7 @@ static void ssusb_redriver_orientation_gpio_init(
 	struct device *dev = redriver->dev;
 	int rc;
 
-	redriver->orientation_gpio = of_get_gpio(dev->of_node, 0);
+	redriver->orientation_gpio = of_get_named_gpio(dev->of_node, "gpios", 0);
 	if (!gpio_is_valid(redriver->orientation_gpio)) {
 		dev_err(dev, "Failed to get gpio\n");
 		return;
@@ -679,8 +680,7 @@ static const struct regmap_config redriver_regmap = {
 	.val_bits = 8,
 };
 
-static int redriver_i2c_probe(struct i2c_client *client,
-			       const struct i2c_device_id *dev_id)
+static int redriver_i2c_probe(struct i2c_client *client)
 {
 	struct ssusb_redriver *redriver;
 	int ret;
@@ -725,14 +725,12 @@ static int redriver_i2c_probe(struct i2c_client *client,
 	return 0;
 }
 
-static int redriver_i2c_remove(struct i2c_client *client)
+static void redriver_i2c_remove(struct i2c_client *client)
 {
 	struct ssusb_redriver *redriver = i2c_get_clientdata(client);
 
 	debugfs_remove(redriver->debug_root);
 	unregister_ucsi_glink_notifier(&redriver->ucsi_nb);
-
-	return 0;
 }
 
 static ssize_t channel_config_write(struct file *file,
