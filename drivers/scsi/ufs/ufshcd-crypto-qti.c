@@ -5,27 +5,23 @@
  * Copyright (c) 2020-2021, Linux Foundation. All rights reserved.
  */
 
-#include <crypto/algapi.h>
-#include <linux/platform_device.h>
+#include <linux/blk-crypto-profile.h>
 #include <linux/crypto-qti-common.h>
+#include <linux/platform_device.h>
+#include <ufs/ufshci.h>
 
+#include "ufs-qcom.h"
 #include "ufshcd-crypto-qti.h"
 
 #define MINIMUM_DUN_SIZE 512
 #define MAXIMUM_DUN_SIZE 65536
 
-#define NUM_KEYSLOTS(hba) (hba->crypto_capabilities.config_count + 1)
+static void *ufshcd_crypto_qti_priv(struct ufs_hba *hba)
+{
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 
-static struct ufs_hba_crypto_variant_ops ufshcd_crypto_qti_variant_ops = {
-	.hba_init_crypto = ufshcd_crypto_qti_init_crypto,
-	.enable = ufshcd_crypto_qti_enable,
-	.disable = ufshcd_crypto_qti_disable,
-	.resume = ufshcd_crypto_qti_resume,
-	.debug = ufshcd_crypto_qti_debug,
-#if IS_ENABLED(CONFIG_QTI_CRYPTO_FDE)
-	.prepare_lrbp_crypto = ufshcd_crypto_qti_prep_lrbp_crypto,
-#endif
-};
+	return host->crypto_priv;
+}
 
 static uint8_t get_data_unit_size_mask(unsigned int data_unit_size)
 {
@@ -36,198 +32,6 @@ static uint8_t get_data_unit_size_mask(unsigned int data_unit_size)
 
 	return data_unit_size / MINIMUM_DUN_SIZE;
 }
-
-#if IS_ENABLED(CONFIG_QTI_CRYPTO_FDE)
-int ufshcd_crypto_qti_prep_lrbp_crypto(struct ufs_hba *hba,
-				       struct scsi_cmnd *cmd,
-				       struct ufshcd_lrb *lrbp)
-{
-	struct bio_crypt_ctx *bc;
-	int ret = 0;
-	struct ice_data_setting setting;
-	bool bypass = true;
-	short key_index = 0;
-	struct request *req;
-
-	lrbp->crypto_enable = false;
-	req = cmd->request;
-	if (!req || !req->bio)
-		return ret;
-
-	if (!bio_crypt_should_process(req)) {
-		ret = crypto_qti_ice_config_start(req, &setting);
-		if (!ret) {
-			key_index = setting.crypto_data.key_index;
-			bypass = (rq_data_dir(req) == WRITE) ?
-				 setting.encr_bypass : setting.decr_bypass;
-			lrbp->crypto_enable = !bypass;
-			lrbp->crypto_key_slot = key_index;
-			lrbp->data_unit_num = req->bio->bi_iter.bi_sector >>
-					      ICE_CRYPTO_DATA_UNIT_4_KB;
-		} else {
-			pr_err("%s crypto config failed err = %d\n", __func__,
-			       ret);
-		}
-		return ret;
-	}
-	bc = req->bio->bi_crypt_context;
-
-	if (WARN_ON(!ufshcd_is_crypto_enabled(hba))) {
-		/*
-		 * Upper layer asked us to do inline encryption
-		 * but that isn't enabled, so we fail this request.
-		 */
-		return -EINVAL;
-	}
-	if (!ufshcd_keyslot_valid(hba, bc->bc_keyslot))
-		return -EINVAL;
-
-	lrbp->crypto_enable = true;
-	lrbp->crypto_key_slot = bc->bc_keyslot;
-	lrbp->data_unit_num = bc->bc_dun[0];
-
-	return 0;
-}
-#endif	//IS_ENABLED(CONFIG_QTI_CRYPTO_FDE)
-
-static bool ice_cap_idx_valid(struct ufs_hba *hba,
-			      unsigned int cap_idx)
-{
-	return cap_idx < hba->crypto_capabilities.num_crypto_cap;
-}
-
-void ufshcd_crypto_qti_enable(struct ufs_hba *hba)
-{
-	int err = 0;
-
-	if (!ufshcd_hba_is_crypto_supported(hba))
-		return;
-
-	err = crypto_qti_enable(hba->crypto_vops->priv);
-	if (err) {
-		pr_err("%s: Error enabling crypto, err %d\n",
-				__func__, err);
-		ufshcd_crypto_qti_disable(hba);
-	}
-
-	ufshcd_crypto_enable_spec(hba);
-}
-
-void ufshcd_crypto_qti_disable(struct ufs_hba *hba)
-{
-	ufshcd_crypto_disable_spec(hba);
-	crypto_qti_disable(hba->crypto_vops->priv);
-}
-
-
-static int ufshcd_crypto_qti_keyslot_program(struct keyslot_manager *ksm,
-					     const struct blk_crypto_key *key,
-					     unsigned int slot)
-{
-	struct ufs_hba *hba = keyslot_manager_private(ksm);
-	int err = 0;
-	u8 data_unit_mask;
-	int crypto_alg_id;
-
-	crypto_alg_id = ufshcd_crypto_cap_find(hba, key->crypto_mode,
-					       key->data_unit_size);
-
-	if (!ufshcd_is_crypto_enabled(hba) ||
-	    !ufshcd_keyslot_valid(hba, slot) ||
-	    !ice_cap_idx_valid(hba, crypto_alg_id))
-		return -EINVAL;
-
-	data_unit_mask = get_data_unit_size_mask(key->data_unit_size);
-
-	if (!(data_unit_mask &
-	      hba->crypto_cap_array[crypto_alg_id].sdus_mask))
-		return -EINVAL;
-
-	if (!hba->pm_op_in_progress)
-		pm_runtime_get_sync(hba->dev);
-	err = ufshcd_hold(hba, false);
-	if (err) {
-		pr_err("%s: failed to enable clocks, err %d\n", __func__, err);
-		goto out;
-	}
-
-	err = crypto_qti_keyslot_program(hba->crypto_vops->priv, key, slot,
-					data_unit_mask, crypto_alg_id);
-	if (err)
-		pr_err("%s: failed with error %d\n", __func__, err);
-
-	ufshcd_release(hba);
-out:
-	if (!hba->pm_op_in_progress)
-		pm_runtime_put_sync(hba->dev);
-
-	return err;
-}
-
-static int ufshcd_crypto_qti_keyslot_evict(struct keyslot_manager *ksm,
-					   const struct blk_crypto_key *key,
-					   unsigned int slot)
-{
-	int err = 0;
-	struct ufs_hba *hba = keyslot_manager_private(ksm);
-
-	if (!ufshcd_is_crypto_enabled(hba) ||
-	    !ufshcd_keyslot_valid(hba, slot))
-		return -EINVAL;
-
-	pm_runtime_get_sync(hba->dev);
-	err = ufshcd_hold(hba, false);
-	if (err) {
-		pr_err("%s: failed to enable clocks, err %d\n", __func__, err);
-		return err;
-	}
-
-	err = crypto_qti_keyslot_evict(hba->crypto_vops->priv, slot);
-	if (err) {
-		pr_err("%s: failed with error %d\n",
-			__func__, err);
-		ufshcd_release(hba);
-		pm_runtime_put_sync(hba->dev);
-		return err;
-	}
-
-	ufshcd_release(hba);
-	pm_runtime_put_sync(hba->dev);
-
-	return err;
-}
-
-static int ufshcd_crypto_qti_derive_raw_secret(struct keyslot_manager *ksm,
-					       const u8 *wrapped_key,
-					       unsigned int wrapped_key_size,
-					       u8 *secret,
-					       unsigned int secret_size)
-{
-	int err = 0;
-	struct ufs_hba *hba = keyslot_manager_private(ksm);
-
-	pm_runtime_get_sync(hba->dev);
-	err = ufshcd_hold(hba, false);
-	if (err) {
-		pr_err("%s: failed to enable clocks, err %d\n", __func__, err);
-		return err;
-	}
-
-	err =  crypto_qti_derive_raw_secret(hba->crypto_vops->priv,
-				wrapped_key, wrapped_key_size,
-				secret, secret_size);
-
-	ufshcd_release(hba);
-	pm_runtime_put_sync(hba->dev);
-
-	return err;
-}
-
-static const struct keyslot_mgmt_ll_ops ufshcd_crypto_qti_ksm_ops = {
-	.keyslot_program	= ufshcd_crypto_qti_keyslot_program,
-	.keyslot_evict		= ufshcd_crypto_qti_keyslot_evict,
-	.derive_raw_secret	= ufshcd_crypto_qti_derive_raw_secret,
-};
 
 static enum blk_crypto_mode_num ufshcd_blk_crypto_qti_mode_num_for_alg_dusize(
 					enum ufs_crypto_alg ufs_crypto_alg,
@@ -243,28 +47,109 @@ static enum blk_crypto_mode_num ufshcd_blk_crypto_qti_mode_num_for_alg_dusize(
 	return BLK_ENCRYPTION_MODE_INVALID;
 }
 
-static int ufshcd_hba_init_crypto_qti_spec(struct ufs_hba *hba,
-				    const struct keyslot_mgmt_ll_ops *ksm_ops)
+static int ufshcd_crypto_qti_cap_find(struct ufs_hba *hba,
+				      const struct blk_crypto_key *key,
+				      u8 data_unit_mask)
 {
-	int cap_idx = 0;
-	int err = 0;
-	unsigned int crypto_modes_supported[BLK_ENCRYPTION_MODE_MAX];
-	enum blk_crypto_mode_num blk_mode_num;
-	unsigned int num_slots = 0;
+	int i;
 
-	/* Default to disabling crypto */
-	hba->caps &= ~UFSHCD_CAP_CRYPTO;
+	for (i = 0; i < hba->crypto_capabilities.num_crypto_cap; i++) {
+		union ufs_crypto_cap_entry cap = hba->crypto_cap_array[i];
 
-	if (!(hba->capabilities & MASK_CRYPTO_SUPPORT)) {
-		err = -ENODEV;
-		goto out;
+		if (ufshcd_blk_crypto_qti_mode_num_for_alg_dusize(
+				cap.algorithm_id, cap.key_size) ==
+		    key->crypto_cfg.crypto_mode &&
+		    (cap.sdus_mask & data_unit_mask))
+			return i;
 	}
 
+	return -EINVAL;
+}
+
+/*
+ * The block layer resumes the controller before it calls these functions, and
+ * the UFS core calls the first one while it resumes the controller itself.
+ */
+static int ufshcd_crypto_qti_keyslot_program(struct blk_crypto_profile *profile,
+					     const struct blk_crypto_key *key,
+					     unsigned int slot)
+{
+	struct ufs_hba *hba = ufs_hba_from_crypto_profile(profile);
+	int err;
+	u8 data_unit_mask;
+	int crypto_alg_id;
+
+	data_unit_mask = get_data_unit_size_mask(key->crypto_cfg.data_unit_size);
+	if (!data_unit_mask)
+		return -EINVAL;
+
+	crypto_alg_id = ufshcd_crypto_qti_cap_find(hba, key, data_unit_mask);
+	if (crypto_alg_id < 0)
+		return crypto_alg_id;
+
+	ufshcd_hold(hba);
+	err = crypto_qti_keyslot_program(ufshcd_crypto_qti_priv(hba), key, slot,
+					 data_unit_mask, crypto_alg_id);
+	ufshcd_release(hba);
+	if (err)
+		pr_err("%s: failed with error %d\n", __func__, err);
+
+	return err;
+}
+
+static int ufshcd_crypto_qti_keyslot_evict(struct blk_crypto_profile *profile,
+					   const struct blk_crypto_key *key,
+					   unsigned int slot)
+{
+	struct ufs_hba *hba = ufs_hba_from_crypto_profile(profile);
+	int err;
+
 	/*
-	 * Crypto Capabilities should never be 0, because the
-	 * config_array_ptr > 04h. So we use a 0 value to indicate that
-	 * crypto init failed, and can't be enabled.
+	 * The UFS core clears all slots at boot, without a key. They are empty
+	 * then, and the key manager reports an error for an empty slot.
 	 */
+	if (!key)
+		return 0;
+
+	ufshcd_hold(hba);
+	err = crypto_qti_keyslot_evict(ufshcd_crypto_qti_priv(hba), slot);
+	ufshcd_release(hba);
+	if (err)
+		pr_err("%s: failed with error %d\n", __func__, err);
+
+	return err;
+}
+
+static int ufshcd_crypto_qti_derive_sw_secret(struct blk_crypto_profile *profile,
+					      const u8 *eph_key,
+					      size_t eph_key_size,
+					      u8 sw_secret[BLK_CRYPTO_SW_SECRET_SIZE])
+{
+	struct ufs_hba *hba = ufs_hba_from_crypto_profile(profile);
+	int err;
+
+	ufshcd_hold(hba);
+	err = crypto_qti_derive_raw_secret(ufshcd_crypto_qti_priv(hba),
+					   eph_key, eph_key_size, sw_secret,
+					   BLK_CRYPTO_SW_SECRET_SIZE);
+	ufshcd_release(hba);
+
+	return err;
+}
+
+static const struct blk_crypto_ll_ops ufshcd_crypto_qti_ops = {
+	.keyslot_program	= ufshcd_crypto_qti_keyslot_program,
+	.keyslot_evict		= ufshcd_crypto_qti_keyslot_evict,
+	.derive_sw_secret	= ufshcd_crypto_qti_derive_sw_secret,
+};
+
+static int ufshcd_hba_init_crypto_qti_spec(struct ufs_hba *hba)
+{
+	struct blk_crypto_profile *profile = &hba->crypto_profile;
+	int cap_idx;
+	int err;
+	enum blk_crypto_mode_num blk_mode_num;
+
 	hba->crypto_capabilities.reg_val =
 			  cpu_to_le32(ufshcd_readl(hba, REG_UFS_CCAP));
 	hba->crypto_cfg_register =
@@ -274,12 +159,21 @@ static int ufshcd_hba_init_crypto_qti_spec(struct ufs_hba *hba,
 				hba->crypto_capabilities.num_crypto_cap,
 				sizeof(hba->crypto_cap_array[0]),
 				GFP_KERNEL);
-	if (!hba->crypto_cap_array) {
-		err = -ENOMEM;
-		goto out;
-	}
+	if (!hba->crypto_cap_array)
+		return -ENOMEM;
 
-	memset(crypto_modes_supported, 0, sizeof(crypto_modes_supported));
+	/* The actual number of configurations supported is (CFGC+1) */
+	err = devm_blk_crypto_profile_init(hba->dev, profile,
+				hba->crypto_capabilities.config_count + 1);
+	if (err)
+		return err;
+
+	profile->ll_ops = ufshcd_crypto_qti_ops;
+	/* UFS only supports 8 bytes for any DUN */
+	profile->max_dun_bytes_supported = 8;
+	profile->key_types_supported = BLK_CRYPTO_KEY_TYPE_HW_WRAPPED;
+	profile->dev = hba->dev;
+
 	/*
 	 * Store all the capabilities now so that we don't need to repeatedly
 	 * access the device each time we want to know its capabilities
@@ -295,72 +189,45 @@ static int ufshcd_hba_init_crypto_qti_spec(struct ufs_hba *hba,
 				hba->crypto_cap_array[cap_idx].key_size);
 		if (blk_mode_num == BLK_ENCRYPTION_MODE_INVALID)
 			continue;
-		crypto_modes_supported[blk_mode_num] |=
+		profile->modes_supported[blk_mode_num] |=
 			hba->crypto_cap_array[cap_idx].sdus_mask * 512;
 	}
 
-	num_slots = ufshcd_num_keyslots(hba);
-#if IS_ENABLED(CONFIG_QTI_CRYPTO_FDE)
-	if (num_slots > 0)
-		--num_slots;
-#endif
-	hba->ksm = keyslot_manager_create(hba->dev, num_slots,
-				ksm_ops, BLK_CRYPTO_FEATURE_WRAPPED_KEYS,
-				crypto_modes_supported, hba);
-
-	if (!hba->ksm) {
-		err = -ENOMEM;
-		goto out;
-	}
-	pr_debug("%s: keyslot manager created\n", __func__);
-
 	return 0;
-
-out:
-	/* Indicate that init failed by setting crypto_capabilities to 0 */
-	hba->crypto_capabilities.reg_val = 0;
-	return err;
 }
 
-int ufshcd_crypto_qti_init_crypto(struct ufs_hba *hba,
-				  const struct keyslot_mgmt_ll_ops *ksm_ops)
+/* The controller works without crypto too, only the lack of memory is fatal */
+int ufshcd_crypto_qti_init_crypto(struct ufs_hba *hba)
 {
-	int err = 0;
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	struct platform_device *pdev = to_platform_device(hba->dev);
 	void __iomem *mmio_base;
-	struct resource *mem_res;
-	void __iomem *hwkm_ice_mmio = NULL;
-	struct resource *hwkm_ice_memres = NULL;
+	void __iomem *hwkm_ice_mmio;
+	int err;
 
-	mem_res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
-								"ufs_ice");
-	mmio_base = devm_ioremap_resource(hba->dev, mem_res);
+	/* The core must not set up the crypto of the UFS standard */
+	hba->quirks |= UFSHCD_QUIRK_CUSTOM_CRYPTO_PROFILE;
+	hba->caps &= ~UFSHCD_CAP_CRYPTO;
+
+	if (!(ufshcd_readl(hba, REG_CONTROLLER_CAPABILITIES) &
+	      MASK_CRYPTO_SUPPORT))
+		return 0;
+
+	mmio_base = devm_platform_ioremap_resource_byname(pdev, "ufs_ice");
 	if (IS_ERR(mmio_base)) {
 		pr_err("%s: Unable to get ufs_crypto mmio base\n", __func__);
-		hba->caps &= ~UFSHCD_CAP_CRYPTO;
-		hba->quirks |= UFSHCD_QUIRK_BROKEN_CRYPTO;
-		return err;
+		return 0;
 	}
 
-	hwkm_ice_memres = platform_get_resource_byname(pdev, IORESOURCE_MEM,
-						       "ufs_ice_hwkm");
-
-	if (!hwkm_ice_memres) {
-		pr_err("%s: Either no entry in dtsi or no memory available for IORESOURCE\n",
-		       __func__);
-	} else {
-		hwkm_ice_mmio = devm_ioremap_resource(hba->dev,
-						      hwkm_ice_memres);
-
-		if (IS_ERR(hwkm_ice_mmio)) {
-			err = PTR_ERR(hwkm_ice_mmio);
-			pr_err("%s: Error = %d mapping HWKM memory\n",
-				__func__, err);
-			return err;
-		}
+	hwkm_ice_mmio = devm_platform_ioremap_resource_byname(pdev,
+							      "ufs_ice_hwkm");
+	if (IS_ERR(hwkm_ice_mmio)) {
+		pr_err("%s: Error = %ld mapping HWKM memory\n",
+			__func__, PTR_ERR(hwkm_ice_mmio));
+		return 0;
 	}
 
-	err = ufshcd_hba_init_crypto_qti_spec(hba, &ufshcd_crypto_qti_ksm_ops);
+	err = ufshcd_hba_init_crypto_qti_spec(hba);
 	if (err) {
 		pr_err("%s: Error initiating crypto capabilities, err %d\n",
 					__func__, err);
@@ -368,29 +235,53 @@ int ufshcd_crypto_qti_init_crypto(struct ufs_hba *hba,
 	}
 
 	err = crypto_qti_init_crypto(hba->dev, mmio_base, hwkm_ice_mmio,
-				     (void **)&hba->crypto_vops->priv);
+				     &host->crypto_priv);
 	if (err) {
 		pr_err("%s: Error initiating crypto, err %d\n",
 					__func__, err);
+		host->crypto_priv = NULL;
+		return err == -ENOMEM ? err : 0;
 	}
-	return err;
+
+	hba->caps |= UFSHCD_CAP_CRYPTO;
+	return 0;
+}
+
+void ufshcd_crypto_qti_enable(struct ufs_hba *hba)
+{
+	int err;
+
+	if (!(hba->caps & UFSHCD_CAP_CRYPTO))
+		return;
+
+	err = crypto_qti_enable(ufshcd_crypto_qti_priv(hba));
+	if (err) {
+		pr_err("%s: Error enabling crypto, err %d\n",
+				__func__, err);
+		ufshcd_crypto_qti_disable(hba);
+	}
+}
+
+void ufshcd_crypto_qti_disable(struct ufs_hba *hba)
+{
+	if (hba->caps & UFSHCD_CAP_CRYPTO)
+		crypto_qti_disable(ufshcd_crypto_qti_priv(hba));
+}
+
+int ufshcd_crypto_qti_resume(struct ufs_hba *hba)
+{
+	if (!(hba->caps & UFSHCD_CAP_CRYPTO))
+		return 0;
+
+	return crypto_qti_resume(ufshcd_crypto_qti_priv(hba));
 }
 
 int ufshcd_crypto_qti_debug(struct ufs_hba *hba)
 {
-	return crypto_qti_debug(hba->crypto_vops->priv);
-}
+	if (!(hba->caps & UFSHCD_CAP_CRYPTO))
+		return 0;
 
-void ufshcd_crypto_qti_set_vops(struct ufs_hba *hba)
-{
-	hba->crypto_vops = &ufshcd_crypto_qti_variant_ops;
-}
-EXPORT_SYMBOL(ufshcd_crypto_qti_set_vops);
-
-int ufshcd_crypto_qti_resume(struct ufs_hba *hba,
-			     enum ufs_pm_op pm_op)
-{
-	return crypto_qti_resume(hba->crypto_vops->priv);
+	return crypto_qti_debug(ufshcd_crypto_qti_priv(hba));
 }
 
 MODULE_LICENSE("GPL v2");
