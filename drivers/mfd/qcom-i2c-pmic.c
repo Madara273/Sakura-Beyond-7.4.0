@@ -586,8 +586,7 @@ static struct regmap_config i2c_pmic_regmap_config = {
 	.max_register	= 0xFFFF,
 };
 
-static int i2c_pmic_probe(struct i2c_client *client,
-			  const struct i2c_device_id *id)
+static int i2c_pmic_probe(struct i2c_client *client)
 {
 	struct i2c_pmic *chip;
 	int rc = 0;
@@ -605,8 +604,8 @@ static int i2c_pmic_probe(struct i2c_client *client,
 	if (!of_property_read_bool(chip->dev->of_node, "interrupt-controller"))
 		goto probe_children;
 
-	chip->domain = irq_domain_add_tree(client->dev.of_node,
-					   &i2c_pmic_domain_ops, chip);
+	chip->domain = irq_domain_create_tree(of_fwnode_handle(client->dev.of_node),
+					      &i2c_pmic_domain_ops, chip);
 	if (!chip->domain) {
 		rc = -ENOMEM;
 		goto cleanup;
@@ -668,7 +667,7 @@ cleanup:
 	return rc;
 }
 
-static int i2c_pmic_remove(struct i2c_client *client)
+static void i2c_pmic_remove(struct i2c_client *client)
 {
 	struct i2c_pmic *chip = i2c_get_clientdata(client);
 
@@ -676,7 +675,6 @@ static int i2c_pmic_remove(struct i2c_client *client)
 	if (chip->domain)
 		irq_domain_remove(chip->domain);
 	i2c_set_clientdata(client, NULL);
-	return 0;
 }
 
 #ifdef CONFIG_PM_SLEEP
