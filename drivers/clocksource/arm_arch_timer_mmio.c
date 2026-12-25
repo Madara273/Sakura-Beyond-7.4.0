@@ -130,6 +130,30 @@ static noinstr u64 arch_counter_mmio_get_cnt(struct arch_timer *t)
 	return ((u64) cnt_hi << 32) | cnt_lo;
 }
 
+/* The timer that wakes the system up when the CPUs are powered down */
+static struct arch_timer *arch_mem_timer;
+
+/**
+ * arch_timer_mem_get_cval - Get the time for which the memory timer is set
+ * @lo: Lower half of the time, all ones if the timer is off
+ * @hi: Upper half of the time, all ones if the timer is off
+ */
+void arch_timer_mem_get_cval(u32 *lo, u32 *hi)
+{
+	struct arch_timer *at = READ_ONCE(arch_mem_timer);
+	void __iomem *cval;
+
+	*lo = *hi = ~0U;
+
+	if (!at || !(arch_timer_mmio_read(at, ARCH_TIMER_REG_CTRL) &
+		     ARCH_TIMER_CTRL_ENABLE))
+		return;
+
+	cval = at->base + (at->access == VIRT_ACCESS ? CNTV_CVAL_LO : CNTP_CVAL_LO);
+	*lo = readl_relaxed(cval);
+	*hi = readl_relaxed(cval + 4);
+}
+
 static u64 arch_mmio_counter_read(struct clocksource *cs)
 {
 	struct arch_timer *at = cs_to_arch_timer(cs);
@@ -318,6 +342,7 @@ static int arch_timer_mmio_frame_register(struct platform_device *pdev,
 
 	/* Afer this point, we're not allowed to fail anymore */
 	arch_timer_mmio_setup(at, irq);
+	WRITE_ONCE(arch_mem_timer, at);
 	return 0;
 }
 
