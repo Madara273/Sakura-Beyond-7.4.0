@@ -474,7 +474,7 @@
 			bias-disable;
 			power-source = <0>;
 			output-high;
-			qcom,drive-strength = <3>;
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 		};
 		cp_boost_en_sleep: cp_boost_en_sleep {
 			pins = "gpio1";
@@ -482,7 +482,7 @@
 			bias-disable;
 			power-source = <0>;
 			output-low;
-			qcom,drive-strength = <3>;
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 		};
 
 		rx_en_sleep: rx_en_sleep {
@@ -491,7 +491,7 @@
 			bias-pull-up;
 			power-source = <0>;
 			output-high;
-			qcom,drive-strength = <3>;
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 		};
 		rx_en_active: rx_en_active {
 			pins = "gpio2";
@@ -499,7 +499,7 @@
 			bias-pull-down;
 			power-source = <0>;
 			output-low;
-			qcom,drive-strength = <3>;
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 		};
 
 		wrx_en_active: wrx_en_active {
@@ -508,7 +508,7 @@
 			bias-disable;
 			power-source = <1>;
 			output-high;
-			qcom,drive-strength = <3>;
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 		};
 		wrx_en_sleep: wrx_en_sleep {
 			pins = "gpio6";
@@ -516,7 +516,7 @@
 			bias-disable;
 			power-source = <1>;
 			output-low;
-			qcom,drive-strength = <3>;
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 		};
 
 		wrx_otg_active: wrx_otg_active {
@@ -525,7 +525,7 @@
 			bias-disable;
 			power-source = <1>;
 			output-high; //digital output, no invert
-			qcom,drive-strength = <3>; //LOW strength
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 			//drive-push-pull;//CMOS
 		};
 		wrx_otg_sleep: wrx_otg_sleep {
@@ -534,7 +534,7 @@
 			bias-disable;
 			power-source = <1>;
 			output-low; //digital output, no invert
-			qcom,drive-strength = <3>; //LOW strength
+			qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 			//drive-push-pull;//CMOS
 		};
 	};
