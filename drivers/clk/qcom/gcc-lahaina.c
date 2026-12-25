@@ -4385,7 +4385,7 @@ static int gcc_lahaina_probe(struct platform_device *pdev)
 	regmap_update_bits(regmap, 0x52008, BIT(21), BIT(21));
 	regmap_update_bits(regmap, 0x52008, BIT(27), BIT(27));
 
-	ret = qcom_cc_really_probe(pdev, &gcc_lahaina_desc, regmap);
+	ret = qcom_cc_really_probe(&pdev->dev, &gcc_lahaina_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register GCC clocks\n");
 		return ret;

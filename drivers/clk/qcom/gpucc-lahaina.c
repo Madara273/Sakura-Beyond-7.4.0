@@ -10,6 +10,7 @@
 #include <linux/of_device.h>
 #include <linux/of.h>
 #include <linux/regmap.h>
+#include <linux/platform_device.h>
 
 #include <dt-bindings/clock/qcom,gpucc-lahaina.h>
 
@@ -641,7 +642,7 @@ static int gpu_cc_lahaina_probe(struct platform_device *pdev)
 	clk_lucid_5lpe_pll_configure(&gpu_cc_pll0, regmap, &gpu_cc_pll0_config);
 	clk_lucid_5lpe_pll_configure(&gpu_cc_pll1, regmap, &gpu_cc_pll1_config);
 
-	ret = qcom_cc_really_probe(pdev, &gpu_cc_lahaina_desc, regmap);
+	ret = qcom_cc_really_probe(&pdev->dev, &gpu_cc_lahaina_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register GPU CC clocks\n");
 		return ret;

@@ -11,6 +11,7 @@
 #include <linux/of.h>
 #include <linux/regmap.h>
 #include <linux/pm_runtime.h>
+#include <linux/platform_device.h>
 
 #include <dt-bindings/clock/qcom,videocc-lahaina.h>
 
@@ -560,7 +561,7 @@ static int video_cc_lahaina_probe(struct platform_device *pdev)
 	regmap_update_bits(regmap, 0xe58, BIT(0), BIT(0));
 	regmap_update_bits(regmap, 0xeec, BIT(0), BIT(0));
 
-	ret = qcom_cc_really_probe(pdev, &video_cc_lahaina_desc, regmap);
+	ret = qcom_cc_really_probe(&pdev->dev, &video_cc_lahaina_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register VIDEO CC clocks\n");
 		return ret;
