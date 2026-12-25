@@ -24,6 +24,17 @@ int rpmh_write_batch(const struct device *dev, enum rpmh_state state,
 
 void rpmh_invalidate(const struct device *dev);
 
+int rpmh_mode_solver_set(const struct device *dev, bool enable);
+
+int rpmh_write_sleep_and_wake(const struct device *dev);
+
+int rpmh_flush_last_cpu(const struct device *dev);
+
+bool rpmh_ctrlr_idle(const struct device *dev);
+
+int rpmh_write_pdc_data(const struct device *dev,
+			const struct tcs_cmd *cmd, u32 n);
+
 #else
 
 static inline int rpmh_read(const struct device *dev, struct tcs_cmd *cmd)
@@ -46,6 +57,22 @@ static inline int rpmh_write_batch(const struct device *dev,
 static inline void rpmh_invalidate(const struct device *dev)
 {
 }
+
+static inline int rpmh_mode_solver_set(const struct device *dev, bool enable)
+{ return -ENODEV; }
+
+static inline int rpmh_write_sleep_and_wake(const struct device *dev)
+{ return -ENODEV; }
+
+static inline int rpmh_flush_last_cpu(const struct device *dev)
+{ return -ENODEV; }
+
+static inline bool rpmh_ctrlr_idle(const struct device *dev)
+{ return true; }
+
+static inline int rpmh_write_pdc_data(const struct device *dev,
+				      const struct tcs_cmd *cmd, u32 n)
+{ return -ENODEV; }
 
 #endif /* CONFIG_QCOM_RPMH */
 

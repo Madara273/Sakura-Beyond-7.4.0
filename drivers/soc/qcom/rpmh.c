@@ -76,6 +76,16 @@ static struct rpmh_ctrlr *get_rpmh_ctrlr(const struct device *dev)
 	return &drv->client;
 }
 
+/* The CPU must not send active votes while the hardware solver is on */
+static int check_ctrlr_state(struct rpmh_ctrlr *ctrlr, enum rpmh_state state)
+{
+	if (state == RPMH_ACTIVE_ONLY_STATE &&
+	    READ_ONCE(ctrlr_to_drv(ctrlr)->in_solver_mode))
+		return -EBUSY;
+
+	return 0;
+}
+
 void rpmh_tx_done(const struct tcs_request *msg)
 {
 	struct rpmh_request *rpm_msg = container_of(msg, struct rpmh_request,
@@ -264,6 +274,10 @@ int rpmh_write_async(const struct device *dev, enum rpmh_state state,
 	struct rpmh_request *rpm_msg;
 	int ret;
 
+	ret = check_ctrlr_state(get_rpmh_ctrlr(dev), state);
+	if (ret)
+		return ret;
+
 	rpm_msg = kzalloc_obj(*rpm_msg, GFP_ATOMIC);
 	if (!rpm_msg)
 		return -ENOMEM;
@@ -295,6 +309,10 @@ int rpmh_write(const struct device *dev, enum rpmh_state state,
 	DECLARE_COMPLETION_ONSTACK(compl);
 	DEFINE_RPMH_MSG_ONSTACK(dev, state, &compl, rpm_msg);
 	int ret;
+
+	ret = check_ctrlr_state(get_rpmh_ctrlr(dev), state);
+	if (ret)
+		return ret;
 
 	ret = __fill_rpmh_msg(&rpm_msg, state, cmd, n, false);
 	if (ret)
@@ -372,6 +390,10 @@ int rpmh_write_batch(const struct device *dev, enum rpmh_state state,
 
 	if (!cmd || !n)
 		return -EINVAL;
+
+	ret = check_ctrlr_state(ctrlr, state);
+	if (ret)
+		return ret;
 
 	while (n[count] > 0)
 		count++;
@@ -539,3 +561,75 @@ void rpmh_invalidate(const struct device *dev)
 	spin_unlock_irqrestore(&ctrlr->cache_lock, flags);
 }
 EXPORT_SYMBOL_GPL(rpmh_invalidate);
+
+/**
+ * rpmh_mode_solver_set: Tell whether the RSC hardware is in solver mode
+ *
+ * @dev: The device making the request
+ * @enable: true if the hardware sends the votes by itself from now on
+ *
+ * Waits for the active votes that are in flight. While solver mode is on,
+ * active votes return -EBUSY, sleep and wake votes are still accepted.
+ */
+int rpmh_mode_solver_set(const struct device *dev, bool enable)
+{
+	rpmh_rsc_mode_solver_set(ctrlr_to_drv(get_rpmh_ctrlr(dev)), enable);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rpmh_mode_solver_set);
+
+/**
+ * rpmh_write_sleep_and_wake: Write the cached sleep and wake votes to the TCSes
+ *
+ * @dev: The device making the request
+ *
+ * For the RSCs that sleep on their own, such as the one of the display. May
+ * sleep until the active votes in flight are done.
+ */
+int rpmh_write_sleep_and_wake(const struct device *dev)
+{
+	return rpmh_rsc_flush(ctrlr_to_drv(get_rpmh_ctrlr(dev)));
+}
+EXPORT_SYMBOL_GPL(rpmh_write_sleep_and_wake);
+
+/**
+ * rpmh_flush_last_cpu: Write the cached votes when the system goes to sleep
+ *
+ * @dev: The device making the request
+ *
+ * To be called on the last CPU with interrupts disabled. Returns -EBUSY if
+ * another CPU turned out to be awake.
+ */
+int rpmh_flush_last_cpu(const struct device *dev)
+{
+	return rpmh_rsc_flush_last_cpu(ctrlr_to_drv(get_rpmh_ctrlr(dev)));
+}
+EXPORT_SYMBOL_GPL(rpmh_flush_last_cpu);
+
+/**
+ * rpmh_ctrlr_idle: Return true if no active votes are in flight
+ *
+ * @dev: The device making the request
+ */
+bool rpmh_ctrlr_idle(const struct device *dev)
+{
+	return !rpmh_rsc_ctrlr_is_busy(ctrlr_to_drv(get_rpmh_ctrlr(dev)));
+}
+EXPORT_SYMBOL_GPL(rpmh_ctrlr_idle);
+
+/**
+ * rpmh_write_pdc_data: Write the next wakeup time for the PDC
+ *
+ * @dev: The device making the request
+ * @cmd: The upper and the lower part of the time
+ * @n: The number of elements in @cmd
+ *
+ * May be called from atomic contexts.
+ */
+int rpmh_write_pdc_data(const struct device *dev,
+			const struct tcs_cmd *cmd, u32 n)
+{
+	return rpmh_rsc_write_pdc_data(ctrlr_to_drv(get_rpmh_ctrlr(dev)), cmd, n);
+}
+EXPORT_SYMBOL_GPL(rpmh_write_pdc_data);

@@ -97,6 +97,8 @@ struct rsc_ver {
  * @base:               Start address of the DRV registers in this controller.
  * @tcs_base:           Start address of the TCS registers in this controller.
  * @id:                 Instance id in the controller (Direct Resource Voter).
+ * @in_solver_mode:     The hardware sends the votes by itself, active votes from
+ *                      the CPU are not allowed. Protected by @lock.
  * @num_tcs:            Number of TCSes in this DRV.
  * @rsc_pm:             CPU PM notifier for controller.
  *                      Used when solver mode is not present.
@@ -122,6 +124,7 @@ struct rsc_drv {
 	void __iomem *base;
 	void __iomem *tcs_base;
 	int id;
+	bool in_solver_mode;
 	int num_tcs;
 	struct notifier_block rsc_pm;
 	struct notifier_block genpd_nb;
@@ -141,6 +144,11 @@ int rpmh_rsc_write_ctrl_data(struct rsc_drv *drv,
 			     const struct tcs_request *msg);
 void rpmh_rsc_invalidate(struct rsc_drv *drv);
 void rpmh_rsc_write_next_wakeup(struct rsc_drv *drv);
+void rpmh_rsc_mode_solver_set(struct rsc_drv *drv, bool enable);
+int rpmh_rsc_flush(struct rsc_drv *drv);
+int rpmh_rsc_flush_last_cpu(struct rsc_drv *drv);
+bool rpmh_rsc_ctrlr_is_busy(struct rsc_drv *drv);
+int rpmh_rsc_write_pdc_data(struct rsc_drv *drv, const struct tcs_cmd *cmd, u32 n);
 
 void rpmh_tx_done(const struct tcs_request *msg);
 int rpmh_flush(struct rpmh_ctrlr *ctrlr);

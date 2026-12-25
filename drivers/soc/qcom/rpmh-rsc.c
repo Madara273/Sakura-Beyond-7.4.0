@@ -666,6 +666,12 @@ int rpmh_rsc_send_data(struct rsc_drv *drv, const struct tcs_request *msg)
 			    (tcs_id = claim_tcs_for_req(drv, tcs, msg)) >= 0,
 			    drv->lock);
 
+	/* The solver may have been turned on while we were waiting */
+	if (msg->state == RPMH_ACTIVE_ONLY_STATE && drv->in_solver_mode) {
+		spin_unlock_irq(&drv->lock);
+		return -EBUSY;
+	}
+
 	tcs->req[tcs_id - tcs->offset] = msg;
 	set_bit(tcs_id, drv->tcs_in_use);
 	if (msg->state == RPMH_ACTIVE_ONLY_STATE && tcs->type != ACTIVE_TCS) {
@@ -778,7 +784,7 @@ int rpmh_rsc_write_ctrl_data(struct rsc_drv *drv, const struct tcs_request *msg)
  * * False		- AMCs are idle
  * * True		- AMCs are busy
  */
-static bool rpmh_rsc_ctrlr_is_busy(struct rsc_drv *drv)
+bool rpmh_rsc_ctrlr_is_busy(struct rsc_drv *drv)
 {
 	unsigned long set;
 	const struct tcs_group *tcs = &drv->tcs[ACTIVE_TCS];
@@ -839,6 +845,91 @@ exit:
 
 	writel_relaxed(lo, drv->base + RSC_DRV_CTL_TCS_DATA_LO);
 	writel_relaxed(hi, drv->base + RSC_DRV_CTL_TCS_DATA_HI);
+}
+
+/**
+ * rpmh_rsc_write_pdc_data() - Write the next wakeup time for the PDC.
+ * @drv: The controller.
+ * @cmd: The upper part of the time with the valid bit, then the lower part.
+ * @n:   The number of elements in @cmd.
+ *
+ * Return: 0 or -EINVAL if the controller has no control TCS.
+ */
+int rpmh_rsc_write_pdc_data(struct rsc_drv *drv, const struct tcs_cmd *cmd, u32 n)
+{
+	if (n != 2)
+		return -EINVAL;
+
+	writel_relaxed(cmd[0].data, drv->base + RSC_DRV_CTL_TCS_DATA_HI);
+	writel_relaxed(cmd[1].data, drv->base + RSC_DRV_CTL_TCS_DATA_LO);
+
+	return 0;
+}
+
+/**
+ * rpmh_rsc_mode_solver_set() - Turn active votes from the CPU off or on.
+ * @drv:    The controller.
+ * @enable: true if the hardware solver takes over.
+ *
+ * Context: Process context. Waits for the active votes in flight.
+ */
+void rpmh_rsc_mode_solver_set(struct rsc_drv *drv, bool enable)
+{
+	might_sleep();
+
+	spin_lock_irq(&drv->lock);
+	wait_event_lock_irq(drv->tcs_wait, !rpmh_rsc_ctrlr_is_busy(drv), drv->lock);
+	WRITE_ONCE(drv->in_solver_mode, enable);
+	spin_unlock_irq(&drv->lock);
+}
+
+/**
+ * rpmh_rsc_flush() - Write the sleep and wake votes to the hardware.
+ * @drv: The controller.
+ *
+ * Context: Process context. Waits for the active votes in flight.
+ * Return: 0 on success, error code otherwise.
+ */
+int rpmh_rsc_flush(struct rsc_drv *drv)
+{
+	int ret;
+
+	might_sleep();
+
+	do {
+		spin_lock_irq(&drv->lock);
+		wait_event_lock_irq(drv->tcs_wait, !rpmh_rsc_ctrlr_is_busy(drv),
+				    drv->lock);
+		ret = rpmh_flush(&drv->client);
+		spin_unlock_irq(&drv->lock);
+
+		/* Someone is changing the cache at the moment */
+		if (ret == -EBUSY)
+			cpu_relax();
+	} while (ret == -EBUSY);
+
+	return ret;
+}
+
+/**
+ * rpmh_rsc_flush_last_cpu() - Write the sleep and wake votes to the hardware.
+ * @drv: The controller.
+ *
+ * Context: Last CPU that is awake, interrupts are disabled.
+ * Return: 0 on success, -EBUSY if another CPU uses the controller.
+ */
+int rpmh_rsc_flush_last_cpu(struct rsc_drv *drv)
+{
+	int ret = -EBUSY;
+
+	if (!spin_trylock(&drv->lock))
+		return ret;
+
+	if (!rpmh_rsc_ctrlr_is_busy(drv))
+		ret = rpmh_flush(&drv->client);
+	spin_unlock(&drv->lock);
+
+	return ret;
 }
 
 /**
