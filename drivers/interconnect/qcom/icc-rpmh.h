@@ -19,7 +19,9 @@
  * @dev: reference to the NoC device
  * @bcms: list of bcms that maps to the provider
  * @num_bcms: number of @bcms
- * @voter: bcm voter targeted by this provider
+ * @voter: first bcm voter targeted by this provider
+ * @voters: all bcm voters targeted by this provider
+ * @num_voters: number of @voters
  * @nodes: list of icc nodes that maps to the provider
  * @num_nodes: number of @nodes
  * @regmap: used for QoS, register access
@@ -32,6 +34,8 @@ struct qcom_icc_provider {
 	struct qcom_icc_bcm * const *bcms;
 	size_t num_bcms;
 	struct bcm_voter *voter;
+	struct bcm_voter **voters;
+	size_t num_voters;
 	struct qcom_icc_node * const *nodes;
 	size_t num_nodes;
 	struct regmap *regmap;
@@ -62,6 +66,7 @@ struct bcm_db {
  * (endpoint), or discard
  * @prio_fwd_disable: whether to forward the priority driven by master, or
  * override by @prio
+ * @prio_fwd_default: leave the priority forwarding as the hardware has it
  * @num_ports: number of @ports
  * @port_offsets: qos register offsets
  */
@@ -69,6 +74,7 @@ struct qcom_icc_qosbox {
 	const u32 prio;
 	const bool urg_fwd;
 	const bool prio_fwd_disable;
+	const bool prio_fwd_default;
 	const u32 num_ports;
 	const u32 port_offsets[MAX_PORTS];
 };
@@ -122,6 +128,7 @@ struct qcom_icc_node {
  * communicating with RPMh
  * @list: used to link to other bcms when compiling lists for commit
  * @ws_list: used to keep track of bcms that may transition between wake/sleep
+ * @voter_idx: index of the voter that votes for this bcm
  * @num_nodes: total number of @num_nodes
  * @nodes: list of qcom_icc_nodes that this BCM encapsulates
  */
@@ -138,6 +145,7 @@ struct qcom_icc_bcm {
 	struct bcm_db aux_data;
 	struct list_head list;
 	struct list_head ws_list;
+	unsigned int voter_idx;
 	size_t num_nodes;
 	struct qcom_icc_node *nodes[];
 };
@@ -147,13 +155,30 @@ struct qcom_icc_fabric {
 	size_t num_nodes;
 };
 
+/**
+ * struct qcom_icc_desc - description of a NoC
+ * @config: regmap configuration, needed for QoS
+ * @nodes: list of icc nodes that maps to the provider
+ * @num_nodes: number of @nodes
+ * @bcms: list of bcms that maps to the provider
+ * @num_bcms: number of @bcms
+ * @voters: names of the bcm voters, if there is more than the default one
+ * @num_voters: number of @voters
+ * @qos_requires_clocks: skip QoS if there are no clocks
+ * @boot_keepalive_only: until sync_state vote for the keepalive bcms only and
+ * not for all of them. The driver has to end this with
+ * qcom_icc_bcm_voter_set_init().
+ */
 struct qcom_icc_desc {
 	const struct regmap_config *config;
 	struct qcom_icc_node * const *nodes;
 	size_t num_nodes;
 	struct qcom_icc_bcm * const *bcms;
 	size_t num_bcms;
+	const char * const *voters;
+	size_t num_voters;
 	bool qos_requires_clocks;
+	bool boot_keepalive_only;
 };
 
 int qcom_icc_aggregate(struct icc_node *node, u32 tag, u32 avg_bw,
