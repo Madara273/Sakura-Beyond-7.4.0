@@ -629,6 +629,8 @@ KBUILD_CFLAGS += -fno-PIE
 KBUILD_CFLAGS += -fno-strict-aliasing
 
 KBUILD_CPPFLAGS := -D__KERNEL__
+KBUILD_CPPFLAGS += -DOPLUS_BUG_STABILITY -DOPLUS_FEATURE_POWER_EFFICIENCY
+include $(srctree)/OplusKernelEnvConfig.mk
 KBUILD_RUSTFLAGS := $(rust_common_flags) \
 		    -Cpanic=abort -Cembed-bitcode=n -Clto=n \
 		    -Cforce-unwind-tables=n -Ccodegen-units=1 \
