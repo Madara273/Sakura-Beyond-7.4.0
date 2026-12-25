@@ -938,7 +938,7 @@ int tof8801_app0_capture(void *tof_chip, int capture)
 		error = tof_i2c_write(chip->client, TOF8801_APP0_CMD_START,
 				      chip->app0_app.cap_settings.buf,
 				      sizeof(chip->app0_app.cap_settings.buf));
-		getnstimeofday(&chip->app0_app.save_ts);
+		ktime_get_real_ts64(&chip->app0_app.save_ts);
 
 		// If this is a single-shot capture, start the measure timer
 		if ((error == 0) && (chip->app0_app.cap_settings.period == 0) &&
@@ -998,7 +998,7 @@ int tof8801_app0_capture(void *tof_chip, int capture)
 void tof8801_app0_measure_timer_expiry_callback(struct timer_list *t)
 {
 	//We have received a timeout event waiting on a response from ToF chip
-	struct tof_sensor_chip *chip = (struct tof_sensor_chip *) from_timer(chip, t,
+	struct tof_sensor_chip *chip = (struct tof_sensor_chip *) timer_container_of(chip, t,
 				       meas_timer);
 	MEASURE_UNLOCK(chip->app0_app.measure_in_prog);
 	tof8801_app0_report_error(chip, DRV_OK, ERR_MEASURE_TIMEOUT);
@@ -1371,7 +1371,7 @@ static void tof8801_app0_read_fac_calib(struct tof_sensor_chip *chip)
 		chip->ext_calib_data.size = 0;
 
 	MEASURE_UNLOCK(chip->app0_app.measure_in_prog);
-	del_timer_sync(&chip->meas_timer);
+	timer_delete_sync(&chip->meas_timer);
 	//Set update flag for factory config
 	chip->app0_app.cal_update.dataFactoryConfig = 1;
 	return;
@@ -1411,7 +1411,7 @@ void tof8801_app0_process_irq(void *tof_chip, char int_stat)
 
 			if (tof8801_app0_stop_measurements(chip)) {
 				MEASURE_UNLOCK(app0->measure_in_prog);
-				del_timer_sync(&chip->meas_timer);
+				timer_delete_sync(&chip->meas_timer);
 				chip->app0_app.cap_settings.cmd = 0;
 			}
 		}
