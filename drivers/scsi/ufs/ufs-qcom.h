@@ -9,10 +9,8 @@
 #include <linux/reset.h>
 #include <linux/phy/phy.h>
 #include <linux/pm_qos.h>
-#include "ufshcd.h"
-#ifdef CONFIG_SCSI_UFSHCD_QTI
-#include "unipro.h"
-#endif
+#include <ufs/ufshcd.h>
+#include <ufs/unipro.h>
 #ifdef OPLUS_FEATURE_UFSPLUS
 #include <uapi/scsi/ufs/ioctl.h>
 #endif /* OPLUS_FEATURE_UFSPLUS */
@@ -33,7 +31,10 @@
 #define UFS_HW_VER_STEP_SHFT	(0)
 #define UFS_HW_VER_STEP_MASK	(0xFFFF << UFS_HW_VER_STEP_SHFT)
 
-#define UFS_VENDOR_MICRON	0x12C
+/* UniPro attributes for the adaptation of HS-G4 */
+#define RX_HS_ADAPT_INITIAL_CAPABILITY		0x009F
+#define PA_PEERRXHSADAPTINITIAL			0x15D3
+#define PA_PEERRXHSADAPTINITIAL_Default		0x91
 
 /* vendor specific pre-defined parameters */
 #define SLOW 1
@@ -305,6 +306,16 @@ enum constraint {
 	QOS_MAX,
 };
 
+/* The regulators of the host with the voltage, the UFS core does not set it */
+struct ufs_qcom_vreg {
+	struct regulator *reg;
+	const char *name;
+	bool enabled;
+	int min_uV;
+	int max_uV;
+	int max_uA;
+};
+
 struct ufs_qcom_host {
 	/*
 	 * Set this capability if host controller supports the QUniPro mode
@@ -367,8 +378,8 @@ struct ufs_qcom_host {
 
 	bool disable_lpm;
 	struct qcom_bus_scale_data *qbsd;
-	struct ufs_vreg *vddp_ref_clk;
-	struct ufs_vreg *vccq_parent;
+	struct ufs_qcom_vreg *vddp_ref_clk;
+	struct ufs_qcom_vreg *vccq_parent;
 	bool work_pending;
 	bool is_phy_pwr_on;
 	/* Protect the usage of is_phy_pwr_on against racing */
@@ -380,6 +391,8 @@ struct ufs_qcom_host {
 	struct ufs_qcom_qos_req *ufs_qos;
 	bool bypass_g4_cfgready;
 	bool is_dt_pm_level_read;
+	/* Private data of the inline crypto engine */
+	void *crypto_priv;
 };
 
 static inline u32
@@ -416,32 +429,6 @@ static inline bool ufs_qcom_cap_qunipro_clk_gating(struct ufs_qcom_host *host)
 static inline bool ufs_qcom_cap_svs2(struct ufs_qcom_host *host)
 {
 	return !!(host->caps & UFS_QCOM_CAP_SVS2);
-}
-
-/**
- * ufshcd_dme_rmw - get modify set a dme attribute
- * @hba - per adapter instance
- * @mask - mask to apply on read value
- * @val - actual value to write
- * @attr - dme attribute
- */
-static inline int ufshcd_dme_rmw(struct ufs_hba *hba, u32 mask,
-				 u32 val, u32 attr)
-{
-	u32 cfg = 0;
-	int err = 0;
-
-	err = ufshcd_dme_get(hba, UIC_ARG_MIB(attr), &cfg);
-	if (err)
-		goto out;
-
-	cfg &= ~mask;
-	cfg |= (val & mask);
-
-	err = ufshcd_dme_set(hba, UIC_ARG_MIB(attr), cfg);
-
-out:
-	return err;
 }
 
 #ifndef OPLUS_FEATURE_UFSPLUS

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config SCSI_UFSHCD_QTI
+	tristate "Qualcomm UFS host controller of the vendor kernel"
+	depends on SCSI_UFSHCD_PLATFORM && ARCH_QCOM && !SCSI_UFS_QCOM
+	depends on RESET_CONTROLLER
+	select PM_DEVFREQ
+	select DEVFREQ_GOV_SIMPLE_ONDEMAND
+	help
+	  UFS host driver for the device trees of the Qualcomm vendor kernel.
+	  It votes for the bus and the CPU latency and uses the vendor PHY
+	  drivers. Say N here if SCSI_UFS_QCOM supports your board.
+
+config SCSI_UFS_CRYPTO_QTI
+	bool "Vendor specific UFS Crypto Engine Support"
+	depends on SCSI_UFSHCD_QTI && SCSI_UFS_CRYPTO
+	select QTI_CRYPTO_COMMON
+	help
+	  Program the keys of the inline crypto engine through the hardware
+	  key manager. The user data of the phones is encrypted with keys
+	  that only this hardware can unwrap.
+
+source "drivers/scsi/ufs/oplus_ufs/Kconfig"
