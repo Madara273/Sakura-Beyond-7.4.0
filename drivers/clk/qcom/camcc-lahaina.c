@@ -11,6 +11,7 @@
 #include <linux/of.h>
 #include <linux/regmap.h>
 #include <linux/pm_runtime.h>
+#include <linux/platform_device.h>
 
 #include <dt-bindings/clock/qcom,camcc-lahaina.h>
 
@@ -3030,7 +3031,7 @@ static int cam_cc_lahaina_probe(struct platform_device *pdev)
 	 */
 	regmap_update_bits(regmap, 0xc148, BIT(0), BIT(0));
 
-	ret = qcom_cc_really_probe(pdev, &cam_cc_lahaina_desc, regmap);
+	ret = qcom_cc_really_probe(&pdev->dev, &cam_cc_lahaina_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register CAM CC clocks\n");
 		return ret;
