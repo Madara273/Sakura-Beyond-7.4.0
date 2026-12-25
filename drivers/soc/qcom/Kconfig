@@ -230,6 +230,22 @@ config QCOM_SPM
 	  to manage cores, L2 low power modes and to configure the internal
 	  Adaptive Voltage Scaler parameters, where supported.
 
+config MSM_PM
+	bool
+	select QTI_SYSTEM_PM if QCOM_RPMH
+
+config QTI_SYSTEM_PM
+	bool
+
+config QCOM_SOC_SLEEP_STATS
+	tristate "Qualcomm Technologies, Inc. (QTI) SoC sleep stats driver"
+	depends on ARCH_QCOM
+	help
+	  Qualcomm Technologies Inc (QTI) SoC sleep stats driver to read
+	  the shared memory exported by the remote processor related to
+	  various SoC level low power modes statistics and export to sysfs
+	  interface.
+
 config QCOM_STATS
 	tristate "Qualcomm Sleep stats driver"
 	depends on DEBUG_FS || COMPILE_TEST

@@ -201,12 +201,12 @@ static int soc_sleep_stats_probe(struct platform_device *pdev)
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (!res)
-		return PTR_ERR(res);
+		return -ENODEV;
 
 	if (drv->config->offset_addr) {
-		offset_addr = devm_ioremap_nocache(&pdev->dev, res->start +
-						   drv->config->offset_addr,
-						   sizeof(u32));
+		offset_addr = devm_ioremap(&pdev->dev, res->start +
+					   drv->config->offset_addr,
+					   sizeof(u32));
 		if (!offset_addr)
 			return -ENOMEM;
 
@@ -232,14 +232,12 @@ static int soc_sleep_stats_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int soc_sleep_stats_remove(struct platform_device *pdev)
+static void soc_sleep_stats_remove(struct platform_device *pdev)
 {
 	struct soc_sleep_stats_data *drv = platform_get_drvdata(pdev);
 
 	sysfs_remove_file(drv->kobj, &drv->ka.attr);
 	kobject_put(drv->kobj);
-
-	return 0;
 }
 
 static struct platform_driver soc_sleep_stats_driver = {
