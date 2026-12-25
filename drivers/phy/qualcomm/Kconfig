@@ -65,6 +65,14 @@ config PHY_QCOM_PCIE2
 	  Enable this to support the Qualcomm PCIe PHY, used with the Synopsys
 	  based PCIe controller.
 
+config PHY_QCOM_UFS_V4_LAHAINA
+	tristate "Qualcomm UFS PHY of the Lahaina"
+	depends on OF && ARCH_QCOM
+	select GENERIC_PHY
+	help
+	  Support for the V4 UFS QMP PHY of the Lahaina (SM8350) with the
+	  settings and the device tree nodes of the vendor kernel.
+
 menuconfig PHY_QCOM_QMP
 	tristate "Qualcomm QMP PHY Drivers"
 	depends on OF && COMMON_CLK && (ARCH_QCOM || COMPILE_TEST)
