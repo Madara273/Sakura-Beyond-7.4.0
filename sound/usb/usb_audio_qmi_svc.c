@@ -335,8 +335,7 @@ static unsigned long uaudio_iommu_map(enum mem_type mtype, bool dma_coherent,
 	for_each_sg(sgt->sgl, sg, sgt->nents, i) {
 		sg_len = PAGE_ALIGN(sg->offset + sg->length);
 		pa_sg = page_to_phys(sg_page(sg));
-		ret = iommu_map(uaudio_qdev->domain, va_sg, pa_sg, sg_len,
-								prot);
+		ret = iommu_map(uaudio_qdev->domain, va_sg, pa_sg, sg_len, prot, GFP_KERNEL);
 		if (ret) {
 			uaudio_err("mapping failed ret%d\n", ret);
 			uaudio_err("type:%d, pa:%pa iova:0x%08lx sg_len:%zu\n",
@@ -363,7 +362,7 @@ skip_sgt_map:
 	uaudio_dbg("type:%d map pa:%pa to iova:0x%08lx size:%zu\n", mtype, &pa,
 			va, size);
 
-	ret = iommu_map(uaudio_qdev->domain, va, pa, size, prot);
+	ret = iommu_map(uaudio_qdev->domain, va, pa, size, prot, GFP_KERNEL);
 	if (ret)
 		uaudio_err("failed to map pa:%pa iova:0x%lx type:%d ret:%d\n",
 				&pa, va, mtype, ret);
@@ -1379,13 +1378,11 @@ free_domain:
 	return ret;
 }
 
-static int uaudio_qmi_plat_remove(struct platform_device *pdev)
+static void uaudio_qmi_plat_remove(struct platform_device *pdev)
 {
 	iommu_detach_device(uaudio_qdev->domain, &pdev->dev);
 	iommu_domain_free(uaudio_qdev->domain);
 	uaudio_qdev->domain = NULL;
-
-	return 0;
 }
 
 static const struct of_device_id of_uaudio_matach[] = {

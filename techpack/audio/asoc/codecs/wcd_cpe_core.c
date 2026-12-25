@@ -789,9 +789,9 @@ static int wcd_cpe_check_new_image(struct wcd_cpe_core *core)
 	 * Different firmware name requested,
 	 * Re-load the instruction section
 	 */
-	strlcpy(temp_img_name, core->fname,
+	strscpy(temp_img_name, core->fname,
 		WCD_CPE_IMAGE_FNAME_MAX);
-	strlcpy(core->fname, core->dyn_fname,
+	strscpy(core->fname, core->dyn_fname,
 		WCD_CPE_IMAGE_FNAME_MAX);
 
 	rc = wcd_cpe_load_fw(core, ELF_FLAG_EXECUTE);
@@ -800,7 +800,7 @@ static int wcd_cpe_check_new_image(struct wcd_cpe_core *core)
 			"%s: Failed to dload new image %s, err = %d\n",
 			__func__, core->fname, rc);
 		/* If new image download failed, revert back to old image */
-		strlcpy(core->fname, temp_img_name,
+		strscpy(core->fname, temp_img_name,
 			WCD_CPE_IMAGE_FNAME_MAX);
 		rc = wcd_cpe_load_fw(core, ELF_FLAG_EXECUTE);
 		if (rc)
@@ -1005,10 +1005,9 @@ static void wcd_cpe_ssr_work(struct work_struct *work)
 	}
 
 	/* Obtain pm request up in case of suspend mode */
-	pm_qos_add_request(&core->pm_qos_req,
-			   PM_QOS_CPU_DMA_LATENCY,
+	cpu_latency_qos_add_request(&core->pm_qos_req,
 			   PM_QOS_DEFAULT_VALUE);
-	pm_qos_update_request(&core->pm_qos_req,
+	cpu_latency_qos_update_request(&core->pm_qos_req,
 			msm_cpuidle_get_deep_idle_latency());
 
 	dev_dbg(core->dev,
@@ -1085,9 +1084,9 @@ static void wcd_cpe_ssr_work(struct work_struct *work)
 
 err_ret:
 	/* remove after default pm qos */
-	pm_qos_update_request(&core->pm_qos_req,
+	cpu_latency_qos_update_request(&core->pm_qos_req,
 			      PM_QOS_DEFAULT_VALUE);
-	pm_qos_remove_request(&core->pm_qos_req);
+	cpu_latency_qos_remove_request(&core->pm_qos_req);
 }
 
 /*
@@ -1733,7 +1732,7 @@ static ssize_t fw_name_store(struct wcd_cpe_core *core,
 		return -EINVAL;
 	}
 
-	strlcpy(core->dyn_fname, buf, copy_count + 1);
+	strscpy(core->dyn_fname, buf, copy_count + 1);
 
 	return count;
 }
@@ -1912,7 +1911,7 @@ struct wcd_cpe_core *wcd_cpe_init(const char *img_fname,
 		return NULL;
 
 	snprintf(core->fname, sizeof(core->fname), "%s", img_fname);
-	strlcpy(core->dyn_fname, core->fname, WCD_CPE_IMAGE_FNAME_MAX);
+	strscpy(core->dyn_fname, core->fname, WCD_CPE_IMAGE_FNAME_MAX);
 
 	wcd_get_cpe_core = params->get_cpe_core;
 

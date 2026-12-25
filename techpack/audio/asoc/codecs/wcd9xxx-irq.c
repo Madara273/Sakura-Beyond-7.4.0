@@ -179,7 +179,7 @@ bool wcd9xxx_lock_sleep(
 	mutex_lock(&wcd9xxx_res->pm_lock);
 	if (wcd9xxx_res->wlock_holders++ == 0) {
 		pr_debug("%s: holding wake lock\n", __func__);
-		pm_qos_update_request(&wcd9xxx_res->pm_qos_req,
+		cpu_latency_qos_update_request(&wcd9xxx_res->pm_qos_req,
 				      msm_cpuidle_get_deep_idle_latency());
 		pm_stay_awake(wcd9xxx_res->dev);
 	}
@@ -218,7 +218,7 @@ void wcd9xxx_unlock_sleep(
 		 */
 		if (likely(wcd9xxx_res->pm_state == WCD9XXX_PM_AWAKE))
 			wcd9xxx_res->pm_state = WCD9XXX_PM_SLEEPABLE;
-		pm_qos_update_request(&wcd9xxx_res->pm_qos_req,
+		cpu_latency_qos_update_request(&wcd9xxx_res->pm_qos_req,
 				PM_QOS_DEFAULT_VALUE);
 		pm_relax(wcd9xxx_res->dev);
 	}
@@ -708,8 +708,7 @@ wcd9xxx_irq_add_domain(struct device_node *node,
 	 * Use irq_domain_simple_ops that has irq_domain_simple_map and
 	 * irq_domain_xlate_onetwocell.
 	 */
-	data->domain = irq_domain_add_linear(node, WCD9XXX_MAX_NUM_IRQS,
-					     &irq_domain_simple_ops, data);
+	data->domain = irq_domain_create_linear(of_fwnode_handle(node), WCD9XXX_MAX_NUM_IRQS, &irq_domain_simple_ops, data);
 	if (!data->domain) {
 		kfree(data);
 		return NULL;
@@ -845,7 +844,7 @@ static int wcd9xxx_irq_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int wcd9xxx_irq_remove(struct platform_device *pdev)
+static void wcd9xxx_irq_remove(struct platform_device *pdev)
 {
 	struct irq_domain *domain;
 	struct wcd9xxx_irq_drv_data *data;
@@ -853,7 +852,7 @@ static int wcd9xxx_irq_remove(struct platform_device *pdev)
 	domain = irq_find_host(pdev->dev.of_node);
 	if (unlikely(!domain)) {
 		pr_err("%s: domain is NULL", __func__);
-		return -EINVAL;
+		return;
 	}
 	data = (struct wcd9xxx_irq_drv_data *)domain->host_data;
 	data->irq = 0;
@@ -862,8 +861,6 @@ static int wcd9xxx_irq_remove(struct platform_device *pdev)
 	wmb();
 	irq_domain_remove(data->domain);
 	kfree(data);
-
-	return 0;
 }
 
 static const struct of_device_id of_match[] = {
