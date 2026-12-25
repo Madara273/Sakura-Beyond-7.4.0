@@ -490,8 +490,7 @@ static int gmu_import_buffer(struct adreno_device *adreno_dev,
 
 	desc->gmu_addr = vma->next_va;
 
-	mapped = iommu_map_sg(gmu->domain,
-			desc->gmu_addr, sgt->sgl, sgt->nents, attrs);
+	mapped = iommu_map_sg(gmu->domain, desc->gmu_addr, sgt->sgl, sgt->nents, attrs, GFP_KERNEL);
 	if (mapped == 0)
 		dev_err(&gmu->pdev->dev, "gmu map sg err: 0x%08x, %d, %x, %zd\n",
 			desc->gmu_addr, sgt->nents, attrs, mapped);
@@ -1046,7 +1045,7 @@ static void add_profile_events(struct adreno_device *adreno_dev,
 	time->ktime = local_clock();
 
 	/* Get the timeofday for the wall time (for the user) */
-	getnstimeofday(&time->utime);
+	ktime_get_real_ts64(&time->utime);
 
 	local_irq_restore(flags);
 
