@@ -196,7 +196,7 @@ static void dtmf_rx_detected_cb(uint8_t *pkt,
 		buf_node->dtmf_det_pkt.high_freq = dtmf_det_pkt->high_freq;
 		buf_node->dtmf_det_pkt.low_freq = dtmf_det_pkt->low_freq;
 		if (session != NULL)
-			strlcpy(buf_node->dtmf_det_pkt.session,
+			strscpy(buf_node->dtmf_det_pkt.session,
 				session, MAX_SESSION_NAME_LEN);
 
 		buf_node->dtmf_det_pkt.dir = DTMF_IN_RX;
@@ -554,10 +554,9 @@ static int msm_pcm_probe(struct platform_device *pdev)
 					 &msm_soc_component, NULL, 0);
 }
 
-static int msm_pcm_remove(struct platform_device *pdev)
+static void msm_pcm_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id msm_pcm_dtmf_dt_match[] = {

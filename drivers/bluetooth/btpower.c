@@ -328,7 +328,7 @@ static int bt_clk_enable(struct bt_power_clk_data *clk)
 		return -EINVAL;
 	/* Get the clock handle for vreg */
 	if (clk->is_enabled) {
-		pr_warning("%s: node: %p, clk->is_enabled:%d\n",
+		pr_warn("%s: node: %p, clk->is_enabled:%d\n",
 			   __func__, clk->clk, clk->is_enabled);
 		return 0;
 	}
@@ -354,7 +354,7 @@ static int bt_clk_disable(struct bt_power_clk_data *clk)
 		return -EINVAL;
 	/* Get the clock handle for vreg */
 	if (!clk->is_enabled) {
-		pr_warning("%s: node: %p, clk->is_enabled:%d\n",
+		pr_warn("%s: node: %p, clk->is_enabled:%d\n",
 			   __func__, clk->clk, clk->is_enabled);
 		return 0;
 	}
@@ -1012,7 +1012,7 @@ free_pdata:
 	return ret;
 }
 
-static int bt_power_remove(struct platform_device *pdev)
+static void bt_power_remove(struct platform_device *pdev)
 {
 	dev_dbg(&pdev->dev, "%s\n", __func__);
 
@@ -1020,8 +1020,6 @@ static int bt_power_remove(struct platform_device *pdev)
 	bt_power_vreg_put();
 
 	kfree(bt_power_pdata);
-
-	return 0;
 }
 
 int btpower_register_slimdev(struct device *dev)
@@ -1231,7 +1229,7 @@ static int __init bluetooth_power_init(void)
 		goto chrdev_err;
 	}
 
-	bt_class = class_create(THIS_MODULE, "bt-dev");
+	bt_class = class_create("bt-dev");
 	if (IS_ERR(bt_class)) {
 		pr_err("%s: coudn't create class\n", __func__);
 		ret = -1;

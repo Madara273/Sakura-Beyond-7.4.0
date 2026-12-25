@@ -5389,7 +5389,7 @@ fail_pdata_nomem:
 	return rc;
 }
 
-static int msm_auxpcm_dev_remove(struct platform_device *pdev)
+static void msm_auxpcm_dev_remove(struct platform_device *pdev)
 {
 	struct msm_dai_q6_auxpcm_dai_data *dai_data;
 
@@ -5400,8 +5400,6 @@ static int msm_auxpcm_dev_remove(struct platform_device *pdev)
 	mutex_destroy(&dai_data->rlock);
 	kfree(dai_data);
 	kfree(pdev->dev.platform_data);
-
-	return 0;
 }
 
 static const struct of_device_id msm_auxpcm_dev_dt_match[] = {
@@ -7242,10 +7240,9 @@ rtn:
 	return rc;
 }
 
-static int msm_dai_q6_mi2s_dev_remove(struct platform_device *pdev)
+static void msm_dai_q6_mi2s_dev_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static int msm_dai_q6_dai_meta_mi2s_probe(struct snd_soc_dai *dai)
@@ -7897,10 +7894,9 @@ rtn:
 	return rc;
 }
 
-static int msm_dai_q6_meta_mi2s_dev_remove(struct platform_device *pdev)
+static void msm_dai_q6_meta_mi2s_dev_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static const struct snd_soc_component_driver msm_dai_q6_component = {
@@ -7927,34 +7923,34 @@ static int msm_dai_q6_dev_probe(struct platform_device *pdev)
 
 	switch (id) {
 	case SLIMBUS_0_RX:
-		strlcpy(stream_name, "Slimbus Playback", 80);
+		strscpy(stream_name, "Slimbus Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_2_RX:
-		strlcpy(stream_name, "Slimbus2 Playback", 80);
+		strscpy(stream_name, "Slimbus2 Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_1_RX:
-		strlcpy(stream_name, "Slimbus1 Playback", 80);
+		strscpy(stream_name, "Slimbus1 Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_3_RX:
-		strlcpy(stream_name, "Slimbus3 Playback", 80);
+		strscpy(stream_name, "Slimbus3 Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_4_RX:
-		strlcpy(stream_name, "Slimbus4 Playback", 80);
+		strscpy(stream_name, "Slimbus4 Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_5_RX:
-		strlcpy(stream_name, "Slimbus5 Playback", 80);
+		strscpy(stream_name, "Slimbus5 Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_6_RX:
-		strlcpy(stream_name, "Slimbus6 Playback", 80);
+		strscpy(stream_name, "Slimbus6 Playback", 80);
 		goto register_slim_playback;
 	case SLIMBUS_7_RX:
-		strlcpy(stream_name, "Slimbus7 Playback", sizeof(stream_name));
+		strscpy(stream_name, "Slimbus7 Playback", sizeof(stream_name));
 		goto register_slim_playback;
 	case SLIMBUS_8_RX:
-		strlcpy(stream_name, "Slimbus8 Playback", sizeof(stream_name));
+		strscpy(stream_name, "Slimbus8 Playback", sizeof(stream_name));
 		goto register_slim_playback;
 	case SLIMBUS_9_RX:
-		strlcpy(stream_name, "Slimbus9 Playback", sizeof(stream_name));
+		strscpy(stream_name, "Slimbus9 Playback", sizeof(stream_name));
 		goto register_slim_playback;
 register_slim_playback:
 		rc = -ENODEV;
@@ -7975,34 +7971,34 @@ register_slim_playback:
 				__func__, stream_name);
 		break;
 	case SLIMBUS_0_TX:
-		strlcpy(stream_name, "Slimbus Capture", 80);
+		strscpy(stream_name, "Slimbus Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_1_TX:
-		strlcpy(stream_name, "Slimbus1 Capture", 80);
+		strscpy(stream_name, "Slimbus1 Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_2_TX:
-		strlcpy(stream_name, "Slimbus2 Capture", 80);
+		strscpy(stream_name, "Slimbus2 Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_3_TX:
-		strlcpy(stream_name, "Slimbus3 Capture", 80);
+		strscpy(stream_name, "Slimbus3 Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_4_TX:
-		strlcpy(stream_name, "Slimbus4 Capture", 80);
+		strscpy(stream_name, "Slimbus4 Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_5_TX:
-		strlcpy(stream_name, "Slimbus5 Capture", 80);
+		strscpy(stream_name, "Slimbus5 Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_6_TX:
-		strlcpy(stream_name, "Slimbus6 Capture", 80);
+		strscpy(stream_name, "Slimbus6 Capture", 80);
 		goto register_slim_capture;
 	case SLIMBUS_7_TX:
-		strlcpy(stream_name, "Slimbus7 Capture", sizeof(stream_name));
+		strscpy(stream_name, "Slimbus7 Capture", sizeof(stream_name));
 		goto register_slim_capture;
 	case SLIMBUS_8_TX:
-		strlcpy(stream_name, "Slimbus8 Capture", sizeof(stream_name));
+		strscpy(stream_name, "Slimbus8 Capture", sizeof(stream_name));
 		goto register_slim_capture;
 	case SLIMBUS_9_TX:
-		strlcpy(stream_name, "Slimbus9 Capture", sizeof(stream_name));
+		strscpy(stream_name, "Slimbus9 Capture", sizeof(stream_name));
 		goto register_slim_capture;
 register_slim_capture:
 		rc = -ENODEV;
@@ -8057,13 +8053,13 @@ register_slim_capture:
 			&msm_dai_q6_component, &msm_dai_q6_usb_tx_dai, 1);
 		break;
 	case RT_PROXY_DAI_001_RX:
-		strlcpy(stream_name, "AFE Playback", 80);
+		strscpy(stream_name, "AFE Playback", 80);
 		goto register_afe_playback;
 	case RT_PROXY_DAI_003_RX:
-		strlcpy(stream_name, "AFE Playback1", 80);
+		strscpy(stream_name, "AFE Playback1", 80);
 		goto register_afe_playback;
 	case RT_PROXY_DAI_002_RX:
-		strlcpy(stream_name, "AFE-PROXY RX", 80);
+		strscpy(stream_name, "AFE-PROXY RX", 80);
 register_afe_playback:
 		rc = -ENODEV;
 		len = strnlen(stream_name, 80);
@@ -8082,10 +8078,10 @@ register_afe_playback:
 			__func__, stream_name);
 		break;
 	case RT_PROXY_DAI_001_TX:
-		strlcpy(stream_name, "AFE-PROXY TX", 80);
+		strscpy(stream_name, "AFE-PROXY TX", 80);
 		goto register_afe_capture;
 	case RT_PROXY_DAI_002_TX:
-		strlcpy(stream_name, "AFE Capture", 80);
+		strscpy(stream_name, "AFE Capture", 80);
 register_afe_capture:
 		rc = -ENODEV;
 		len = strnlen(stream_name, 80);
@@ -8108,10 +8104,10 @@ register_afe_capture:
 			&msm_dai_q6_component, &msm_dai_q6_afe_cap_dai, 1);
 		break;
 	case VOICE_PLAYBACK_TX:
-		strlcpy(stream_name, "Voice Farend Playback", 80);
+		strscpy(stream_name, "Voice Farend Playback", 80);
 		goto register_voice_playback;
 	case VOICE2_PLAYBACK_TX:
-		strlcpy(stream_name, "Voice2 Farend Playback", 80);
+		strscpy(stream_name, "Voice2 Farend Playback", 80);
 register_voice_playback:
 		rc = -ENODEV;
 		len = strnlen(stream_name, 80);
@@ -8130,10 +8126,10 @@ register_voice_playback:
 			       __func__, stream_name);
 		break;
 	case VOICE_RECORD_RX:
-		strlcpy(stream_name, "Voice Downlink Capture", 80);
+		strscpy(stream_name, "Voice Downlink Capture", 80);
 		goto register_uplink_capture;
 	case VOICE_RECORD_TX:
-		strlcpy(stream_name, "Voice Uplink Capture", 80);
+		strscpy(stream_name, "Voice Uplink Capture", 80);
 register_uplink_capture:
 		rc = -ENODEV;
 		len = strnlen(stream_name, 80);
@@ -8168,10 +8164,9 @@ register_uplink_capture:
 	return rc;
 }
 
-static int msm_dai_q6_dev_remove(struct platform_device *pdev)
+static void msm_dai_q6_dev_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id msm_dai_q6_dev_dt_match[] = {
@@ -8207,10 +8202,9 @@ static int msm_dai_q6_probe(struct platform_device *pdev)
 	return rc;
 }
 
-static int msm_dai_q6_remove(struct platform_device *pdev)
+static void msm_dai_q6_remove(struct platform_device *pdev)
 {
 	of_platform_depopulate(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id msm_dai_q6_dt_match[] = {
@@ -8242,9 +8236,8 @@ static int msm_dai_mi2s_q6_probe(struct platform_device *pdev)
 	return rc;
 }
 
-static int msm_dai_mi2s_q6_remove(struct platform_device *pdev)
+static void msm_dai_mi2s_q6_remove(struct platform_device *pdev)
 {
-	return 0;
 }
 
 static const struct of_device_id msm_dai_mi2s_dt_match[] = {
@@ -8348,10 +8341,9 @@ static int msm_dai_q6_spdif_dev_probe(struct platform_device *pdev)
 	return rc;
 }
 
-static int msm_dai_q6_spdif_dev_remove(struct platform_device *pdev)
+static void msm_dai_q6_spdif_dev_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id msm_dai_q6_spdif_dt_match[] = {
@@ -8608,9 +8600,8 @@ rtn:
 	return rc;
 }
 
-static int msm_dai_tdm_q6_remove(struct platform_device *pdev)
+static void msm_dai_tdm_q6_remove(struct platform_device *pdev)
 {
-	return 0;
 }
 
 static const struct of_device_id msm_dai_tdm_dt_match[] = {
@@ -15466,7 +15457,7 @@ rtn:
 	return rc;
 }
 
-static int msm_dai_q6_tdm_dev_remove(struct platform_device *pdev)
+static void msm_dai_q6_tdm_dev_remove(struct platform_device *pdev)
 {
 	struct msm_dai_q6_tdm_dai_data *dai_data =
 		dev_get_drvdata(&pdev->dev);
@@ -15474,8 +15465,6 @@ static int msm_dai_q6_tdm_dev_remove(struct platform_device *pdev)
 	snd_soc_unregister_component(&pdev->dev);
 
 	kfree(dai_data);
-
-	return 0;
 }
 
 static const struct of_device_id msm_dai_q6_tdm_dev_dt_match[] = {
@@ -16423,10 +16412,9 @@ static int msm_dai_q6_cdc_dma_dev_probe(struct platform_device *pdev)
 	return -ENODEV;
 }
 
-static int msm_dai_q6_cdc_dma_dev_remove(struct platform_device *pdev)
+static void msm_dai_q6_cdc_dma_dev_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id msm_dai_q6_cdc_dma_dev_dt_match[] = {
@@ -16461,10 +16449,9 @@ static int msm_dai_cdc_dma_q6_probe(struct platform_device *pdev)
 	return rc;
 }
 
-static int msm_dai_cdc_dma_q6_remove(struct platform_device *pdev)
+static void msm_dai_cdc_dma_q6_remove(struct platform_device *pdev)
 {
 	of_platform_depopulate(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id msm_dai_cdc_dma_dt_match[] = {
