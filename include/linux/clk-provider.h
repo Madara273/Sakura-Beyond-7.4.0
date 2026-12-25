@@ -45,6 +45,8 @@
 #define CLK_IS_CRITICAL		BIT(11)
 #define CLK_OPS_PARENT_ENABLE	BIT(12)
 #define CLK_DUTY_CYCLE_PARENT	BIT(13)
+#define CLK_DONT_HOLD_STATE	BIT(14) /* Don't hold state */
+#define CLK_IS_MEASURE		BIT(15) /* clock used for measurement only */
 
 struct clk;
 struct clk_hw;
@@ -263,6 +265,10 @@ struct clk_spread_spectrum {
  *		requirements that were needed while the clock and its tree
  *		was changing states. Returns 0 on success, -EERROR otherwise.
  *
+ * @list_rate_vdd_level: Queries the required voltage level for the given rate.
+ *		The return value may not represent an exact voltage and instead
+ *		may be an abstract index or voltage "corner".
+ *
  * The clk_enable/clk_disable and clk_prepare/clk_unprepare pairs allow
  * implementations to split any work between atomic (enable) and sleepable
  * (prepare) contexts.  If enabling a clock requires code that might sleep,
@@ -315,6 +321,10 @@ struct clk_ops {
 	int		(*post_rate_change)(struct clk_hw *hw,
 					    unsigned long old_rate,
 					    unsigned long rate);
+#ifdef CONFIG_COMMON_CLK_QCOM_DEBUG
+	int		(*list_rate_vdd_level)(struct clk_hw *hw,
+					       unsigned int rate);
+#endif
 };
 
 /**
@@ -1450,6 +1460,7 @@ int __must_check of_clk_hw_register(struct device_node *node, struct clk_hw *hw)
 void clk_unregister(struct clk *clk);
 
 void clk_hw_unregister(struct clk_hw *hw);
+void clk_sync_state(struct device *dev);
 
 /* helper functions */
 const char *__clk_get_name(const struct clk *clk);
