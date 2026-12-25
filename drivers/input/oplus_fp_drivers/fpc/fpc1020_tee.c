@@ -36,6 +36,7 @@
 #include <linux/of_gpio.h>
 #include <linux/regulator/consumer.h>
 #include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 #include "../include/wakelock.h"
 #include <soc/qcom/scm.h>
 #include "../include/oplus_fp_common.h"

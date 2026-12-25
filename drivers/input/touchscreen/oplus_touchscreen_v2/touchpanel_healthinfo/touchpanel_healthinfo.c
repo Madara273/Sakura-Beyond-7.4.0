@@ -16,6 +16,7 @@
 #include <asm/stacktrace.h>
 #include <asm/current.h>
 #include <linux/version.h>
+#include <linux/sakura_compat.h>
 
 #include "../touchpanel_common.h"
 #include "../touch_comon_api/touch_comon_api.h"

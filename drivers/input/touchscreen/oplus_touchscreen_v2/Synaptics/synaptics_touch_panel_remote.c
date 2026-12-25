@@ -576,7 +576,7 @@ static char *rmi_char_devnode(struct device *dev, umode_t *mode)
 
 static int rmidev_create_device_class(struct rmidev_data *dev_data)
 {
-	dev_data->device_class = class_create(THIS_MODULE, DEVICE_CLASS_NAME);
+	dev_data->device_class = class_create(DEVICE_CLASS_NAME);
 
 	if (IS_ERR(dev_data->device_class)) {
 		pr_err("%s: Failed to create /dev/%s\n",

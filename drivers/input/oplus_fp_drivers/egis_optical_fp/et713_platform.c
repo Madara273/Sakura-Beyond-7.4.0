@@ -413,7 +413,7 @@ int Interrupt_Free(struct egis_data *egis)
 	if (fps_ints.drdy_irq_flag == DRDY_IRQ_ENABLE) {
 		DEBUG_PRINT("[egis] %s (DISABLE IRQ)\n", __func__);
 		disable_irq_nosync(gpio_irq);
-		del_timer_sync(&fps_ints.timer);
+		timer_delete_sync(&fps_ints.timer);
 		fps_ints.drdy_irq_flag = DRDY_IRQ_DISABLE;
 	}
 	return 0;
@@ -709,14 +709,13 @@ static const struct file_operations egis_fops = {
 	.compat_ioctl = egis_compat_ioctl,
 	.open = egis_open,
 	.release = egis_release,
-	.llseek = no_llseek,
 	.poll = fps_interrupt_poll};
 
 /*-------------------------------------------------------------------------*/
 
 static struct class *egis_class;
 static int egis_probe(struct platform_device *pdev);
-static int egis_remove(struct platform_device *pdev);
+static void egis_remove(struct platform_device *pdev);
 static const struct of_device_id egis_match_table[] = {{
 	.compatible = "egis,egis_fp",
 	},
@@ -734,15 +733,14 @@ static struct platform_driver egis_driver = {
 	.remove = egis_remove,
 };
 
-static int egis_remove(struct platform_device *pdev)
+static void egis_remove(struct platform_device *pdev)
 {
 	DEBUG_PRINT("[egis] %s (#%d)\n", __func__, __LINE__);
 	free_irq(gpio_irq, g_data);
-	del_timer_sync(&fps_ints.timer);
+	timer_delete_sync(&fps_ints.timer);
 	wakeup_source_destroy(&wakeup_source_fp);
 
 	request_irq_done = 0;
-	return 0;
 }
 
 static int egis_probe(struct platform_device *pdev)
@@ -770,7 +768,7 @@ static int egis_probe(struct platform_device *pdev)
 		DEBUG_PRINT("[egis] %s: register_chrdev major_number = %d.\n", __func__, major_number);
 	}
 
-	egis_class = class_create(THIS_MODULE, "et713");
+	egis_class = class_create("et713");
 	if (IS_ERR(egis_class)) {
 		DEBUG_PRINT("[egis] %s: class_create error.\n", __func__);
 		unregister_chrdev(major_number, egis_driver.driver.name);

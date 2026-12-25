@@ -1525,7 +1525,7 @@ bool hx_parse_bin_cfg_data(struct chip_data_hx83112a_nf *chip_info,
 static int hx83112a_nf_nf_zf_part_info(struct chip_data_hx83112a_nf *chip_info,
 				       const struct firmware *fw_entry)
 {
-	struct timespec timeStart, timeEnd, timeDelta;
+	struct timespec64 timeStart, timeEnd, timeDelta;
 	int retry = 0;
 	int crc = -1;
 	bool ret = false;
@@ -1537,7 +1537,7 @@ static int hx83112a_nf_nf_zf_part_info(struct chip_data_hx83112a_nf *chip_info,
 	himax_register_write(chip_info, pzf_op->addr_system_reset, 4,
 			     pzf_op->data_system_reset, false);
 	himax_enter_safe_mode(chip_info);
-	getnstimeofday(&timeStart);
+	ktime_get_real_ts64(&timeStart);
 	/* first 48K */
 
 	himax_sram_write_crc_check(chip_info, fw_entry, pzf_op->data_sram_start_addr, 0,
@@ -1571,7 +1571,7 @@ static int hx83112a_nf_nf_zf_part_info(struct chip_data_hx83112a_nf *chip_info,
 		g_core_fp.fp_clean_sram_0f(chip_info, pzf_op->data_mode_switch, 4, 2);
 	}
 
-	getnstimeofday(&timeEnd);
+	ktime_get_real_ts64(&timeEnd);
 	timeDelta.tv_nsec = (timeEnd.tv_sec * 1000000000 + timeEnd.tv_nsec) -
 			    (timeStart.tv_sec * 1000000000 + timeStart.tv_nsec);
 	TPD_INFO("update firmware time = %ld us\n", timeDelta.tv_nsec / 1000);
@@ -4655,8 +4655,8 @@ static size_t hx83112a_nf_proc_register_read(struct file *file, char *buf,
 	uint8_t data[128];
 #endif
 	char *temp_buf;
-	/*struct touchpanel_data *ts = PDE_DATA(file_inode(file));*/
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	/*struct touchpanel_data *ts = pde_data(file_inode(file));*/
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -4714,7 +4714,7 @@ static size_t hx83112a_nf_proc_register_write(struct file *file,
 	uint8_t w_data[20];
 	uint8_t x_pos[20];
 	uint8_t count = 0;
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5124,7 +5124,7 @@ static size_t hx83112a_nf_proc_diag_write(struct file *file, const char *buff,
 	uint8_t command[2] = {0x00, 0x00};
 	uint8_t receive[1];
 
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5259,7 +5259,7 @@ static size_t hx83112a_nf_proc_diag_read(struct file *file, char *buff,
 	int j = 0;
 	int k = 0;
 
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5405,7 +5405,7 @@ static size_t hx83112a_nf_proc_DD_debug_read(struct file *file, char *buf,
 	uint8_t loop_i = 0;
 	char *temp_buf;
 
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5454,7 +5454,7 @@ static size_t hx83112a_nf_proc_DD_debug_write(struct file *file,
 	char buf_tmp[20];
 	char buf_tmp2[4];
 
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5534,7 +5534,7 @@ static size_t hx83112a_nf_proc_FW_debug_read(struct file *file, char *buf,
 	uint8_t tmp_data[64];
 	char *temp_buf;
 
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5654,7 +5654,7 @@ static size_t hx83112a_nf_proc_reset_write(struct file *file, const char *buff,
 		size_t len, loff_t *pos)
 {
 	char buf_tmp[12];
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -5695,7 +5695,7 @@ static size_t hx83112a_nf_proc_sense_on_off_write(struct file *file,
 		size_t len, loff_t *pos)
 {
 	char buf[80] = {0};
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)
 			ts->chip_data;
 
@@ -8284,7 +8284,7 @@ err_register_driver:
 	return ret;
 }
 
-static int hx83112a_nf_tp_remove(struct spi_device *spi)
+static void hx83112a_nf_tp_remove(struct spi_device *spi)
 {
 	struct touchpanel_data *ts = spi_get_drvdata(spi);
 
@@ -8294,8 +8294,6 @@ static int hx83112a_nf_tp_remove(struct spi_device *spi)
 
 	TPD_INFO("%s is called\n", __func__);
 	kfree(ts);
-
-	return 0;
 }
 
 static int hx83112a_nf_i2c_suspend(struct device *dev)

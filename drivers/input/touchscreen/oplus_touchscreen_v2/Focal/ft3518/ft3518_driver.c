@@ -1469,7 +1469,7 @@ static fw_check_state fts_fw_check(void *chip_data,
 
 	if (panel_data->manufacture_info.version) {
 		sprintf(dev_version, "%04x", panel_data->tp_fw);
-		strlcpy(&(panel_data->manufacture_info.version[7]), dev_version, 5);
+		strscpy(&(panel_data->manufacture_info.version[7]), dev_version, 5);
 	}
 
 	return FW_NORMAL;
@@ -2201,8 +2201,7 @@ struct focal_debug_func focal_debug_ops = {
 	.dump_reg_sate          = focal_dump_reg_state,
 };
 
-static int fts_tp_probe(struct i2c_client *client,
-			const struct i2c_device_id *id)
+static int fts_tp_probe(struct i2c_client *client)
 {
 	struct chip_data_ft3518 *ts_data;
 	struct touchpanel_data *ts = NULL;
@@ -2287,14 +2286,12 @@ ts_malloc_failed:
 	return ret;
 }
 
-static int fts_tp_remove(struct i2c_client *client)
+static void fts_tp_remove(struct i2c_client *client)
 {
 	struct touchpanel_data *ts = i2c_get_clientdata(client);
 
 	TPD_INFO("%s is called\n", __func__);
 	kfree(ts);
-
-	return 0;
 }
 
 static int fts_i2c_suspend(struct device *dev)

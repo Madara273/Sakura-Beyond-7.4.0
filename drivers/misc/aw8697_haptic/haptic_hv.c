@@ -2615,7 +2615,7 @@ static int rtp_osc_cali(struct aw_haptic *aw_haptic)
 	/* haptic go */
 	aw_haptic->func->play_go(aw_haptic, true);
 	/* require latency of CPU & DMA not more then AW_PM_QOS_VALUE_VB us */
-	pm_qos_add_request(&aw_pm_qos_req_vb, PM_QOS_CPU_DMA_LATENCY,
+	cpu_latency_qos_add_request(&aw_pm_qos_req_vb,
 			   AW_PM_QOS_VALUE_VB);
 	while (1) {
 		if (!aw_haptic->func->rtp_get_fifo_afs(aw_haptic)) {
@@ -2657,7 +2657,7 @@ static int rtp_osc_cali(struct aw_haptic *aw_haptic)
 			break;
 		}
 	}
-	pm_qos_remove_request(&aw_pm_qos_req_vb);
+	cpu_latency_qos_remove_request(&aw_pm_qos_req_vb);
 	enable_irq(gpio_to_irq(aw_haptic->irq_gpio));
 	aw_haptic->microsecond = ktime_to_us(ktime_sub(aw_haptic->kend,
 						       aw_haptic->kstart));
@@ -2734,17 +2734,16 @@ static void aw_pm_qos_enable(struct aw_haptic *aw_haptic, bool enabled)
 {
 	mutex_lock(&aw_haptic->qos_lock);
 	if (enabled) {
-		if (!pm_qos_request_active(&aw_pm_qos_req_vb))
-			pm_qos_add_request(&aw_pm_qos_req_vb,
-					   PM_QOS_CPU_DMA_LATENCY,
+		if (!cpu_latency_qos_request_active(&aw_pm_qos_req_vb))
+			cpu_latency_qos_add_request(&aw_pm_qos_req_vb,
 					   AW_PM_QOS_VALUE_VB);
 		else
-			pm_qos_update_request(&aw_pm_qos_req_vb,
+			cpu_latency_qos_update_request(&aw_pm_qos_req_vb,
 					      AW_PM_QOS_VALUE_VB);
 
 	} else {
-		pm_qos_remove_request(&aw_pm_qos_req_vb);
-		/* pm_qos_update_request(&aw_pm_qos_req_vb, PM_QOS_DEFAULT_VALUE); */
+		cpu_latency_qos_remove_request(&aw_pm_qos_req_vb);
+		/* cpu_latency_qos_update_request(&aw_pm_qos_req_vb, PM_QOS_DEFAULT_VALUE); */
 	}
 	mutex_unlock(&aw_haptic->qos_lock);
 }
@@ -5590,8 +5589,7 @@ static int vibrator_init(struct aw_haptic *aw_haptic)
 		return ret;
 	}
 #endif
-	hrtimer_init(&aw_haptic->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	aw_haptic->timer.function = vibrator_timer_func;
+	hrtimer_setup(&aw_haptic->timer, vibrator_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	INIT_WORK(&aw_haptic->vibrator_work, vibrator_work_routine);
 	INIT_WORK(&aw_haptic->rtp_work, rtp_work_routine);
 	INIT_WORK(&aw_haptic->rtp_single_cycle_work, rtp_single_cycle_routine);
@@ -6022,11 +6020,10 @@ static ssize_t proc_vibration_style_write(struct file *filp, const char __user *
 	return count;
 }
 
-static const struct file_operations proc_vibration_style_ops = {
-	.read = proc_vibration_style_read,
-	.write = proc_vibration_style_write,
-	.open =  aw_file_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_vibration_style_ops = {
+	.proc_read = proc_vibration_style_read,
+	.proc_write = proc_vibration_style_write,
+	.proc_open =  aw_file_open,
 };
 
 static int init_vibrator_proc(struct aw_haptic *aw_haptic)
@@ -6065,9 +6062,7 @@ static void haptic_init(struct aw_haptic *aw_haptic)
 	aw_haptic->haptic_audio.delay_val = 1;
 	aw_haptic->haptic_audio.timer_val = 21318;
 	INIT_LIST_HEAD(&(aw_haptic->haptic_audio.ctr_list));
-	hrtimer_init(&aw_haptic->haptic_audio.timer, CLOCK_MONOTONIC,
-		     HRTIMER_MODE_REL);
-	aw_haptic->haptic_audio.timer.function = audio_timer_func;
+	hrtimer_setup(&aw_haptic->haptic_audio.timer, audio_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	INIT_WORK(&aw_haptic->haptic_audio.work, audio_work_routine);
 	INIT_LIST_HEAD(&(aw_haptic->haptic_audio.list));
 	mutex_init(&aw_haptic->haptic_audio.lock);
@@ -6140,8 +6135,7 @@ static int aac_init(struct aw_haptic *aw_haptic)
 }
 #endif
 
-static int awinic_i2c_probe(struct i2c_client *i2c,
-			    const struct i2c_device_id *id)
+static int awinic_i2c_probe(struct i2c_client *i2c)
 {
 	int ret = 0;
 	struct aw_haptic *aw_haptic;
@@ -6200,7 +6194,7 @@ static int awinic_i2c_probe(struct i2c_client *i2c,
 
 	if (gpio_is_valid(aw_haptic->irq_gpio)) {
 		ret = devm_gpio_request_one(&i2c->dev, aw_haptic->irq_gpio,
-					    GPIOF_DIR_IN, "awinic_int");
+					    GPIOF_IN, "awinic_int");
 		if (ret) {
 			aw_dev_err("%s: int request failed\n",
 				   __func__);
@@ -6263,12 +6257,8 @@ static int awinic_i2c_probe(struct i2c_client *i2c,
 err_id:
 err_ctrl_init:
 err_irq_config:
-	if (gpio_is_valid(aw_haptic->irq_gpio))
-		devm_gpio_free(&i2c->dev, aw_haptic->irq_gpio);
 
 err_irq_gpio_request:
-	if (gpio_is_valid(aw_haptic->reset_gpio))
-		devm_gpio_free(&i2c->dev, aw_haptic->reset_gpio);
 
 err_parse_dt:
 err_reset_gpio_request:
@@ -6277,7 +6267,7 @@ err_reset_gpio_request:
 	return ret;
 }
 
-static int awinic_i2c_remove(struct i2c_client *i2c)
+static void awinic_i2c_remove(struct i2c_client *i2c)
 {
 	struct aw_haptic *aw_haptic = i2c_get_clientdata(i2c);
 
@@ -6308,12 +6298,6 @@ static int awinic_i2c_remove(struct i2c_client *i2c)
 	timed_output_dev_unregister(&aw_haptic->vib_dev);
 #endif
 	devm_free_irq(&i2c->dev, gpio_to_irq(aw_haptic->irq_gpio), aw_haptic);
-	if (gpio_is_valid(aw_haptic->irq_gpio))
-		devm_gpio_free(&i2c->dev, aw_haptic->irq_gpio);
-	if (gpio_is_valid(aw_haptic->reset_gpio))
-		devm_gpio_free(&i2c->dev, aw_haptic->reset_gpio);
-
-	return 0;
 }
 
 static const struct i2c_device_id awinic_i2c_id[] = {

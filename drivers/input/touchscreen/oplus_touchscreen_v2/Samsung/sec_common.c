@@ -149,7 +149,7 @@ void sec_raw_device_init(struct touchpanel_data *ts)
 		snprintf(dev_name, sizeof(dev_name), "%s%d", "sec_ts", ts->tp_index);
 	}
 
-	sec_class = class_create(THIS_MODULE, name);
+	sec_class = class_create(name);
 	ret = IS_ERR_OR_NULL(sec_class);
 
 	if (ret) {
@@ -469,14 +469,13 @@ static int calibrate_fops_read_func(struct seq_file *s, void *v)
 
 static int proc_calibrate_fops_open(struct inode *inode, struct file *file)
 {
-	return single_open(file, calibrate_fops_read_func, PDE_DATA(inode));
+	return single_open(file, calibrate_fops_read_func, pde_data(inode));
 }
 
-static const struct file_operations proc_calibrate_fops = {
-	.owner = THIS_MODULE,
-	.open  = proc_calibrate_fops_open,
-	.read  = seq_read,
-	.release = single_release,
+static const struct proc_ops proc_calibrate_fops = {
+	.proc_open  = proc_calibrate_fops_open,
+	.proc_read  = seq_read,
+	.proc_release = single_release,
 };
 
 static int cal_status_read_func(struct seq_file *s, void *v)
@@ -507,14 +506,13 @@ static int cal_status_read_func(struct seq_file *s, void *v)
 
 static int proc_cal_status_fops_open(struct inode *inode, struct file *file)
 {
-	return single_open(file, cal_status_read_func, PDE_DATA(inode));
+	return single_open(file, cal_status_read_func, pde_data(inode));
 }
 
-static const struct file_operations proc_cal_status_fops = {
-	.owner = THIS_MODULE,
-	.open  = proc_cal_status_fops_open,
-	.read  = seq_read,
-	.release = single_release,
+static const struct proc_ops proc_cal_status_fops = {
+	.proc_open  = proc_cal_status_fops_open,
+	.proc_read  = seq_read,
+	.proc_release = single_release,
 };
 
 static ssize_t proc_curved_control_read(struct file *file,
@@ -522,7 +520,7 @@ static ssize_t proc_curved_control_read(struct file *file,
 {
 	ssize_t ret = 0;
 	char page[PAGESIZE];
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct sec_proc_operations *sec_ops = NULL;
 
 	if (!ts) {
@@ -546,7 +544,7 @@ static ssize_t proc_curved_control_write(struct file *file,
 {
 	char buf[8] = {0};
 	int ret, temp;
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct sec_proc_operations *sec_ops = NULL;
 
 	if (!ts) {
@@ -586,11 +584,10 @@ static ssize_t proc_curved_control_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_curved_control_ops = {
-	.read  = proc_curved_control_read,
-	.write = proc_curved_control_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_curved_control_ops = {
+	.proc_read  = proc_curved_control_read,
+	.proc_write = proc_curved_control_write,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_corner_control_write(struct file *file,
@@ -599,7 +596,7 @@ static ssize_t proc_corner_control_write(struct file *file,
 	int ret = 0, para_num = 0;
 	char buf[GRIP_PARAMETER_LEN] = {0};
 	char para_buf[GRIP_PARAMETER_LEN] = {0};
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct sec_proc_operations *sec_ops = NULL;
 
 	if (!ts) {
@@ -638,10 +635,9 @@ static ssize_t proc_corner_control_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_corner_control_ops = {
-	.write = proc_corner_control_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_corner_control_ops = {
+	.proc_write = proc_corner_control_write,
+	.proc_open  = simple_open,
 };
 
 int sec_create_proc(struct touchpanel_data *ts,

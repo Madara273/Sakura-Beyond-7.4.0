@@ -99,7 +99,7 @@ static ssize_t fts_debug_write(struct file *filp, const char __user *buff, size_
 	int writelen = 0;
 	int ret = 0;
 	char tmp[PROC_BUF_SIZE];
-	struct chip_data_ft3658u *ts_data = PDE_DATA(file_inode(filp));
+	struct chip_data_ft3658u *ts_data = pde_data(file_inode(filp));
 	struct ftxxxx_proc *proc;
 
 	if (!ts_data) {
@@ -202,7 +202,7 @@ static ssize_t fts_debug_read(struct file *filp, char __user *buff, size_t count
 	int buflen = count;
 	u8 *readbuf = NULL;
 	u8 tmpbuf[PROC_BUF_SIZE] = { 0 };
-	struct chip_data_ft3658u *ts_data = PDE_DATA(file_inode(filp));
+	struct chip_data_ft3658u *ts_data = pde_data(file_inode(filp));
 	struct ftxxxx_proc *proc;
 
 	if (!ts_data) {
@@ -300,13 +300,13 @@ static void fts_auto_write_result(struct chip_data_ft3658u *ts_data, struct auto
 {
 	uint8_t file_data_buf[128];
 	mm_segment_t old_fs;
-	struct timespec now_time;
+	struct timespec64 now_time;
 	struct rtc_time rtc_now_time;
 
 	TPD_INFO("%s +\n", __func__);
 
 	/* step2: create a file to store test data in /sdcard/Tp_Test */
-	getnstimeofday(&now_time);
+	ktime_get_real_ts64(&now_time);
 	rtc_time_to_tm(now_time.tv_sec, &rtc_now_time);
 	/* if test fail,save result to path:/sdcard/TpTestReport/screenOn/NG */
 
@@ -1768,7 +1768,7 @@ static fw_check_state fts3658u_fw_check(void *chip_data,
 
 	if (panel_data->manufacture_info.version) {
 		sprintf(dev_version, "%04x", panel_data->tp_fw);
-		strlcpy(&(panel_data->manufacture_info.version[7]), dev_version, 5);
+		strscpy(&(panel_data->manufacture_info.version[7]), dev_version, 5);
 	}
 
 	return FW_NORMAL;
@@ -2425,8 +2425,7 @@ static int ft3658u_parse_dts(struct chip_data_ft3658u * ts_data, struct i2c_clie
 	return 0;
 }
 
-static int fts3658u_tp_probe(struct i2c_client * client,
-                        const struct i2c_device_id * id)
+static int fts3658u_tp_probe(struct i2c_client * client)
 {
 	struct chip_data_ft3658u *ts_data;
 	struct touchpanel_data *ts = NULL;
@@ -2526,7 +2525,7 @@ ts_malloc_failed:
 	return ret;
 }
 
-static int fts3658u_tp_remove(struct i2c_client * client)
+static void fts3658u_tp_remove(struct i2c_client * client)
 {
 	struct touchpanel_data *ts = i2c_get_clientdata(client);
 	struct chip_data_ft3658u *ts_data = (struct chip_data_ft3658u *)ts->chip_data;
@@ -2538,7 +2537,6 @@ static int fts3658u_tp_remove(struct i2c_client * client)
 	ts_data = NULL;
 
 	kfree(ts);
-	return 0;
 }
 
 static int fts3658u_i2c_suspend(struct device * dev)
