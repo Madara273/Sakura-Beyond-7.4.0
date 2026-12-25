@@ -730,7 +730,7 @@ static void cleanup_workqueue(struct qmp_device *mdev)
 	mdev->task = NULL;
 }
 
-static int qmp_mbox_remove(struct platform_device *pdev)
+static void qmp_mbox_remove(struct platform_device *pdev)
 {
 	struct qmp_device *mdev = platform_get_drvdata(pdev);
 	struct qmp_mbox *mbox = NULL;
@@ -742,7 +742,6 @@ static int qmp_mbox_remove(struct platform_device *pdev)
 		mbox_controller_unregister(&mbox->ctrl);
 		kfree(mbox->rx_pkt.data);
 	}
-	return 0;
 }
 
 /**
@@ -908,8 +907,8 @@ static int qmp_parse_ipc(struct platform_device *pdev)
 		return -ENODEV;
 	}
 
-	mdev->tx_irq_reg = devm_ioremap_nocache(&pdev->dev, res->start,
-						resource_size(res));
+	mdev->tx_irq_reg = devm_ioremap(&pdev->dev, res->start,
+					resource_size(res));
 	if (!mdev->tx_irq_reg) {
 		pr_err("%s: unable to map tx irq reg\n", __func__);
 		return -EIO;
@@ -950,7 +949,8 @@ static int qmp_edge_init(struct platform_device *pdev)
 	mdev->mbox_client.knows_txdone = true;
 	mdev->mbox_chan = mbox_request_channel(&mdev->mbox_client, 0);
 	if (IS_ERR(mdev->mbox_chan)) {
-		if (PTR_ERR(mdev->mbox_chan) != -ENODEV)
+		if (PTR_ERR(mdev->mbox_chan) != -ENODEV &&
+		    PTR_ERR(mdev->mbox_chan) != -ENOENT)
 			return PTR_ERR(mdev->mbox_chan);
 
 		mdev->mbox_chan = NULL;
@@ -968,8 +968,8 @@ static int qmp_edge_init(struct platform_device *pdev)
 	}
 
 	mdev->dev = &pdev->dev;
-	mdev->msgram = devm_ioremap_nocache(&pdev->dev, msgram_r->start,
-						resource_size(msgram_r));
+	mdev->msgram = devm_ioremap(&pdev->dev, msgram_r->start,
+				    resource_size(msgram_r));
 	if (!mdev->msgram)
 		return -EIO;
 
