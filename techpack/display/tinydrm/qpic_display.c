@@ -1350,7 +1350,7 @@ out:
 	return rc;
 }
 
-static int qpic_display_remove(struct platform_device *pdev)
+static void qpic_display_remove(struct platform_device *pdev)
 {
 	struct qpic_display_data *qpic_display = platform_get_drvdata(pdev);
 
@@ -1361,7 +1361,6 @@ static int qpic_display_remove(struct platform_device *pdev)
 	qpic_display_clk_ctrl(qpic_display, 0);
 	msm_qpic_bus_set_vote(qpic_display, 0);
 	qpic_display_bus_unregister(qpic_display);
-	return 0;
 }
 
 static const struct of_device_id qpic_display_dt_match[] = {

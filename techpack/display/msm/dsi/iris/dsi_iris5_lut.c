@@ -367,17 +367,17 @@ int iris_parse_lut_cmds(u8 flag)
 	// Load "iris5_ccf1.fw".
 	if (flag == 0 || flag == 2) {
 		// Load calibrated firmware.
-		strlcpy(ccf1_name, IRIS_CCF1_CALIBRATED_FIRMWARE_NAME, 256);
+		strscpy(ccf1_name, IRIS_CCF1_CALIBRATED_FIRMWARE_NAME, 256);
 		ret = _iris_request_firmware(&ccf1_fw, ccf1_name);
 		is_zero = _iris_check_fw_file_isZero(ccf1_fw,ccf1_name);
 		if ((ret && flag == 0) || is_zero) {
 			// Load golden firmware.
-			strlcpy(ccf1_name, IRIS_CCF1_FIRMWARE_NAME, 256);
+			strscpy(ccf1_name, IRIS_CCF1_FIRMWARE_NAME, 256);
 			ret = _iris_request_firmware(&ccf1_fw, ccf1_name);
 		}
 	} else {
 		// Load golden firmware.
-		strlcpy(ccf1_name, IRIS_CCF1_FIRMWARE_NAME, 256);
+		strscpy(ccf1_name, IRIS_CCF1_FIRMWARE_NAME, 256);
 		ret = _iris_request_firmware(&ccf1_fw, ccf1_name);
 	}
 	if (!ret) {
@@ -413,17 +413,17 @@ int iris_parse_lut_cmds(u8 flag)
 	// Load "iris5_ccf2.fw".
 	if (flag == 0 || flag == 2) {
 		// Load calibrated firmware.
-		strlcpy(ccf2_name, IRIS_CCF2_CALIBRATED_FIRMWARE_NAME, 256);
+		strscpy(ccf2_name, IRIS_CCF2_CALIBRATED_FIRMWARE_NAME, 256);
 		ret = _iris_request_firmware(&ccf2_fw, ccf2_name);
 		is_zero = _iris_check_fw_file_isZero(ccf2_fw,ccf2_name);
 		if ((ret && flag == 0) || is_zero) {
 			// Load golden firmware.
-			strlcpy(ccf2_name, IRIS_CCF2_FIRMWARE_NAME, 256);
+			strscpy(ccf2_name, IRIS_CCF2_FIRMWARE_NAME, 256);
 			ret = _iris_request_firmware(&ccf2_fw, ccf2_name);
 		}
 	} else {
 		// Load golden firmware.
-		strlcpy(ccf2_name, IRIS_CCF2_FIRMWARE_NAME, 256);
+		strscpy(ccf2_name, IRIS_CCF2_FIRMWARE_NAME, 256);
 		ret = _iris_request_firmware(&ccf2_fw, ccf2_name);
 	}
 	if (!ret) {

@@ -784,8 +784,7 @@ bool iris_i3c_status_get(void)
 	return iris_i3c_status;
 }
 
-static int iris_i2c_probe(struct i2c_client *client,
-		const struct i2c_device_id *dev_id)
+static int iris_i2c_probe(struct i2c_client *client)
 {
 	pr_err("%s,%d: %p\n", __func__, __LINE__, iris_i2c_handle);
 	iris_i2c_handle = client;
@@ -793,10 +792,9 @@ static int iris_i2c_probe(struct i2c_client *client,
 	return 0;
 }
 
-static int iris_i2c_remove(struct i2c_client *client)
+static void iris_i2c_remove(struct i2c_client *client)
 {
 	iris_i2c_handle = NULL;
-	return 0;
 }
 
 static const struct i2c_device_id iris_i2c_id_table[] = {

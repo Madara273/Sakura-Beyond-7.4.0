@@ -2244,7 +2244,7 @@ static int dsi_display_debugfs_init(struct dsi_display *display)
 	char secondary_panel_str[] = "_secondary";
 	int i;
 
-	strlcpy(panel_name, display->name, SEC_PANEL_NAME_MAX_LEN);
+	strscpy(panel_name, display->name, SEC_PANEL_NAME_MAX_LEN);
 	if (strcmp(display->display_type, "secondary") == 0)
 		strlcat(panel_name, secondary_panel_str, SEC_PANEL_NAME_MAX_LEN);
 
@@ -3006,7 +3006,7 @@ static int dsi_display_parse_boot_display_selection(void)
 	int i, j;
 
 	for (i = 0; i < MAX_DSI_ACTIVE_DISPLAY; i++) {
-		strlcpy(disp_buf, boot_displays[i].boot_param,
+		strscpy(disp_buf, boot_displays[i].boot_param,
 			MAX_CMDLINE_PARAM_LEN);
 
 		pos = strnstr(disp_buf, ":", strlen(disp_buf));
@@ -6481,10 +6481,10 @@ static int dsi_display_parse_boot_display_selection_iris(struct platform_device 
 			} else {
 				DSI_INFO("IRIS_LOG I actual display[%d] name: %s\n", i, disp_name);
 				if (display_name_2nd)
-					strlcpy(boot_displays[i].name, disp_name_2nd,
+					strscpy(boot_displays[i].name, disp_name_2nd,
 						MAX_CMDLINE_PARAM_LEN);
 				else
-					strlcpy(boot_displays[i].name, disp_name,
+					strscpy(boot_displays[i].name, disp_name,
 						MAX_CMDLINE_PARAM_LEN);
 				boot_displays[i].boot_disp_en = true;
 				disp_name = NULL;
@@ -6617,7 +6617,7 @@ end:
 	return rc;
 }
 
-int dsi_display_dev_remove(struct platform_device *pdev)
+void dsi_display_dev_remove(struct platform_device *pdev)
 {
 	int rc = 0, i = 0;
 	struct dsi_display *display;
@@ -6625,13 +6625,13 @@ int dsi_display_dev_remove(struct platform_device *pdev)
 
 	if (!pdev) {
 		DSI_ERR("Invalid device\n");
-		return -EINVAL;
+		return;
 	}
 
 	display = platform_get_drvdata(pdev);
 	if (!display || !display->panel_node) {
 		DSI_ERR("invalid display\n");
-		return -EINVAL;
+		return;
 	}
 
 #if defined(OPLUS_FEATURE_PXLW_IRIS5)
@@ -6657,7 +6657,6 @@ int dsi_display_dev_remove(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, NULL);
 	devm_kfree(&pdev->dev, display);
-	return rc;
 }
 
 int dsi_display_get_num_of_displays(void)

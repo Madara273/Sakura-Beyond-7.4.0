@@ -13,6 +13,7 @@
 #include "dsi_iris5_lut.h"
 #include "dsi_iris5_mode_switch.h"
 #include "dsi_iris5_log.h"
+#include <linux/sakura_compat.h>
 
 #define IRIS_DBG_TOP_DIR "iris"
 #define IRIS_DBG_FUNCSTATUS_FILE "iris_func_status"
@@ -228,10 +229,10 @@ static void iris_display_mode_name_update(void)
 	if (pcfg == NULL)
 		return;
 
-	strlcpy(pcfg->display_mode_name, "Not Set", sizeof(pcfg->display_mode_name));
+	strscpy(pcfg->display_mode_name, "Not Set", sizeof(pcfg->display_mode_name));
 
 	if (pcfg->abypss_ctrl.abypass_mode == ANALOG_BYPASS_MODE) {
-		strlcpy(pcfg->display_mode_name, "ABYPASS", sizeof(pcfg->display_mode_name));
+		strscpy(pcfg->display_mode_name, "ABYPASS", sizeof(pcfg->display_mode_name));
 	} else {
 		if (pcfg->osd_enable) {
 			if (pcfg->pwil_mode == FRC_MODE)
@@ -242,9 +243,9 @@ static void iris_display_mode_name_update(void)
 		}
 		strncpy(pcfg->display_mode_name, "PT", sizeof(pcfg->display_mode_name));
 		if (pcfg->pwil_mode == FRC_MODE) {
-			strlcpy(pcfg->display_mode_name, "MEMC", sizeof(pcfg->display_mode_name));
+			strscpy(pcfg->display_mode_name, "MEMC", sizeof(pcfg->display_mode_name));
 		} else if (pcfg->pwil_mode == RFB_MODE) {
-			strlcpy(pcfg->display_mode_name, "RFB", sizeof(pcfg->display_mode_name));
+			strscpy(pcfg->display_mode_name, "RFB", sizeof(pcfg->display_mode_name));
 		}
 	}
 }
