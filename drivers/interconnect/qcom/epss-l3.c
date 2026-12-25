@@ -11,8 +11,7 @@
 #include <linux/io.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
-#include <linux/of_device.h>
-#include <linux/of_platform.h>
+#include <linux/of.h>
 #include <linux/platform_device.h>
 
 #define LUT_MAX_ENTRIES			40U
@@ -180,18 +179,21 @@ static int qcom_icc_l3_cpu_set(struct icc_node *src, struct icc_node *dst)
 	return 0;
 }
 
-static int qcom_epss_l3_remove(struct platform_device *pdev)
+static int qcom_icc_l3_get_bw(struct icc_node *node, u32 *avg, u32 *peak)
+{
+	/* Do not hold L3 at its highest rate until sync_state */
+	*avg = 0;
+	*peak = 0;
+
+	return 0;
+}
+
+static void qcom_epss_l3_remove(struct platform_device *pdev)
 {
 	struct qcom_epss_l3_icc_provider *qp = platform_get_drvdata(pdev);
-	struct icc_provider *provider = &qp->provider;
-	struct icc_node *n;
 
-	list_for_each_entry(n, &provider->nodes, node_list) {
-		icc_node_del(n);
-		icc_node_destroy(n->id);
-	}
-
-	return icc_provider_del(provider);
+	icc_provider_deregister(&qp->provider);
+	icc_nodes_remove(&qp->provider);
 }
 
 static int qcom_epss_l3_probe(struct platform_device *pdev)
@@ -203,12 +205,10 @@ static int qcom_epss_l3_probe(struct platform_device *pdev)
 	struct icc_onecell_data *data;
 	struct icc_provider *provider;
 	struct qcom_icc_node **qnodes;
-	const char *compat = NULL;
 	struct icc_node *node;
 	struct resource *res;
 	size_t num_nodes;
 	struct clk *clk;
-	int compatlen;
 	int ret;
 
 	clk = clk_get(&pdev->dev, "xo");
@@ -234,8 +234,8 @@ static int qcom_epss_l3_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	qp->base = devm_ioremap(&pdev->dev, res->start, resource_size(res));
-	if (IS_ERR(qp->base))
-		return PTR_ERR(qp->base);
+	if (!qp->base)
+		return -ENOMEM;
 
 	for (i = 0; i < LUT_MAX_ENTRIES; i++) {
 		info = readl_relaxed(qp->base + REG_FREQ_LUT +
@@ -265,27 +265,21 @@ static int qcom_epss_l3_probe(struct platform_device *pdev)
 	qnodes = desc->nodes;
 	num_nodes = desc->num_nodes;
 
-	data = devm_kcalloc(&pdev->dev, num_nodes, sizeof(*node), GFP_KERNEL);
+	data = devm_kzalloc(&pdev->dev, struct_size(data, nodes, num_nodes),
+			    GFP_KERNEL);
 	if (!data)
 		return -ENOMEM;
+	data->num_nodes = num_nodes;
 
 	provider = &qp->provider;
 	provider->dev = &pdev->dev;
 	provider->set = qcom_icc_l3_cpu_set;
 	provider->aggregate = qcom_icc_aggregate;
 	provider->xlate = of_icc_xlate_onecell;
-	INIT_LIST_HEAD(&provider->nodes);
+	provider->get_bw = qcom_icc_l3_get_bw;
 	provider->data = data;
 
-	compat = of_get_property(pdev->dev.of_node, "compatible", &compatlen);
-	if (!compat || (compatlen <= 0))
-		return -EINVAL;
-
-	ret = icc_provider_add(provider);
-	if (ret) {
-		dev_err(&pdev->dev, "error adding interconnect provider\n");
-		return ret;
-	}
+	icc_provider_init(provider);
 
 	for (i = 0; i < num_nodes; i++) {
 		size_t j;
@@ -309,13 +303,18 @@ static int qcom_epss_l3_probe(struct platform_device *pdev)
 
 		data->nodes[i] = node;
 	}
-	data->num_nodes = num_nodes;
+
+	ret = icc_provider_register(provider);
+	if (ret) {
+		dev_err(&pdev->dev, "error adding interconnect provider\n");
+		goto err;
+	}
 
 	platform_set_drvdata(pdev, qp);
 
-	return ret;
+	return 0;
 err:
-	qcom_epss_l3_remove(pdev);
+	icc_nodes_remove(provider);
 	return ret;
 }
 
@@ -332,6 +331,7 @@ static struct platform_driver epss_l3_driver = {
 	.driver = {
 		.name = "epss-l3",
 		.of_match_table = epss_l3_of_match,
+		.sync_state = icc_sync_state,
 	},
 };
 module_platform_driver(epss_l3_driver);
