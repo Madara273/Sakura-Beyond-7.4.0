@@ -20,7 +20,7 @@
 #include <linux/crypto.h>
 #include <linux/bitops.h>
 #include <crypto/hash.h>
-#include <crypto/sha.h>
+#include <crypto/sha2.h>
 #include <linux/iommu.h>
 
 #include <linux/hwkm.h>
@@ -1201,7 +1201,7 @@ static int qti_hwkm_set_tpkey(void)
 	qti_hwkm_enable_slave_receive_mode(km_device);
 	ret = qti_hwkm_handle_cmd(&cmd, &rsp);
 	if (ret) {
-		pr_err("%s: Error running commands\n", __func__, ret);
+		pr_err("%s: Error running commands %d\n", __func__, ret);
 		return ret;
 	}
 
@@ -1294,10 +1294,9 @@ err_hwkm_dev:
 }
 
 
-static int qti_hwkm_remove(struct platform_device *pdev)
+static void qti_hwkm_remove(struct platform_device *pdev)
 {
 	kfree(km_device);
-	return 0;
 }
 
 static const struct of_device_id qti_hwkm_match[] = {
