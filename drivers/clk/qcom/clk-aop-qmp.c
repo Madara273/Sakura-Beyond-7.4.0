@@ -12,6 +12,8 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>
+#include <linux/panic_notifier.h>
+#include <linux/platform_device.h>
 #include <linux/mailbox_client.h>
 #include <linux/mailbox_controller.h>
 #include <dt-bindings/clock/qcom,aop-qmp.h>
@@ -86,10 +88,10 @@ static unsigned long clk_aop_qmp_recalc_rate(struct clk_hw *hw,
 	return clk->level;
 }
 
-static long clk_aop_qmp_round_rate(struct clk_hw *hw, unsigned long rate,
-						unsigned long *parent_rate)
+static int clk_aop_qmp_determine_rate(struct clk_hw *hw,
+				    struct clk_rate_request *req)
 {
-	return rate;
+	return 0;
 }
 
 static int clk_aop_qmp_set_rate(struct clk_hw *hw, unsigned long rate,
@@ -210,7 +212,7 @@ static const struct clk_ops aop_qmp_clk_ops = {
 	.unprepare	= clk_aop_qmp_unprepare,
 	.recalc_rate	= clk_aop_qmp_recalc_rate,
 	.set_rate	= clk_aop_qmp_set_rate,
-	.round_rate	= clk_aop_qmp_round_rate,
+	.determine_rate	= clk_aop_qmp_determine_rate,
 	.is_enabled	= clk_aop_qmp_is_enabled,
 };
 

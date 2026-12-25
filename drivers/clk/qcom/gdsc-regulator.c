@@ -412,7 +412,7 @@ static int gdsc_disable(struct regulator_dev *rdev)
 		 * checking it's enable count, so it won't get disabled while in the
 		 * middle of GDSC operations
 		 */
-		if (ww_mutex_trylock(&parent_rdev->mutex))
+		if (ww_mutex_trylock(&parent_rdev->mutex, NULL))
 			lock = true;
 
 		if (!parent_rdev->use_count) {

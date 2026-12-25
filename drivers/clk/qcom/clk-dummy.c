@@ -29,10 +29,10 @@ static int dummy_clk_set_rate(struct clk_hw *hw, unsigned long rate,
 	return 0;
 }
 
-static long dummy_clk_round_rate(struct clk_hw *hw, unsigned long rate,
-					unsigned long *parent_rate)
+static int dummy_clk_determine_rate(struct clk_hw *hw,
+				    struct clk_rate_request *req)
 {
-	return rate;
+	return 0;
 }
 
 static unsigned long dummy_clk_recalc_rate(struct clk_hw *hw,
@@ -48,7 +48,7 @@ static unsigned long dummy_clk_recalc_rate(struct clk_hw *hw,
 
 const struct clk_ops clk_dummy_ops = {
 	.set_rate = dummy_clk_set_rate,
-	.round_rate = dummy_clk_round_rate,
+	.determine_rate = dummy_clk_determine_rate,
 	.recalc_rate = dummy_clk_recalc_rate,
 	.debug_init = clk_debug_measure_add,
 };
@@ -141,11 +141,9 @@ static int dummy_clk_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int dummy_clk_remove(struct platform_device *pdev)
+static void dummy_clk_remove(struct platform_device *pdev)
 {
 	of_clk_del_provider(pdev->dev.of_node);
-
-	return 0;
 }
 
 static const struct of_device_id dummy_clk_match_table[] = {
