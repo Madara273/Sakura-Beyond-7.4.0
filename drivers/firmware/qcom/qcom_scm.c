@@ -400,6 +400,26 @@ static bool __qcom_scm_is_call_available(struct device *dev, u32 svc_id,
 	return ret ? false : !!res.result[0];
 }
 
+int qcom_scm_vendor_call(const struct qcom_scm_desc *desc,
+			 struct qcom_scm_res *res, bool atomic)
+{
+	struct device *dev = __scm ? __scm->dev : NULL;
+
+	return atomic ? qcom_scm_call_atomic(dev, desc, res) :
+			qcom_scm_call(dev, desc, res);
+}
+
+bool qcom_scm_vendor_call_available(u32 svc_id, u32 cmd_id)
+{
+	return __qcom_scm_is_call_available(__scm ? __scm->dev : NULL,
+					    svc_id, cmd_id);
+}
+
+phys_addr_t qcom_scm_vendor_dload_addr(void)
+{
+	return __scm ? __scm->dload_mode_addr : 0;
+}
+
 static int qcom_scm_set_boot_addr(void *entry, const u8 *cpu_bits)
 {
 	int cpu;

@@ -14,13 +14,12 @@
 #include <linux/of_platform.h>
 #include <linux/of_reserved_mem.h>
 #include <linux/qcom_scm.h>
+#include <linux/firmware/qcom/qcom_tzmem.h>
 #include <linux/dma-mapping.h>
 #include <linux/msm_ion.h>
 #include <soc/qcom/qseecomi.h>
 #include <linux/qtee_shmbridge.h>
 #include <linux/of_platform.h>
-
-#include "qtee_shmbridge_internal.h"
 
 #define DEFAULT_BRIDGE_SIZE	SZ_4M	/*4M*/
 #define MIN_BRIDGE_SIZE	SZ_4K	/*4K*/
@@ -36,7 +35,6 @@
 #define VM_PERM_R PERM_READ
 #define VM_PERM_W PERM_WRITE
 
-#define SHMBRIDGE_E_NOT_SUPPORTED 4	/* SHMbridge is not implemented */
 
 /* ns_vmids */
 #define UPDATE_NS_VMIDS(ns_vmids, id)	\
@@ -110,14 +108,10 @@ static int32_t qtee_shmbridge_enable(bool enable)
 		return ret;
 	}
 
-	ret = qcom_scm_enable_shm_bridge();
-
-	if (ret) {
-		pr_err("Failed to enable shmbridge, ret = %d\n", ret);
-
-		if (ret == -EIO || ret == SHMBRIDGE_E_NOT_SUPPORTED)
-			pr_warn("shmbridge is not supported by this target\n");
-		return ret;
+	/* The SCM driver has switched it on for its own memory pool already */
+	if (!qcom_tzmem_shm_bridge_enabled()) {
+		pr_warn("shmbridge is not supported by this target\n");
+		return -EOPNOTSUPP;
 	}
 	qtee_shmbridge_enabled = true;
 	pr_warn("shmbridge is enabled\n");
@@ -288,7 +282,7 @@ int32_t qtee_shmbridge_allocate_shm(size_t size, struct qtee_shm *shm)
 	}
 
 	if (size > default_bridge.size) {
-		pr_err("requestd size %zu is larger than bridge size %d\n",
+		pr_err("requestd size %zu is larger than bridge size %zu\n",
 			size, default_bridge.size);
 		ret = -EINVAL;
 		goto exit;
@@ -377,7 +371,7 @@ static int qtee_shmbridge_init(struct platform_device *pdev)
 	else
 		default_bridge.size = custom_bridge_size * MIN_BRIDGE_SIZE;
 
-	pr_debug("qtee shmbridge registered default bridge with size %x bytes\n",
+	pr_debug("qtee shmbridge registered default bridge with size %zx bytes\n",
 		default_bridge.size);
 
 	default_bridge.vaddr = (void *)__get_free_pages(GFP_KERNEL|__GFP_COMP,
@@ -442,7 +436,7 @@ static int qtee_shmbridge_init(struct platform_device *pdev)
 		goto exit_deregister_default_bridge;
 	}
 
-	pr_debug("qtee shmbridge registered default bridge with size %d bytes\n",
+	pr_debug("qtee shmbridge registered default bridge with size %zu bytes\n",
 			default_bridge.size);
 
 	return 0;
@@ -470,14 +464,13 @@ static int qtee_shmbridge_probe(struct platform_device *pdev)
 	return qtee_shmbridge_init(pdev);
 }
 
-static int qtee_shmbridge_remove(struct platform_device *pdev)
+static void qtee_shmbridge_remove(struct platform_device *pdev)
 {
 	qtee_shmbridge_deregister(default_bridge.handle);
 	gen_pool_destroy(default_bridge.genpool);
 	dma_unmap_single(&pdev->dev, default_bridge.paddr, default_bridge.size,
 			DMA_TO_DEVICE);
 	free_pages((long)default_bridge.vaddr, get_order(default_bridge.size));
-	return 0;
 }
 
 static const struct of_device_id qtee_shmbridge_of_match[] = {
@@ -495,12 +488,9 @@ static struct platform_driver qtee_shmbridge_driver = {
 	},
 };
 
-int __init qtee_shmbridge_driver_init(void)
+/* Linked after qcom/, so that the SCM driver has probed by now */
+static int __init qtee_shmbridge_driver_init(void)
 {
 	return platform_driver_register(&qtee_shmbridge_driver);
 }
-
-void __exit qtee_shmbridge_driver_exit(void)
-{
-	platform_driver_unregister(&qtee_shmbridge_driver);
-}
+subsys_initcall(qtee_shmbridge_driver_init);

@@ -269,7 +269,7 @@ static void boot_log_init(void)
 	if (!start)
 		goto out;
 
-	strlcpy(md_entry.name, "KBOOT_LOG", sizeof(md_entry.name));
+	strscpy(md_entry.name, "KBOOT_LOG", sizeof(md_entry.name));
 	md_entry.virt_addr = (uintptr_t)start;
 	md_entry.phys_addr = virt_to_phys(start);
 	md_entry.size = size;
@@ -370,9 +370,9 @@ int qcom_wdt_pet_suspend(struct device *dev)
 	spin_lock(&wdog_dd->freeze_lock);
 	wdog_dd->freeze_in_progress = true;
 	spin_unlock(&wdog_dd->freeze_lock);
-	del_timer_sync(&wdog_dd->pet_timer);
+	timer_delete_sync(&wdog_dd->pet_timer);
 	if (wdog_dd->user_pet_enabled)
-		del_timer_sync(&wdog_dd->user_pet_timer);
+		timer_delete_sync(&wdog_dd->user_pet_timer);
 	return 0;
 }
 EXPORT_SYMBOL(qcom_wdt_pet_suspend);
@@ -486,9 +486,9 @@ static void qcom_wdt_disable(struct msm_watchdog_data *wdog_dd)
 						&wdog_dd->panic_blk);
 	qcom_wdt_unregister_die_notifier(wdog_dd);
 	unregister_restart_handler(&wdog_dd->restart_blk);
-	del_timer_sync(&wdog_dd->pet_timer);
+	timer_delete_sync(&wdog_dd->pet_timer);
 	if (wdog_dd->user_pet_enabled)
-		del_timer_sync(&wdog_dd->user_pet_timer);
+		timer_delete_sync(&wdog_dd->user_pet_timer);
 	wdog_dd->ops->disable_wdt(wdog_dd);
 	dev_err(wdog_dd->dev, "QCOM Apps Watchdog deactivated\n");
 }
@@ -605,7 +605,7 @@ static ssize_t qcom_wdt_user_pet_enabled_set(struct device *dev,
 	if (wdog_dd->user_pet_enabled)
 		mod_timer(&wdog_dd->user_pet_timer, jiffies + delay_time);
 	else if (already_enabled)
-		del_timer_sync(&wdog_dd->user_pet_timer);
+		timer_delete_sync(&wdog_dd->user_pet_timer);
 
 	__qcom_wdt_user_pet(wdog_dd);
 
@@ -662,7 +662,7 @@ static void qcom_wdt_ping_other_cpus(struct msm_watchdog_data *wdog_dd)
 static void qcom_wdt_pet_task_wakeup(struct timer_list *t)
 {
 	struct msm_watchdog_data *wdog_dd =
-		from_timer(wdog_dd, t, pet_timer);
+		timer_container_of(wdog_dd, t, pet_timer);
 	wdog_dd->timer_expired = true;
 	wdog_dd->timer_fired = sched_clock();
 	wake_up(&wdog_dd->pet_complete);
@@ -670,7 +670,7 @@ static void qcom_wdt_pet_task_wakeup(struct timer_list *t)
 static void qcom_wdt_user_pet_bite(struct timer_list *t)
 {
 	struct msm_watchdog_data *wdog_dd =
-		from_timer(wdog_dd, t, user_pet_timer);
+		timer_container_of(wdog_dd, t, user_pet_timer);
 	if (!wdog_dd->user_pet_complete) {
 		dev_info(wdog_dd->dev, "QCOM Apps Watchdog user pet timeout!\n");
 		qcom_wdt_trigger_bite();
@@ -758,7 +758,7 @@ static int qcom_wdt_cpu_pm_notify(struct notifier_block *this,
  *  will be cleaned up and the watchdog device will be removed from memory.
  *
  */
-int qcom_wdt_remove(struct platform_device *pdev)
+void qcom_wdt_remove(struct platform_device *pdev)
 {
 	struct msm_watchdog_data *wdog_dd = platform_get_drvdata(pdev);
 
@@ -776,15 +776,14 @@ int qcom_wdt_remove(struct platform_device *pdev)
 		free_percpu((void __percpu *)wdog_dd->wdog_cpu_dd);
 	irq_dispose_mapping(wdog_dd->bark_irq);
 	dev_info(wdog_dd->dev, "QCOM Apps Watchdog Exit - Deactivated\n");
-	del_timer_sync(&wdog_dd->pet_timer);
+	timer_delete_sync(&wdog_dd->pet_timer);
 	if (wdog_dd->user_pet_enabled)
-		del_timer_sync(&wdog_dd->user_pet_timer);
+		timer_delete_sync(&wdog_dd->user_pet_timer);
 	wdog_dd->timer_expired = true;
 	wdog_dd->user_pet_complete = true;
 	kthread_stop(wdog_dd->watchdog_task);
 	flush_work(&wdog_dd->irq_counts_work);
 	release_boot_log_buf();
-	return 0;
 }
 EXPORT_SYMBOL(qcom_wdt_remove);
 
@@ -941,7 +940,7 @@ static int qcom_wdt_init(struct msm_watchdog_data *wdog_dd,
 			free_percpu((void __percpu *)wdog_dd->wdog_cpu_dd);
 		}
 
-		del_timer_sync(&wdog_dd->pet_timer);
+		timer_delete_sync(&wdog_dd->pet_timer);
 		flush_work(&wdog_dd->irq_counts_work);
 		dev_err(wdog_dd->dev, "Failed Initializing QCOM Apps Watchdog\n");
 		return ret;
@@ -1028,7 +1027,7 @@ int qcom_wdt_register(struct platform_device *pdev,
 	boot_log_init();
 
 	/* Add wdog info to minidump table */
-	strlcpy(md_entry.name, "KWDOGDATA", sizeof(md_entry.name));
+	strscpy(md_entry.name, "KWDOGDATA", sizeof(md_entry.name));
 	md_entry.virt_addr = (uintptr_t)wdog_dd;
 	md_entry.phys_addr = virt_to_phys(wdog_dd);
 	md_entry.size = sizeof(*wdog_dd);

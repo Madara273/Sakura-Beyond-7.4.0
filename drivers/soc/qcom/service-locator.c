@@ -93,7 +93,7 @@ static void store_get_domain_list_response(struct pd_qmi_client_data *pd,
 	for (i = offset; i < resp->domain_list_len; i++) {
 		pd->domain_list[i].instance_id =
 					resp->domain_list[i].instance_id;
-		strlcpy(pd->domain_list[i].name, resp->domain_list[i].name,
+		strscpy(pd->domain_list[i].name, resp->domain_list[i].name,
 			QMI_SERVREG_LOC_NAME_LENGTH_V01 + 1);
 		pd->domain_list[i].service_data_valid =
 					resp->domain_list[i].service_data_valid;
@@ -182,7 +182,7 @@ static int service_locator_send_msg(struct pd_qmi_client_data *pd)
 	}
 
 	/* Prepare req and response message */
-	strlcpy(req->service_name, pd->service_name,
+	strscpy(req->service_name, pd->service_name,
 		QMI_SERVREG_LOC_NAME_LENGTH_V01 + 1);
 	req->domain_offset_valid = true;
 	req->domain_offset = 0;
@@ -314,8 +314,8 @@ int get_service_location(const char *client_name, const char *service_name,
 		pr_err("Allocation failed\n");
 		goto err;
 	}
-	strlcpy(pqcd->client_name, client_name, ARRAY_SIZE(pqcd->client_name));
-	strlcpy(pqcd->service_name, service_name,
+	strscpy(pqcd->client_name, client_name, ARRAY_SIZE(pqcd->client_name));
+	strscpy(pqcd->service_name, service_name,
 		ARRAY_SIZE(pqcd->service_name));
 
 	pqw = kmalloc(sizeof(struct pd_qmi_work), GFP_KERNEL);
@@ -383,7 +383,7 @@ int find_subsys(const char *pd_path, char *subsys)
 	if (!end || start == end)
 		return -EINVAL;
 
-	strlcpy(subsys, start, end - start + 1);
+	strscpy(subsys, start, end - start + 1);
 	return 0;
 }
 EXPORT_SYMBOL(find_subsys);

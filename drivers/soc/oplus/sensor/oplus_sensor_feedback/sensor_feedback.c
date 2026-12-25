@@ -767,7 +767,7 @@ static ssize_t sensor_list_read_proc(struct file *file, char __user *buf,
 {
 	char page[128] = {0};
 	int len = 0;
-	struct sensor_fb_cxt *sensor_fb_cxt = (struct sensor_fb_cxt *)PDE_DATA(
+	struct sensor_fb_cxt *sensor_fb_cxt = (struct sensor_fb_cxt *)pde_data(
 			file_inode(file));
 
 	len = snprintf(page, sizeof(page), "phy = 0x%x, virt = 0x%x\n",
@@ -985,14 +985,13 @@ alloc_sensor_fb_failed:
 }
 
 
-static int sensor_feedback_remove(struct platform_device *pdev)
+static void sensor_feedback_remove(struct platform_device *pdev)
 {
 	struct sensor_fb_cxt *sensor_fb_cxt = g_sensor_fb_cxt;
 	sysfs_remove_group(&sensor_fb_cxt->sensor_fb_dev->dev.kobj,
 		&sensor_feedback_attribute_group);
 	kfree(sensor_fb_cxt);
 	g_sensor_fb_cxt = NULL;
-	return 0;
 }
 
 static const struct of_device_id of_drv_match[] = {

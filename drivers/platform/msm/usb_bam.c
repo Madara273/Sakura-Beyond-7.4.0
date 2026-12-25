@@ -1464,15 +1464,13 @@ enum usb_ctrl usb_bam_get_bam_type(const char *core_name)
 }
 EXPORT_SYMBOL(usb_bam_get_bam_type);
 
-static int usb_bam_remove(struct platform_device *pdev)
+static void usb_bam_remove(struct platform_device *pdev)
 {
 	struct usb_bam_ctx_type *ctx = dev_get_drvdata(&pdev->dev);
 
 	usb_bam_unregister_panic_hdlr();
 	sps_deregister_bam_device(ctx->h_bam);
 	destroy_workqueue(ctx->usb_bam_wq);
-
-	return 0;
 }
 
 static const struct of_device_id usb_bam_dt_match[] = {

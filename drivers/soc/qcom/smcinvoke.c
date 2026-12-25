@@ -2176,7 +2176,7 @@ static int smcinvoke_probe(struct platform_device *pdev)
 		pr_err("chrdev_region failed %d for %s\n", rc, SMCINVOKE_DEV);
 		return rc;
 	}
-	driver_class = class_create(THIS_MODULE, SMCINVOKE_DEV);
+	driver_class = class_create(SMCINVOKE_DEV);
 	if (IS_ERR(driver_class)) {
 		rc = -ENOMEM;
 		pr_err("class_create failed %d\n", rc);
@@ -2220,7 +2220,7 @@ exit_unreg_chrdev_region:
 	return rc;
 }
 
-static int smcinvoke_remove(struct platform_device *pdev)
+static void smcinvoke_remove(struct platform_device *pdev)
 {
 	int count = 1;
 
@@ -2228,7 +2228,6 @@ static int smcinvoke_remove(struct platform_device *pdev)
 	device_destroy(driver_class, smcinvoke_device_no);
 	class_destroy(driver_class);
 	unregister_chrdev_region(smcinvoke_device_no, count);
-	return 0;
 }
 
 static int __maybe_unused smcinvoke_suspend(struct platform_device *pdev,

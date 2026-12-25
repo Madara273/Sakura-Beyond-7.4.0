@@ -726,7 +726,7 @@ static void hh_suspend_timer_callback(struct timer_list *t)
 
 static inline void hh_del_suspend_timer(void)
 {
-	del_timer(&hh_suspend_timer);
+	timer_delete(&hh_suspend_timer);
 }
 
 static inline void hh_start_suspend_timer(void)

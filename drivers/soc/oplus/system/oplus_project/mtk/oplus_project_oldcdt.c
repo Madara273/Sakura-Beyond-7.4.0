@@ -213,9 +213,9 @@ static ssize_t prjVersion_read_proc(struct file *file, char __user *buf,
 	return (len < count ? len : count);
 }
 
-static struct file_operations prjVersion_proc_fops = {
-	.read = prjVersion_read_proc,
-	.write = NULL,
+static struct proc_ops prjVersion_proc_fops = {
+	.proc_read = prjVersion_read_proc,
+	.proc_write = NULL,
 };
 
 
@@ -240,8 +240,8 @@ static ssize_t pcbVersion_read_proc(struct file *file, char __user *buf,
 
 }
 
-static struct file_operations pcbVersion_proc_fops = {
-	.read = pcbVersion_read_proc,
+static struct proc_ops pcbVersion_proc_fops = {
+	.proc_read = pcbVersion_read_proc,
 };
 
 static ssize_t engVersion_read_proc(struct file *file, char __user *buf,
@@ -265,8 +265,8 @@ static ssize_t engVersion_read_proc(struct file *file, char __user *buf,
 
 }
 
-static struct file_operations engVersion_proc_fops = {
-	.read = engVersion_read_proc,
+static struct proc_ops engVersion_proc_fops = {
+	.proc_read = engVersion_read_proc,
 };
 
 static ssize_t is_confidential_read_proc(struct file *file, char __user *buf,
@@ -290,8 +290,8 @@ static ssize_t is_confidential_read_proc(struct file *file, char __user *buf,
 
 }
 
-static struct file_operations isConfidential_proc_fops = {
-	.read = is_confidential_read_proc,
+static struct proc_ops isConfidential_proc_fops = {
+	.proc_read = is_confidential_read_proc,
 };
 
 static ssize_t operatorName_read_proc(struct file *file, char __user *buf,
@@ -315,8 +315,8 @@ static ssize_t operatorName_read_proc(struct file *file, char __user *buf,
 
 }
 
-static struct file_operations operatorName_proc_fops = {
-	.read = operatorName_read_proc,
+static struct proc_ops operatorName_proc_fops = {
+	.proc_read = operatorName_read_proc,
 };
 
 
@@ -341,8 +341,8 @@ static ssize_t modemType_read_proc(struct file *file, char __user *buf,
 
 }
 
-static struct file_operations modemType_proc_fops = {
-	.read = modemType_read_proc,
+static struct proc_ops modemType_proc_fops = {
+	.proc_read = modemType_read_proc,
 };
 
 static ssize_t secureType_read_proc(struct file *file, char __user *buf,
@@ -385,8 +385,8 @@ static ssize_t secureType_read_proc(struct file *file, char __user *buf,
 }
 
 
-static struct file_operations secureType_proc_fops = {
-	.read = secureType_read_proc,
+static struct proc_ops secureType_proc_fops = {
+	.proc_read = secureType_read_proc,
 };
 
 /*Add serialID for fastboot unlock*/
@@ -421,8 +421,8 @@ static ssize_t serialID_read_proc(struct file *file, char __user *buf,
         return (len < count ? len : count);
 }
 
-struct file_operations serialID_proc_fops = {
-        .read = serialID_read_proc,
+struct proc_ops serialID_proc_fops = {
+        .proc_read = serialID_read_proc,
 };
 
 int oplus_project_init_oldcdt(void)

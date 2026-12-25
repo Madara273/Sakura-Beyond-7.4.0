@@ -40,7 +40,7 @@ static ssize_t proc_sim_detect_read(struct file *file,
 	int ret = 0;
 	char page[25] = {0};
 	int sim_detect_value = -1;
-	struct sim_detect_data *sim_detect_data = PDE_DATA(file_inode(file));
+	struct sim_detect_data *sim_detect_data = pde_data(file_inode(file));
 
 	if (!sim_detect_data)
 		return 0;
@@ -133,14 +133,13 @@ static int sim_detect_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int sim_detect_remove(struct platform_device *pdev)
+static void sim_detect_remove(struct platform_device *pdev)
 {
 	struct sim_detect_data *sim_detect_data = platform_get_drvdata(pdev);
 
 	if (sim_detect_data) {
 		remove_proc_entry(SIM_DETECT_NAME, NULL);
 	}
-	return 0;
 }
 
 static struct platform_driver sim_detect_platform_driver = {

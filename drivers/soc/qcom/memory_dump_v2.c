@@ -616,7 +616,7 @@ static int msm_dump_data_add_minidump(struct msm_dump_entry *entry)
 		snprintf(md_entry.name, sizeof(md_entry.name), "KMDT0x%X",
 			entry->id);
 	} else {
-		strlcpy(md_entry.name, data->name, sizeof(md_entry.name));
+		strscpy(md_entry.name, data->name, sizeof(md_entry.name));
 	}
 
 	md_entry.phys_addr = data->addr;
@@ -842,7 +842,7 @@ static int mem_dump_alloc(struct platform_device *pdev)
 		dump_data->addr = phys_addr + MSM_DUMP_DATA_SIZE;
 		dump_data->len = size;
 		dump_entry.id = id;
-		strlcpy(dump_data->name, child_node->name,
+		strscpy(dump_data->name, child_node->name,
 					sizeof(dump_data->name));
 		dump_entry.addr = phys_addr;
 		ret = msm_dump_data_register_nominidump(MSM_DUMP_TABLE_APPS,
@@ -855,7 +855,7 @@ static int mem_dump_alloc(struct platform_device *pdev)
 		md_entry.virt_addr = (uintptr_t)dump_vaddr + MSM_DUMP_DATA_SIZE;
 		md_entry.size = size;
 		md_entry.id = id;
-		strlcpy(md_entry.name, child_node->name, sizeof(md_entry.name));
+		strscpy(md_entry.name, child_node->name, sizeof(md_entry.name));
 		if (msm_minidump_add_region(&md_entry) < 0)
 			dev_err(&pdev->dev, "Mini dump entry failed id = %d\n",
 				id);

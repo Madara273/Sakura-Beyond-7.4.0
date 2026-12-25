@@ -807,7 +807,7 @@ static int qbt_dev_register(struct qbt_drvdata *drvdata)
 		goto err_alloc;
 	}
 
-	strlcpy(drvdata->qbt_node, node_name, node_size);
+	strscpy(drvdata->qbt_node, node_name, node_size);
 
 	ret = alloc_chrdev_region(&dev_no, 0, 2, drvdata->qbt_node);
 	if (ret) {
@@ -835,8 +835,7 @@ static int qbt_dev_register(struct qbt_drvdata *drvdata)
 		goto err_cdev_add;
 	}
 
-	drvdata->qbt_class = class_create(THIS_MODULE,
-					   drvdata->qbt_node);
+	drvdata->qbt_class = class_create(drvdata->qbt_node);
 	if (IS_ERR(drvdata->qbt_class)) {
 		ret = PTR_ERR(drvdata->qbt_class);
 		pr_err("class_create failed %d\n", ret);
@@ -1273,7 +1272,7 @@ end:
 	return rc;
 }
 
-static int qbt_remove(struct platform_device *pdev)
+static void qbt_remove(struct platform_device *pdev)
 {
 	struct qbt_drvdata *drvdata = platform_get_drvdata(pdev);
 
@@ -1292,8 +1291,6 @@ static int qbt_remove(struct platform_device *pdev)
 
 	device_init_wakeup(&pdev->dev, 0);
 	input_unregister_handler(&qbt_touch_handler);
-
-	return 0;
 }
 
 static int qbt_suspend(struct platform_device *pdev, pm_message_t state)

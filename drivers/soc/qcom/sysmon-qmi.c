@@ -628,7 +628,7 @@ int sysmon_get_reason(struct subsys_desc *dest_desc, char *buf, size_t len)
 		ret = -EPROTO;
 		goto out;
 	}
-	strlcpy(buf, resp.error_message, resp.error_message_len);
+	strscpy(buf, resp.error_message, resp.error_message_len);
 out:
 	return ret;
 }

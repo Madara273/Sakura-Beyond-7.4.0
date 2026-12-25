@@ -1513,7 +1513,7 @@ int pil_desc_init(struct pil_desc *desc)
 	desc->priv = priv;
 	priv->desc = desc;
 
-	priv->id = ret = ida_simple_get(&pil_ida, 0, PIL_NUM_DESC, GFP_KERNEL);
+	priv->id = ret = ida_alloc_max(&pil_ida, PIL_NUM_DESC - 1, GFP_KERNEL);
 	if (priv->id < 0)
 		goto err;
 
@@ -1521,7 +1521,7 @@ int pil_desc_init(struct pil_desc *desc)
 		addr = pil_info_base + sizeof(struct pil_image_info) * priv->id;
 		priv->info = (struct pil_image_info __iomem *)addr;
 
-		strlcpy(buf, desc->name, sizeof(buf));
+		strscpy(buf, desc->name, sizeof(buf));
 		__iowrite32_copy(priv->info->name, buf, sizeof(buf) / 4);
 	}
 	if (of_property_read_u32(ofnode, "qcom,minidump-id",
@@ -1597,7 +1597,7 @@ int pil_desc_init(struct pil_desc *desc)
 
 	return 0;
 err_parse_dt:
-	ida_simple_remove(&pil_ida, priv->id);
+	ida_free(&pil_ida, priv->id);
 err:
 	kfree(desc->aux_minidump);
 	kfree(desc->aux_minidump_ids);
@@ -1615,7 +1615,7 @@ void pil_desc_release(struct pil_desc *desc)
 	struct pil_priv *priv = desc->priv;
 
 	if (priv) {
-		ida_simple_remove(&pil_ida, priv->id);
+		ida_free(&pil_ida, priv->id);
 		flush_delayed_work(&priv->proxy);
 		wakeup_source_unregister(priv->ws);
 	}

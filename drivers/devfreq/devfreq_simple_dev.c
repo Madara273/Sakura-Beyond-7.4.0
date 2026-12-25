@@ -219,13 +219,11 @@ add_err:
 	return ret;
 }
 
-static int devfreq_clock_remove(struct platform_device *pdev)
+static void devfreq_clock_remove(struct platform_device *pdev)
 {
 	struct dev_data *d = platform_get_drvdata(pdev);
 
 	devfreq_remove_device(d->df);
-
-	return 0;
 }
 
 static const struct of_device_id devfreq_simple_match_table[] = {

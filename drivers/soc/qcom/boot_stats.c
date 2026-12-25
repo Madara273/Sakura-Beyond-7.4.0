@@ -121,7 +121,7 @@ static void _create_boot_marker(const char *name,
 	if (!new_boot_marker)
 		return;
 
-	strlcpy(new_boot_marker->marker_name, name,
+	strscpy(new_boot_marker->marker_name, name,
 			sizeof(new_boot_marker->marker_name));
 	new_boot_marker->timer_value = timer_value;
 

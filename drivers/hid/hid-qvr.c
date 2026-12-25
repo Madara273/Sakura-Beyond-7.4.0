@@ -693,7 +693,7 @@ static int __init qvr_external_sensor_init(void)
 		pr_err("%s: cdev_add failed\n");
 		return ret;
 	}
-	sensor->class = class_create(THIS_MODULE, "qvr_external_sensor");
+	sensor->class = class_create("qvr_external_sensor");
 	if (sensor->class == NULL) {
 		cdev_del(&sensor->cdev);
 		unregister_chrdev_region(sensor->dev_no, 1);

@@ -223,23 +223,21 @@ static int max31760_enable_vregs(struct max31760_data *pdata)
 	return 0;
 }
 
-static int max31760_remove(struct i2c_client *client)
+static void max31760_remove(struct i2c_client *client)
 {
 	struct max31760_data *pdata = i2c_get_clientdata(client);
 
 	if (!pdata)
-		return 0;
+		return;
 
 	thermal_cooling_device_unregister(pdata->cdev);
 	regulator_disable(pdata->vdd_reg);
 	regulator_disable(pdata->vcca_reg);
 	max31760_enable_gpio(pdata, 0);
 	gpio_free(pdata->max31760_en_gpio);
-
-	return 0;
 }
 
-static int max31760_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int max31760_probe(struct i2c_client *client)
 {
 	int ret = 0;
 	struct max31760_data *pdata;

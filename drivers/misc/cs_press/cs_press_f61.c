@@ -1234,7 +1234,7 @@ static ssize_t pressure_cfg_read(struct file *file, char __user *buf, size_t cou
     int err = 0, i = 0;
     char *kbuf = NULL;
     uint16_t level[6] = {0};
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (cd == NULL)
         return count;
@@ -1282,7 +1282,7 @@ static ssize_t pressure_cfg_write(struct file *file, const char __user *buf, siz
     char *kbuf = NULL;
     char *wbuf = NULL;
     uint16_t level[6] = {0};
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (cd == NULL)
         return count;
@@ -1352,18 +1352,17 @@ exit:
     return err < 0 ? err : count;
 }
 
-static const struct file_operations pressure_cfg_fops = {
-    .owner  = THIS_MODULE,
-    .open   = simple_open,
-    .read   = pressure_cfg_read,
-    .write  = pressure_cfg_write,
+static const struct proc_ops pressure_cfg_fops = {
+    .proc_open   = simple_open,
+    .proc_read   = pressure_cfg_read,
+    .proc_write  = pressure_cfg_write,
 };
 
 static ssize_t proc_fw_update_write(struct file *file, const char __user *page, size_t size, loff_t *lo)
 {
     char buf[4] = {0};
     int val = 0, ret = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return size;
@@ -1392,10 +1391,9 @@ static ssize_t proc_fw_update_write(struct file *file, const char __user *page, 
     return size;
 }
 
-static const struct file_operations proc_fw_update_ops = {
-    .write = proc_fw_update_write,
-    .open = simple_open,
-    .owner = THIS_MODULE,
+static const struct proc_ops proc_fw_update_ops = {
+    .proc_write = proc_fw_update_write,
+    .proc_open = simple_open,
 };
 
 static int fw_info_read_func(struct seq_file *s, void *v)
@@ -1442,14 +1440,13 @@ static int fw_info_read_func(struct seq_file *s, void *v)
 
 static int fw_info_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, fw_info_read_func, PDE_DATA(inode));
+    return single_open(file, fw_info_read_func, pde_data(inode));
 }
 
-static const struct file_operations proc_fw_info_ops = {
-    .owner = THIS_MODULE,
-    .read  = seq_read,
-    .open = fw_info_open,
-    .release = single_release,
+static const struct proc_ops proc_fw_info_ops = {
+    .proc_read  = seq_read,
+    .proc_open = fw_info_open,
+    .proc_release = single_release,
 };
 
 static int rawdata_read_func(struct seq_file *s, void *v)
@@ -1523,14 +1520,13 @@ static int rawdata_read_func(struct seq_file *s, void *v)
 
 static int rawdata_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, rawdata_read_func, PDE_DATA(inode));
+    return single_open(file, rawdata_read_func, pde_data(inode));
 }
 
-static const struct file_operations proc_rawdata_ops = {
-    .owner = THIS_MODULE,
-    .read  = seq_read,
-    .open = rawdata_open,
-    .release = single_release,
+static const struct proc_ops proc_rawdata_ops = {
+    .proc_read  = seq_read,
+    .proc_open = rawdata_open,
+    .proc_release = single_release,
 };
 
 static int diffdata_read_func(struct seq_file *s, void *v)
@@ -1604,21 +1600,20 @@ static int diffdata_read_func(struct seq_file *s, void *v)
 
 static int diffdata_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, diffdata_read_func, PDE_DATA(inode));
+    return single_open(file, diffdata_read_func, pde_data(inode));
 }
 
-static const struct file_operations proc_diffdata_ops = {
-    .owner = THIS_MODULE,
-    .read  = seq_read,
-    .open = diffdata_open,
-    .release = single_release,
+static const struct proc_ops proc_diffdata_ops = {
+    .proc_read  = seq_read,
+    .proc_open = diffdata_open,
+    .proc_release = single_release,
 };
 
 static ssize_t proc_debug_th_read(struct file *file, char __user *user_buf, size_t count, loff_t *ppos)
 {
     char buf[128];
     int ret = 0, channel = 0, touch_th = 0, leave_th = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1640,7 +1635,7 @@ static ssize_t proc_debug_th_write(struct file *file, const char __user *buffer,
 {
     char buf[64];
     int ret = 0, channel = 0, touch_th = 0, leave_th = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1663,18 +1658,17 @@ static ssize_t proc_debug_th_write(struct file *file, const char __user *buffer,
     return ret < 0 ? ret : count;
 }
 
-static const struct file_operations proc_debug_th_ops = {
-    .read  = proc_debug_th_read,
-    .write = proc_debug_th_write,
-    .open  = simple_open,
-    .owner = THIS_MODULE,
+static const struct proc_ops proc_debug_th_ops = {
+    .proc_read  = proc_debug_th_read,
+    .proc_write = proc_debug_th_write,
+    .proc_open  = simple_open,
 };
 
 static ssize_t proc_report_switch_write(struct file *file, const char __user *buffer, size_t count, loff_t *ppos)
 {
     char buf[64];
     int val = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1713,7 +1707,7 @@ static ssize_t proc_report_switch_read(struct file *file, char __user *user_buf,
 {
     char buf[16];
     int ret = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1723,18 +1717,17 @@ static ssize_t proc_report_switch_read(struct file *file, char __user *user_buf,
     return ret;
 }
 
-static const struct file_operations proc_report_switch_ops = {
-    .read  = proc_report_switch_read,
-    .write = proc_report_switch_write,
-    .open  = simple_open,
-    .owner = THIS_MODULE,
+static const struct proc_ops proc_report_switch_ops = {
+    .proc_read  = proc_report_switch_read,
+    .proc_write = proc_report_switch_write,
+    .proc_open  = simple_open,
 };
 
 static ssize_t proc_mode_switch_write(struct file *file, const char __user *buffer, size_t count, loff_t *ppos)
 {
     char buf[64];
     int val = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1773,7 +1766,7 @@ static ssize_t proc_mode_switch_read(struct file *file, char __user *user_buf, s
 {
     char buf[16];
     int ret = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1789,18 +1782,17 @@ static ssize_t proc_mode_switch_read(struct file *file, char __user *user_buf, s
     return ret;
 }
 
-static const struct file_operations proc_scan_switch_ops = {
-    .read  = proc_mode_switch_read,
-    .write = proc_mode_switch_write,
-    .open  = simple_open,
-    .owner = THIS_MODULE,
+static const struct proc_ops proc_scan_switch_ops = {
+    .proc_read  = proc_mode_switch_read,
+    .proc_write = proc_mode_switch_write,
+    .proc_open  = simple_open,
 };
 
 static ssize_t proc_coordinate_write(struct file *file, const char __user *buffer, size_t count, loff_t *ppos)
 {
     char buf[64];
     int val_x = 0, val_y = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1830,7 +1822,7 @@ static ssize_t proc_coordinate_read(struct file *file, char __user *user_buf, si
 {
     char buf[16];
     int ret = 0;
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
 
     if (!cd)
         return count;
@@ -1840,11 +1832,10 @@ static ssize_t proc_coordinate_read(struct file *file, char __user *user_buf, si
     return ret;
 }
 
-static const struct file_operations proc_coordinate_ops = {
-    .read  = proc_coordinate_read,
-    .write = proc_coordinate_write,
-    .open  = simple_open,
-    .owner = THIS_MODULE,
+static const struct proc_ops proc_coordinate_ops = {
+    .proc_read  = proc_coordinate_read,
+    .proc_write = proc_coordinate_write,
+    .proc_open  = simple_open,
 };
 
 static int auto_test_func(struct seq_file *s, void *v)
@@ -1910,14 +1901,13 @@ static int auto_test_func(struct seq_file *s, void *v)
 
 static int auto_test_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, auto_test_func, PDE_DATA(inode));
+    return single_open(file, auto_test_func, pde_data(inode));
 }
 
-static const struct file_operations proc_auto_test_ops = {
-    .owner = THIS_MODULE,
-    .read  = seq_read,
-    .open = auto_test_open,
-    .release = single_release,
+static const struct proc_ops proc_auto_test_ops = {
+    .proc_read  = seq_read,
+    .proc_open = auto_test_open,
+    .proc_release = single_release,
 };
 
 
@@ -1984,20 +1974,19 @@ static int auto_test_normal_func(struct seq_file *s, void *v)
 
 static int auto_test_normal_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, auto_test_normal_func, PDE_DATA(inode));
+    return single_open(file, auto_test_normal_func, pde_data(inode));
 }
 
-static const struct file_operations proc_auto_test_normal_ops = {
-    .owner = THIS_MODULE,
-    .read  = seq_read,
-    .open = auto_test_normal_open,
-    .release = single_release,
+static const struct proc_ops proc_auto_test_normal_ops = {
+    .proc_read  = seq_read,
+    .proc_open = auto_test_normal_open,
+    .proc_release = single_release,
 };
 
 //for erase test
 static ssize_t proc_erase_write(struct file *file, const char __user *buffer, size_t count, loff_t *ppos)
 {
-    struct cs_device *cd = PDE_DATA(file_inode(file));
+    struct cs_device *cd = pde_data(file_inode(file));
     int ret = 0, val = 0;
     char buf[2];
 
@@ -2051,10 +2040,9 @@ static ssize_t proc_erase_write(struct file *file, const char __user *buffer, si
     return count;
 }
 
-static const struct file_operations proc_erase_ops = {
-    .write = proc_erase_write,
-    .open  = simple_open,
-    .owner = THIS_MODULE,
+static const struct proc_ops proc_erase_ops = {
+    .proc_write = proc_erase_write,
+    .proc_open  = simple_open,
 };
 
 static int cs_init_proc(struct cs_device *cd)
@@ -2146,7 +2134,7 @@ static int cs_init_proc(struct cs_device *cd)
     return ret;
 }
 
-static int cs_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int cs_probe(struct i2c_client *client)
 {
     int ret = 0;
     struct cs_device *cd = NULL;
@@ -2316,7 +2304,7 @@ version_alloc_err:
 
 }
 
-static int cs_remove(struct i2c_client *client)
+static void cs_remove(struct i2c_client *client)
 {
     struct cs_device *cd = i2c_get_clientdata(client);
 
@@ -2326,8 +2314,6 @@ static int cs_remove(struct i2c_client *client)
 
     kfree(cd);
     cd = NULL;
-
-    return 0;
 }
 
 static int cs_suspend(struct device *device)

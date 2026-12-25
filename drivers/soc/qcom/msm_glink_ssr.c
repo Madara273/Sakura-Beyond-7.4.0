@@ -116,7 +116,7 @@ static int glink_ssr_ssr_cb(struct notifier_block *this,
 		msg.command = cpu_to_le32(GLINK_SSR_DO_CLEANUP);
 		msg.seq_num = cpu_to_le32(ssr->seq_num);
 		msg.name_len = cpu_to_le32(strlen(nb->glink_label));
-		strlcpy(msg.name, nb->glink_label, sizeof(msg.name));
+		strscpy(msg.name, nb->glink_label, sizeof(msg.name));
 
 		MSM_SSR_INFO("%s: notify of %s seq_num:%d\n",
 			   dev->parent->of_node->name, nb->glink_label,

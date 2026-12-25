@@ -1479,7 +1479,7 @@ static int geni_i2c_probe(struct platform_device *pdev)
 	gi2c->adap.dev.parent = gi2c->dev;
 	gi2c->adap.dev.of_node = pdev->dev.of_node;
 
-	strlcpy(gi2c->adap.name, "Geni-I2C", sizeof(gi2c->adap.name));
+	strscpy(gi2c->adap.name, "Geni-I2C", sizeof(gi2c->adap.name));
 
 	pm_runtime_set_suspended(gi2c->dev);
 	pm_runtime_set_autosuspend_delay(gi2c->dev, I2C_AUTO_SUSPEND_DELAY);
@@ -1499,7 +1499,7 @@ static int geni_i2c_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int geni_i2c_remove(struct platform_device *pdev)
+static void geni_i2c_remove(struct platform_device *pdev)
 {
 	struct geni_i2c_dev *gi2c = platform_get_drvdata(pdev);
 	int i;
@@ -1507,7 +1507,7 @@ static int geni_i2c_remove(struct platform_device *pdev)
 	if (atomic_read(&gi2c->is_xfer_in_progress)) {
 		GENI_SE_ERR(gi2c->ipcl, true, gi2c->dev,
 			    "%s: Xfer is in progress\n", __func__);
-		return -EBUSY;
+		return;
 	}
 
 	if (!pm_runtime_status_suspended(gi2c->dev)) {
@@ -1540,7 +1540,6 @@ static int geni_i2c_remove(struct platform_device *pdev)
 
 	if (gi2c->ipcl)
 		ipc_log_context_destroy(gi2c->ipcl);
-	return 0;
 }
 
 static int geni_i2c_resume_early(struct device *device)

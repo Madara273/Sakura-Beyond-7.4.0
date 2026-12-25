@@ -24,8 +24,8 @@ TRACE_EVENT(pil_event,
 	),
 
 	TP_fast_assign(
-		__assign_str(event_name, event_name);
-		__assign_str(fw_name, desc->fw_name);
+		__assign_str(event_name);
+		__assign_str(fw_name);
 	),
 
 	TP_printk("event_name=%s fw_name=%s",
@@ -44,7 +44,7 @@ TRACE_EVENT(pil_func,
 	),
 
 	TP_fast_assign(
-		__assign_str(func_name, func_name);
+		__assign_str(func_name);
 	),
 
 	TP_printk("func_name=%s",

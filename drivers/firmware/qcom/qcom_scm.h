@@ -49,6 +49,7 @@ enum qcom_scm_arg_types {
  * @arginfo:	Metadata describing the arguments in args[]
  * @args:	The array of arguments for the secure syscall
  * @owner: Owner identifier
+ * @no_retry: Return at once when the secure world is busy
  */
 struct qcom_scm_desc {
 	u32 svc;
@@ -56,6 +57,7 @@ struct qcom_scm_desc {
 	u32 arginfo;
 	u64 args[MAX_QCOM_SCM_ARGS];
 	u32 owner;
+	bool no_retry;
 };
 
 /**
@@ -83,6 +85,13 @@ int scm_legacy_call(struct device *dev, const struct qcom_scm_desc *desc,
 		    struct qcom_scm_res *res);
 
 struct qcom_tzmem_pool *qcom_scm_get_tzmem_pool(void);
+
+/* For the calls of the vendor drivers in ../qcom_scm-smc.c */
+int qcom_scm_vendor_call(const struct qcom_scm_desc *desc,
+			 struct qcom_scm_res *res, bool atomic);
+bool qcom_scm_vendor_call_available(u32 svc_id, u32 cmd_id);
+phys_addr_t qcom_scm_vendor_dload_addr(void);
+
 int qcom_scm_shm_bridge_enable(struct device *scm_dev);
 
 #define QCOM_SCM_SVC_BOOT		0x01

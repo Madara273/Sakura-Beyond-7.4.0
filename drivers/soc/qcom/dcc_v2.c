@@ -1568,7 +1568,6 @@ static const struct file_operations dcc_sram_fops = {
 	.owner		= THIS_MODULE,
 	.open		= dcc_sram_open,
 	.read		= dcc_sram_read,
-	.llseek		= no_llseek,
 };
 
 static int dcc_sram_dev_register(struct dcc_drvdata *drvdata)
@@ -1588,8 +1587,7 @@ static int dcc_sram_dev_register(struct dcc_drvdata *drvdata)
 	if (ret)
 		goto err_cdev_add;
 
-	drvdata->sram_class = class_create(THIS_MODULE,
-					   drvdata->sram_node);
+	drvdata->sram_class = class_create(drvdata->sram_node);
 	if (IS_ERR(drvdata->sram_class)) {
 		ret = PTR_ERR(drvdata->sram_class);
 		goto err_class_create;
@@ -1635,7 +1633,7 @@ static int dcc_sram_dev_init(struct dcc_drvdata *drvdata)
 	if (!drvdata->sram_node)
 		return -ENOMEM;
 
-	strlcpy(drvdata->sram_node, node_name, node_size);
+	strscpy(drvdata->sram_node, node_name, node_size);
 	ret = dcc_sram_dev_register(drvdata);
 	if (ret)
 		dev_err(drvdata->dev, "DCC: sram node not registered.\n");
@@ -1846,7 +1844,7 @@ static int dcc_probe(struct platform_device *pdev)
 	dcc_configure_list(drvdata, pdev->dev.of_node);
 
 	/* Add dcc info to minidump table */
-	strlcpy(md_entry.name, "KDCCDATA", sizeof(md_entry.name));
+	strscpy(md_entry.name, "KDCCDATA", sizeof(md_entry.name));
 	md_entry.virt_addr = (uintptr_t)drvdata->ram_base;
 	md_entry.phys_addr = res->start;
 	md_entry.size = drvdata->ram_size;
@@ -1858,15 +1856,13 @@ err:
 	return ret;
 }
 
-static int dcc_remove(struct platform_device *pdev)
+static void dcc_remove(struct platform_device *pdev)
 {
 	struct dcc_drvdata *drvdata = platform_get_drvdata(pdev);
 
 	dcc_sram_dev_exit(drvdata);
 
 	dcc_config_reset(drvdata);
-
-	return 0;
 }
 
 static const struct of_device_id msm_dcc_match[] = {

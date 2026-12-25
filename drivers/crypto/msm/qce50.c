@@ -23,7 +23,7 @@
 #include <linux/bitops.h>
 #include <linux/qcrypto.h>
 #include <crypto/hash.h>
-#include <crypto/sha.h>
+#include <crypto/sha2.h>
 #include <soc/qcom/socinfo.h>
 #include <linux/dma-iommu.h>
 #include <linux/iommu.h>
@@ -2851,7 +2851,7 @@ static int qce_sps_get_bam(struct qce_device *pce_dev)
 	}
 	pbam->cnt = 1;
 	pbam->bam_mem = pce_dev->bam_mem;
-	pbam->bam_iobase = ioremap_nocache(pce_dev->bam_mem,
+	pbam->bam_iobase = ioremap(pce_dev->bam_mem,
 					pce_dev->bam_mem_size);
 	if (!pbam->bam_iobase) {
 		kfree(pbam);
@@ -3046,7 +3046,7 @@ static void _qce_req_complete(struct qce_device *pce_dev, unsigned int req_info)
 
 static void qce_multireq_timeout(struct timer_list *data)
 {
-	struct qce_device *pce_dev = from_timer(pce_dev, data, timer);
+	struct qce_device *pce_dev = timer_container_of(pce_dev, data, timer);
 	int ret = 0;
 	int last_seq;
 	unsigned long flags;
@@ -3083,7 +3083,7 @@ static void qce_multireq_timeout(struct timer_list *data)
 	pce_dev->mode = IN_INTERRUPT_MODE;
 	local_irq_restore(flags);
 
-	del_timer(&(pce_dev->timer));
+	timer_delete(&(pce_dev->timer));
 	pce_dev->qce_stats.no_of_timeouts++;
 	pr_debug("pcedev %d mode switch to INTR\n", pce_dev->dev_no);
 }
@@ -5726,7 +5726,7 @@ static int __qce_get_device_tree_data(struct platform_device *pdev,
 							"crypto-base");
 	if (resource) {
 		pce_dev->phy_iobase = resource->start;
-		pce_dev->iobase = ioremap_nocache(resource->start,
+		pce_dev->iobase = ioremap(resource->start,
 					resource_size(resource));
 		if (!pce_dev->iobase) {
 			pr_err("Can not map CRYPTO io memory\n");
