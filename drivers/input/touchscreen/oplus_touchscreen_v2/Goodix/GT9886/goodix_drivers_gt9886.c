@@ -7,6 +7,7 @@
 #include "goodix_drivers_gt9886.h"
 #include <linux/proc_fs.h>
 #include <linux/of_gpio.h>
+#include <linux/sakura_compat.h>
 
 /*function delcare*/
 static int goodix_reset(void *chip_data);
@@ -1119,7 +1120,7 @@ static fw_check_state goodix_fw_check(void *chip_data,
 	if (panel_data->manufacture_info.version) {
 		panel_data->tp_fw = cfg_ver | (fw_ver & 0xFF) << 8;
 		sprintf(dev_version, "%04x", panel_data->tp_fw);
-		strlcpy(&(panel_data->manufacture_info.version[7]), dev_version, 5);
+		strscpy(&(panel_data->manufacture_info.version[7]), dev_version, 5);
 	}
 
 	TPD_INFO("%s: panel_data->tp_fw = 0x%x \n", __func__, panel_data->tp_fw);
@@ -4291,7 +4292,7 @@ static int normandy_sync_read_rawdata(struct i2c_client *client,
 {
 	int ret = 0;
 	int retry_times = 0;
-	unsigned char sync_data[0];
+	unsigned char sync_data[];
 
 
 	TPD_INFO("%s run,reg_addr:0x%04x,len:%d,sync_addr:0x%04x,sync_mask:0x%x\n",
@@ -6132,8 +6133,7 @@ struct goodix_proc_operations goodix_gt9886_proc_ops = {
 };
 
 /*********** Start of I2C Driver and Implementation of it's callbacks*************************/
-static int goodix_tp_probe(struct i2c_client *client,
-			   const struct i2c_device_id *id)
+static int goodix_tp_probe(struct i2c_client *client)
 {
 	struct chip_data_gt9886 *chip_info = NULL;
 	struct touchpanel_data *ts = NULL;
@@ -6239,7 +6239,7 @@ ts_malloc_failed:
 	return ret;
 }
 
-static int goodix_tp_remove(struct i2c_client *client)
+static void goodix_tp_remove(struct i2c_client *client)
 {
 	struct touchpanel_data *ts = i2c_get_clientdata(client);
 
@@ -6253,8 +6253,6 @@ static int goodix_tp_remove(struct i2c_client *client)
 		i2c_set_clientdata(client, NULL);
 		kfree(ts);
 	}
-
-	return 0;
 }
 
 static void goodix_tp_shutdown(struct i2c_client *client)

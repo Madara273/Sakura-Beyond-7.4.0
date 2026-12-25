@@ -376,13 +376,13 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
         #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
         retval = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #else
-        retval = !access_ok(VERIFY_WRITE, (void __user *)arg, _IOC_SIZE(cmd));
+        retval = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #endif
     } else if (_IOC_DIR(cmd) & _IOC_WRITE) {
         #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
         retval = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #else
-        retval = !access_ok(VERIFY_READ, (void __user *)arg, _IOC_SIZE(cmd));
+        retval = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #endif
     }
     if (retval) {
@@ -936,7 +936,7 @@ static int __init gf_init(void)
         return status;
     }
     SPIDEV_MAJOR = status;
-    gf_class = class_create(THIS_MODULE, CLASS_NAME);
+    gf_class = class_create(CLASS_NAME);
     if (IS_ERR(gf_class)) {
         unregister_chrdev(SPIDEV_MAJOR, gf_driver.driver.name);
         pr_warn("Failed to create class.\n");

@@ -54,6 +54,7 @@
 #include <linux/platform_data/spi-mt65xx.h>
 #include <linux/of_address.h>
 #include <linux/of_device.h>
+#include <linux/sakura_compat.h>
 
 // Platform specific
 
@@ -879,7 +880,7 @@ ERR_ALLOC:
 }
 
 
-static int fpc1020_irq_remove(struct platform_device *pldev)
+static void fpc1020_irq_remove(struct platform_device *pldev)
 {
         struct  fpc1020_data *fpc1020 = dev_get_drvdata(&pldev->dev);
         sysfs_remove_group(&pldev->dev.kobj, &attribute_group);
@@ -888,7 +889,6 @@ static int fpc1020_irq_remove(struct platform_device *pldev)
         fpc_wakeup_source_trash(&fpc1020->ttw_wl);
 
         dev_info(fpc1020->dev, "%s: removed\n", __func__);
-        return 0;
 }
 
 /* -------------------------------------------------------------------- */
@@ -908,16 +908,15 @@ static int fpc1020_spi_probe(struct spi_device *spi)
         spi_set_drvdata(spi, fpc1020);
         fpc1020->spi = spi;
 
-        fpc_ms=spi_master_get_devdata(spi->master);
+        fpc_ms=spi_controller_get_devdata(spi->master);
         //pr_err("%s end\n",__func__);
         globle_spi_clk = fpc_ms->spi_clk;
         return error;
 }
 
 /* -------------------------------------------------------------------- */
-static int fpc1020_spi_remove(struct spi_device *spi)
+static void fpc1020_spi_remove(struct spi_device *spi)
 {
-        return 0;
 }
 
 

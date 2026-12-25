@@ -3341,7 +3341,7 @@ err_out:
 	return ret;
 }
 
-int  ilitek_platform_remove(struct spi_device *spi)
+void  ilitek_platform_remove(struct spi_device *spi)
 {
 	struct touchpanel_data *ts = spi_get_drvdata(spi);
 
@@ -3356,8 +3356,6 @@ int  ilitek_platform_remove(struct spi_device *spi)
 		kfree(ts);
 		ts = NULL;
 	}
-
-	return 0;
 }
 
 static int ilitek_spi_resume(struct device *dev)

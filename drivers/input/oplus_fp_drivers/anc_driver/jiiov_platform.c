@@ -49,6 +49,8 @@
 #include <linux/msm_drm_notify.h>
 #include <linux/notifier.h>
 #include <linux/fb.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 
 
 #define ANC_COMPATIBLE_SW_FP    "jiiov,fingerprint"
@@ -976,7 +978,7 @@ static int anc_probe(anc_device_t *pdev)
     platform_set_drvdata(pdev, dev_data);
 #endif
 
-    dev_data->dev_class = class_create(THIS_MODULE, ANC_DEVICE_NAME);
+    dev_data->dev_class = class_create(ANC_DEVICE_NAME);
     if (IS_ERR(dev_data->dev_class)) {
         dev_err(dev, "%s: class_create error\n", __func__);
         rc = -ENODEV;

@@ -1059,7 +1059,7 @@ static int anc_probe(anc_device_t *pdev)
     platform_set_drvdata(pdev, dev_data);
 #endif
 
-    dev_data->dev_class = class_create(THIS_MODULE, ANC_DEVICE_NAME);
+    dev_data->dev_class = class_create(ANC_DEVICE_NAME);
     if (IS_ERR(dev_data->dev_class)) {
         dev_err(dev, "%s: class_create error\n", __func__);
         rc = -ENODEV;
@@ -1227,12 +1227,11 @@ int anc_mtk_spi_probe(struct spi_device *spi)
     return error;
 }
 
-int anc_mtk_spi_remove(struct spi_device *spi)
+void anc_mtk_spi_remove(struct spi_device *spi)
 {
     struct anc_mtk_data_t *anc_mtk = spi_get_drvdata(spi);
     pr_info("[anc]%s\n", __func__);
     kfree(anc_mtk);
-    return 0;
 }
 
 struct spi_driver spi_driver = {

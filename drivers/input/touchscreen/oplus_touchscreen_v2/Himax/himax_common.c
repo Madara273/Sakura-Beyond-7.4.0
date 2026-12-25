@@ -319,7 +319,7 @@ EXPORT_SYMBOL(hx_black_screen_test);
 static ssize_t himax_proc_register_read(struct file *file, char *buff,
 					size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -351,7 +351,7 @@ static ssize_t himax_proc_register_read(struct file *file, char *buff,
 static ssize_t himax_proc_register_write(struct file *file, const char *buff,
 		size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -376,16 +376,15 @@ static ssize_t himax_proc_register_write(struct file *file, const char *buff,
 	return ret;
 }
 
-static struct file_operations himax_proc_register_ops = {
-	.owner = THIS_MODULE,
-	.read = himax_proc_register_read,
-	.write = himax_proc_register_write,
+static struct proc_ops himax_proc_register_ops = {
+	.proc_read = himax_proc_register_read,
+	.proc_write = himax_proc_register_write,
 };
 
 static ssize_t himax_proc_diag_read(struct file *file, char *buff, size_t len,
 				    loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -415,7 +414,7 @@ static ssize_t himax_proc_diag_read(struct file *file, char *buff, size_t len,
 static ssize_t himax_proc_diag_write(struct file *file, const char *buff,
 				     size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -438,16 +437,15 @@ static ssize_t himax_proc_diag_write(struct file *file, const char *buff,
 	return ret;
 }
 
-static struct file_operations himax_proc_diag_ops = {
-	.owner = THIS_MODULE,
-	.read = himax_proc_diag_read,
-	.write = himax_proc_diag_write,
+static struct proc_ops himax_proc_diag_ops = {
+	.proc_read = himax_proc_diag_read,
+	.proc_write = himax_proc_diag_write,
 };
 
 static ssize_t himax_proc_DD_debug_read(struct file *file, char *buff,
 					size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -477,7 +475,7 @@ static ssize_t himax_proc_DD_debug_read(struct file *file, char *buff,
 static ssize_t himax_proc_DD_debug_write(struct file *file, const char *buff,
 		size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -500,16 +498,15 @@ static ssize_t himax_proc_DD_debug_write(struct file *file, const char *buff,
 	return ret;
 }
 
-static struct file_operations himax_proc_dd_debug_ops = {
-	.owner = THIS_MODULE,
-	.read = himax_proc_DD_debug_read,
-	.write = himax_proc_DD_debug_write,
+static struct proc_ops himax_proc_dd_debug_ops = {
+	.proc_read = himax_proc_DD_debug_read,
+	.proc_write = himax_proc_DD_debug_write,
 };
 
 static ssize_t himax_proc_FW_debug_read(struct file *file, char *buff,
 					size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -532,15 +529,14 @@ static ssize_t himax_proc_FW_debug_read(struct file *file, char *buff,
 	return ret;
 }
 
-static struct file_operations himax_proc_fw_debug_ops = {
-	.owner = THIS_MODULE,
-	.read = himax_proc_FW_debug_read,
+static struct proc_ops himax_proc_fw_debug_ops = {
+	.proc_read = himax_proc_FW_debug_read,
 };
 
 static ssize_t himax_proc_reset_write(struct file *file, const char *buff,
 				      size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -563,15 +559,14 @@ static ssize_t himax_proc_reset_write(struct file *file, const char *buff,
 	return ret;
 }
 
-static struct file_operations himax_proc_reset_ops = {
-	.owner = THIS_MODULE,
-	.write = himax_proc_reset_write,
+static struct proc_ops himax_proc_reset_ops = {
+	.proc_write = himax_proc_reset_write,
 };
 
 static ssize_t himax_proc_sense_on_off_write(struct file *file,
 		const char *buff, size_t len, loff_t *pos)
 {
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct himax_proc_operations *hx_ops;
 	ssize_t ret = 0;
 
@@ -594,9 +589,8 @@ static ssize_t himax_proc_sense_on_off_write(struct file *file,
 	return ret;
 }
 
-static struct file_operations himax_proc_sense_on_off_ops = {
-	.owner = THIS_MODULE,
-	.write = himax_proc_sense_on_off_write,
+static struct proc_ops himax_proc_sense_on_off_ops = {
+	.proc_write = himax_proc_sense_on_off_write,
 };
 
 int himax_create_proc(struct touchpanel_data *ts,

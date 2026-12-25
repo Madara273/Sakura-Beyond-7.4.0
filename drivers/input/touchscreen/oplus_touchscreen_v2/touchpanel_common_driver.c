@@ -24,6 +24,8 @@
 #include <linux/version.h>
 #include <linux/iio/consumer.h>
 #include <linux/alarmtimer.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 #include "touchpanel_common.h"
 #include "touchpanel_proc.h"
 #include "touch_comon_api/touch_comon_api.h"
@@ -1204,7 +1206,7 @@ static irqreturn_t tp_irq_thread_fn(int irq, void *dev_id)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,10,0)
 		dev_pm_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
 #else
-		pm_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
+		cpu_latency_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
 #endif
 	}
 
@@ -1261,7 +1263,7 @@ exit:
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,10,0)
 		dev_pm_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
 #else
-		pm_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
+		cpu_latency_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
 #endif
 	}
 
@@ -3097,8 +3099,7 @@ int register_common_touch_device(struct touchpanel_data *pdata)
 		if (ret < 0)
 			TP_INFO(ts->tp_index, "init get channels failed\n");
 		else {
-			hrtimer_init(&ts->temp_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-			ts->temp_timer.function = ts_get_temperature_timeout;
+			hrtimer_setup(&ts->temp_timer, ts_get_temperature_timeout, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 			INIT_WORK(&ts->get_temperature_work, tp_get_temperature_work);
 			hrtimer_start(&ts->temp_timer, ktime_set(15, 0), HRTIMER_MODE_REL);
 		}

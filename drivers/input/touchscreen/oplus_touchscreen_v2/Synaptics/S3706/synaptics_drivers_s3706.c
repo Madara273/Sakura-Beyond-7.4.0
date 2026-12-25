@@ -12,6 +12,7 @@
 #include <linux/sched.h>
 #include <linux/task_work.h>
 #include <linux/version.h>
+#include <linux/sakura_compat.h>
 
 
 #include "synaptics_s3706.h"
@@ -6517,9 +6518,9 @@ static void synaptics_tp_probe_func(struct work_struct *w)
 	probe_ret = synaptics_tp_probe(client_boost, dev_id);
 }
 
-static int boost_synaptics_tp_probe(struct i2c_client *client,
-				    const struct i2c_device_id *id)
+static int boost_synaptics_tp_probe(struct i2c_client *client)
 {
+	const struct i2c_device_id *id = i2c_client_get_device_id(client);
 	int i;
 	bootst_data.client = client;
 	bootst_data.dev_id = id;
@@ -6552,7 +6553,7 @@ static void synaptics_tp_shutdown(struct i2c_client *client)
 	tp_shutdown(ts);
 }
 
-static int synaptics_tp_remove(struct i2c_client *client)
+static void synaptics_tp_remove(struct i2c_client *client)
 {
 	struct touchpanel_data *ts = i2c_get_clientdata(client);
 
@@ -6571,8 +6572,6 @@ static int synaptics_tp_remove(struct i2c_client *client)
 	}
 
 	i2c_set_clientdata(client, NULL);
-
-	return 0;
 }
 
 static int synaptics_i2c_suspend(struct device *dev)

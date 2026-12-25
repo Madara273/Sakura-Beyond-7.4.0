@@ -762,7 +762,6 @@ const struct file_operations egistec_fops = {
     .compat_ioctl = egistec_compat_ioctl,
     .open = egistec_open,
     .release = egistec_release,
-    .llseek = no_llseek,
     .poll = fps_interrupt_poll
 };
 
@@ -770,7 +769,7 @@ const struct file_operations egistec_fops = {
 struct class *egistec_class;
 /*-------------------------------------------------------------------------*/
 int egistec_probe(struct platform_device *pdev);
-int egistec_remove(struct platform_device *pdev);
+void egistec_remove(struct platform_device *pdev);
 struct et713_data_t{
     struct spi_device      *spi;
     struct class           *class;
@@ -798,13 +797,12 @@ int et713_spi_probe(struct spi_device *spi)
     DEBUG_PRINT("EGISTEC %s is successful\n", __func__);
     return error;
 }
-int et713_spi_remove(struct spi_device *spi)
+void et713_spi_remove(struct spi_device *spi)
 {
     struct et713_data_t *et713 = spi_get_drvdata(spi);
     spi_clk_enable(0);
     DEBUG_PRINT("%s\n", __func__);
     kfree(et713);
-    return 0;
 }
 
 struct spi_driver spi_driver = {
@@ -827,7 +825,7 @@ struct platform_driver egistec_driver = {
     .remove = egistec_remove,
 };
 
-int egistec_remove(struct platform_device *pdev)
+void egistec_remove(struct platform_device *pdev)
 {
     struct device *dev = &pdev->dev;
     struct egistec_data *egistec = dev_get_drvdata(dev);
@@ -836,7 +834,6 @@ int egistec_remove(struct platform_device *pdev)
     wake_lock_destroy(&et713_wake_lock);
     request_irq_done = 0;
     kfree(egistec);
-    return 0;
 }
 int egistec_probe(struct platform_device *pdev)
 {
@@ -855,7 +852,7 @@ int egistec_probe(struct platform_device *pdev)
             pr_err("%s register_chrdev error.\n", __func__);
             return status;
     }
-    egistec_class = class_create(THIS_MODULE, "et713");
+    egistec_class = class_create("et713");
     if (IS_ERR(egistec_class)) {
         pr_err("%s class_create error.\n", __func__);
         unregister_chrdev(ET713_MAJOR, egistec_driver.driver.name);

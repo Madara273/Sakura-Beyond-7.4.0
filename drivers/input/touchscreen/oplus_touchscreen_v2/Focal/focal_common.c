@@ -494,7 +494,7 @@ static ssize_t focal_debug_write(struct file *filp, const char __user *buff,
 	int writelen = 0;
 	int ret = 0;
 	char tmp[25];
-	struct touchpanel_data *ts = PDE_DATA(file_inode(filp));
+	struct touchpanel_data *ts = pde_data(file_inode(filp));
 	struct focal_debug_func *focal_debug_ops = (struct focal_debug_func *)
 			ts->private_data;
 
@@ -591,7 +591,7 @@ static ssize_t focal_debug_read(struct file *filp, char __user *buff,
 	int num_read_chars = 0;
 	int readlen = 0;
 	unsigned char buf[READ_BUF_SIZE];
-	struct touchpanel_data *ts = PDE_DATA(file_inode(filp));
+	struct touchpanel_data *ts = pde_data(file_inode(filp));
 	struct focal_debug_func *focal_debug_ops = (struct focal_debug_func *)
 			ts->private_data;
 
@@ -673,7 +673,7 @@ static ssize_t proc_grip_control_write(struct file *file,
 	int ret = 0, para_num = 0;
 	char buf[PAGESIZE] = {0};
 	char para_buf[PAGESIZE] = {0};
-	struct touchpanel_data *ts = PDE_DATA(file_inode(file));
+	struct touchpanel_data *ts = pde_data(file_inode(file));
 	struct focal_debug_func *focal_debug_ops = NULL;
 
 	if (!ts) {
@@ -749,7 +749,7 @@ static ssize_t fts_debug_write(struct file *filp, const char __user *buff,
 	int writelen = 0;
 	int ret = 0;
 	char tmp[PROC_BUF_SIZE];
-	struct touchpanel_data *ts = PDE_DATA(file_inode(filp));
+	struct touchpanel_data *ts = pde_data(file_inode(filp));
 	struct focal_debug_func *focal_debug_ops = NULL;
 
 	if (!ts) {
@@ -876,7 +876,7 @@ static ssize_t fts_debug_read(struct file *filp, char __user *buff,
 	int buflen = count;
 	u8 *readbuf = NULL;
 	u8 tmpbuf[PROC_BUF_SIZE] = { 0 };
-	struct touchpanel_data *ts = PDE_DATA(file_inode(filp));
+	struct touchpanel_data *ts = pde_data(file_inode(filp));
 	struct focal_debug_func *focal_debug_ops = (struct focal_debug_func *)
 			ts->private_data;
 
@@ -1078,7 +1078,7 @@ static int fts_auto_test_read_func(struct seq_file *s, void *v)
 
 static int fts_baseline_autotest_open(struct inode *inode, struct file *file)
 {
-	return single_open(file, fts_auto_test_read_func, PDE_DATA(inode));
+	return single_open(file, fts_auto_test_read_func, pde_data(inode));
 }
 
 DECLARE_PROC_OPS(fts_auto_test_proc_fops, fts_baseline_autotest_open, seq_read, NULL, single_release);
