@@ -29,7 +29,7 @@ TRACE_EVENT(rmnet_xmit_skb,
 	),
 
 	TP_fast_assign(
-		__assign_str(dev_name, skb->dev->name);
+		__assign_str(dev_name);
 		__entry->len = skb->len;
 	),
 
