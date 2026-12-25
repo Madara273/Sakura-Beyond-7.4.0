@@ -311,7 +311,7 @@ static int ramdump_devnode_init(void)
 {
 	int ret;
 
-	ramdump_class = class_create(THIS_MODULE, RAMDUMP_NAME);
+	ramdump_class = class_create(RAMDUMP_NAME);
 	ret = alloc_chrdev_region(&ramdump_dev, 0, RAMDUMP_NUM_DEVICES,
 				  RAMDUMP_NAME);
 	if (ret < 0) {
@@ -350,8 +350,7 @@ void *create_ramdump_device(const char *dev_name, struct device *parent)
 		return NULL;
 
 	/* get a minor number */
-	minor = ida_simple_get(&rd_minor_id, 0, RAMDUMP_NUM_DEVICES,
-			GFP_KERNEL);
+	minor = ida_alloc_max(&rd_minor_id, RAMDUMP_NUM_DEVICES - 1, GFP_KERNEL);
 	if (minor < 0) {
 		pr_err("%s: No more minor numbers left! rc:%d\n", __func__,
 			minor);
@@ -403,7 +402,7 @@ fail_cdev_add:
 	mutex_destroy(&rd_dev->consumer_lock);
 	device_unregister(rd_dev->dev);
 fail_return_minor:
-	ida_simple_remove(&rd_minor_id, minor);
+	ida_free(&rd_minor_id, minor);
 fail_out_of_minors:
 	kfree(rd_dev);
 	return ERR_PTR(ret);
@@ -421,7 +420,7 @@ void destroy_ramdump_device(void *dev)
 	cdev_del(&rd_dev->cdev);
 	device_unregister(rd_dev->dev);
 	cleanup_srcu_struct(&rd_dev->rd_srcu);
-	ida_simple_remove(&rd_minor_id, minor);
+	ida_free(&rd_minor_id, minor);
 	kfree(rd_dev);
 }
 EXPORT_SYMBOL(destroy_ramdump_device);

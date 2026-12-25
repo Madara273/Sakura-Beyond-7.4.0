@@ -486,14 +486,12 @@ fail:
 	return ret;
 }
 
-static int adc_tm_remove(struct platform_device *pdev)
+static void adc_tm_remove(struct platform_device *pdev)
 {
 	struct adc_tm_chip *adc_tm = platform_get_drvdata(pdev);
 
 	if (adc_tm->ops->shutdown)
 		adc_tm->ops->shutdown(adc_tm);
-
-	return 0;
 }
 
 static struct platform_driver adc_tm_driver = {

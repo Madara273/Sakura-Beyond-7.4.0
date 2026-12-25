@@ -360,7 +360,7 @@ static int sensors_ssc_probe(struct platform_device *pdev)
 		return ret;
 	}
 
-	sns_ctl.dev_class = class_create(THIS_MODULE, CLASS_NAME);
+	sns_ctl.dev_class = class_create(CLASS_NAME);
 	if (sns_ctl.dev_class == NULL) {
 		pr_err("%s: class_create fail.\n", __func__);
 		goto res_err;
@@ -439,7 +439,7 @@ res_err:
 	return -ENODEV;
 }
 
-static int sensors_ssc_remove(struct platform_device *pdev)
+static void sensors_ssc_remove(struct platform_device *pdev)
 {
 	slpi_loader_remove(pdev);
 	cdev_del(sns_ctl.cdev);
@@ -448,8 +448,6 @@ static int sensors_ssc_remove(struct platform_device *pdev)
 	device_destroy(sns_ctl.dev_class, sns_ctl.dev_num);
 	unregister_chrdev_region(sns_ctl.dev_num, 1);
 	class_destroy(sns_ctl.dev_class);
-
-	return 0;
 }
 
 static const struct of_device_id msm_ssc_sensors_dt_match[] = {

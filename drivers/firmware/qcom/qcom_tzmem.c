@@ -52,6 +52,11 @@ static DEFINE_SPINLOCK(qcom_tzmem_chunks_lock);
 
 #ifndef CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE
 
+bool qcom_tzmem_shm_bridge_enabled(void)
+{
+	return false;
+}
+
 static int qcom_tzmem_init(void)
 {
 	return 0;
@@ -75,6 +80,12 @@ static void qcom_tzmem_cleanup_area(struct qcom_tzmem_area *area)
 #define QCOM_SHM_BRIDGE_NUM_VM_SHIFT 9
 
 static bool qcom_tzmem_using_shm_bridge;
+
+/* The secure world wants to see the memory bridge switched on only once */
+bool qcom_tzmem_shm_bridge_enabled(void)
+{
+	return qcom_tzmem_using_shm_bridge;
+}
 
 /* List of machines that are known to not support SHM bridge correctly. */
 static const char *const qcom_tzmem_blacklist[] = {

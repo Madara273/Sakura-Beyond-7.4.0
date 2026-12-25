@@ -142,7 +142,7 @@ static void md_update_ss_toc(const struct md_region *entry)
 
 	mdr = &minidump_table.md_regions[reg_cnt];
 
-	strlcpy(mdr->name, entry->name, sizeof(mdr->name));
+	strscpy(mdr->name, entry->name, sizeof(mdr->name));
 	mdr->region_base_address = entry->phys_addr;
 	mdr->region_size = entry->size;
 	if (md_region_num(entry->name, &seq) >= 0)
@@ -286,7 +286,7 @@ int msm_minidump_add_region(const struct md_region *entry)
 	}
 
 	mdr = &minidump_table.entry[entries];
-	strlcpy(mdr->name, entry->name, sizeof(mdr->name));
+	strscpy(mdr->name, entry->name, sizeof(mdr->name));
 	mdr->virt_addr = entry->virt_addr;
 	mdr->phys_addr = entry->phys_addr;
 	mdr->size = entry->size;
@@ -464,7 +464,7 @@ static int msm_minidump_add_header(void)
 	if (!minidump_elfheader.ehdr)
 		return -ENOMEM;
 
-	strlcpy(mdreg->name, "KELF_HEADER", sizeof(mdreg->name));
+	strscpy(mdreg->name, "KELF_HEADER", sizeof(mdreg->name));
 	mdreg->region_base_address = virt_to_phys(minidump_elfheader.ehdr);
 	mdreg->region_size = elfh_size;
 
@@ -518,7 +518,7 @@ static int msm_minidump_add_header(void)
 
 	/* 4th section is linux banner */
 	banner = (char *)ehdr + strtbl_off + MAX_STRTBL_SIZE;
-	strlcpy(banner, linux_banner, MAX_STRTBL_SIZE);
+	strscpy(banner, linux_banner, MAX_STRTBL_SIZE);
 
 	shdr->sh_type = SHT_PROGBITS;
 	shdr->sh_offset = (elf_addr_t)(strtbl_off + MAX_STRTBL_SIZE);

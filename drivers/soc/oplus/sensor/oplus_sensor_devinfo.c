@@ -1552,7 +1552,7 @@ static int oplus_devinfo_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int oplus_devinfo_remove(struct platform_device *pdev)
+static void oplus_devinfo_remove(struct platform_device *pdev)
 {
 	if (gdata) {
 		kfree(gdata);
@@ -1560,8 +1560,6 @@ static int oplus_devinfo_remove(struct platform_device *pdev)
 	}
 
 	oplus_press_cali_data_clean();
-
-	return 0;
 }
 
 static const struct of_device_id of_drv_match[] = {

@@ -53,7 +53,7 @@ module_param(disable_restart_work, uint, 0644);
 
 #define setup_timeout(dest_ss, source_ss, comm_type) \
 	_setup_timeout(dest_ss, source_ss, comm_type)
-#define cancel_timeout(subsys) del_timer_sync(&subsys->timeout_data.timer)
+#define cancel_timeout(subsys) timer_delete_sync(&subsys->timeout_data.timer)
 #define init_subsys_timer(subsys) _init_subsys_timer(subsys)
 
 /* Timeout values */
@@ -287,7 +287,7 @@ static ssize_t firmware_name_store(struct device *dev,
 
 	pr_info("Changing subsys fw_name to %s\n", buf);
 	mutex_lock(&track->lock);
-	strlcpy(subsys->desc->fw_name, buf,
+	strscpy(subsys->desc->fw_name, buf,
 			min(count + 1, sizeof(subsys->desc->fw_name)));
 	mutex_unlock(&track->lock);
 	return orig_count;
@@ -301,7 +301,7 @@ static ssize_t system_debug_show(struct device *dev,
 	char p[6] = "set";
 
 	if (!subsys->desc->system_debug)
-		strlcpy(p, "reset", sizeof(p));
+		strscpy(p, "reset", sizeof(p));
 
 	return snprintf(buf, PAGE_SIZE, "%s\n", p);
 }
@@ -489,7 +489,7 @@ static void notif_timeout_handler(struct timer_list *t)
 	char *sysmon_shutdwn_msg = "sysmon_send_shutdown to %s taking too long";
 	char *unknown_err_msg = "Unknown communication occurred";
 	struct subsys_notif_timeout *timeout_data =
-		from_timer(timeout_data, t, timer);
+		timer_container_of(timeout_data, t, timer);
 	enum ssr_comm comm_type = timeout_data->comm_type;
 
 	switch (comm_type) {
@@ -795,7 +795,7 @@ int subsystem_set_fwname(const char *name, const char *fw_name)
 		return -EINVAL;
 
 	pr_debug("Changing subsys [%s] fw_name to [%s]\n", name, fw_name);
-	strlcpy(subsys->desc->fw_name, fw_name,
+	strscpy(subsys->desc->fw_name, fw_name,
 		sizeof(subsys->desc->fw_name));
 
 	return 0;
@@ -832,7 +832,7 @@ static void *__subsystem_get(const char *name, const char *fw_name)
 	if (!subsys->count) {
 		if (fw_name) {
 			pr_info("Changing subsys fw_name to %s\n", fw_name);
-			strlcpy(subsys->desc->fw_name, fw_name,
+			strscpy(subsys->desc->fw_name, fw_name,
 				sizeof(subsys->desc->fw_name));
 		}
 		ret = subsys_start(subsys);
@@ -1269,7 +1269,7 @@ static void subsys_device_release(struct device *dev)
 	struct subsys_device *subsys = to_subsys(dev);
 
 	mutex_destroy(&subsys->track.lock);
-	ida_simple_remove(&subsys_ida, subsys->id);
+	ida_free(&subsys_ida, subsys->id);
 	kfree(subsys);
 }
 
@@ -1464,7 +1464,7 @@ struct subsys_device *subsys_register(struct subsys_desc *desc)
 	subsys->notif_state = -1;
 	subsys->desc->sysmon_pid = -1;
 	subsys->desc->state = NULL;
-	strlcpy(subsys->desc->fw_name, desc->name,
+	strscpy(subsys->desc->fw_name, desc->name,
 			sizeof(subsys->desc->fw_name));
 
 	subsys->notify = subsys_notif_add_subsys(desc->name);
@@ -1477,7 +1477,7 @@ struct subsys_device *subsys_register(struct subsys_desc *desc)
 	spin_lock_init(&subsys->track.s_lock);
 	init_subsys_timer(desc);
 
-	subsys->id = ida_simple_get(&subsys_ida, 0, 0, GFP_KERNEL);
+	subsys->id = ida_alloc(&subsys_ida, GFP_KERNEL);
 	if (subsys->id < 0) {
 		ret = subsys->id;
 		kfree(subsys);
@@ -1623,7 +1623,7 @@ static int __init subsys_restart_init(void)
 	if (ret)
 		goto err_bus;
 
-	char_class = class_create(THIS_MODULE, "subsys");
+	char_class = class_create("subsys");
 	if (IS_ERR(char_class)) {
 		ret = -ENOMEM;
 		pr_err("Failed to create subsys_dev class\n");

@@ -225,7 +225,7 @@ static int set_cpu_min_freq(const char *buf, const struct kernel_param *kp)
 	 * of other CPUs in the cluster once it is done for at least one CPU
 	 * in the cluster
 	 */
-	get_online_cpus();
+	cpus_read_lock();
 	for_each_cpu(i, limit_mask_min) {
 		i_cpu_stats = &per_cpu(msm_perf_cpu_stats, i);
 
@@ -241,7 +241,7 @@ static int set_cpu_min_freq(const char *buf, const struct kernel_param *kp)
 		for_each_cpu(j, policy.related_cpus)
 			cpumask_clear_cpu(j, limit_mask_min);
 	}
-	put_online_cpus();
+	cpus_read_unlock();
 
 	return 0;
 }
@@ -311,7 +311,7 @@ static int set_cpu_max_freq(const char *buf, const struct kernel_param *kp)
 		cp++;
 	}
 
-	get_online_cpus();
+	cpus_read_lock();
 	for_each_cpu(i, limit_mask_max) {
 		i_cpu_stats = &per_cpu(msm_perf_cpu_stats, i);
 		if (cpufreq_get_policy(&policy, i))
@@ -326,7 +326,7 @@ static int set_cpu_max_freq(const char *buf, const struct kernel_param *kp)
 		for_each_cpu(j, policy.related_cpus)
 			cpumask_clear_cpu(j, limit_mask_max);
 	}
-	put_online_cpus();
+	cpus_read_unlock();
 
 	return 0;
 }
@@ -1159,7 +1159,7 @@ static int __init msm_performance_init(void)
 		return -ENOMEM;
 	}
 #ifdef CONFIG_MSM_PERFORMANCE_QGKI
-	get_online_cpus();
+	cpus_read_lock();
 	for_each_possible_cpu(cpu) {
 		if (!cpumask_test_cpu(cpu, cpu_online_mask))
 			per_cpu(cpu_is_hp, cpu) = true;
@@ -1170,7 +1170,7 @@ static int __init msm_performance_init(void)
 		hotplug_notify_up,
 		hotplug_notify_down);
 
-	put_online_cpus();
+	cpus_read_unlock();
 
 	init_events_group();
 	init_notify_group();

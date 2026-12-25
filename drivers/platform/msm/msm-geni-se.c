@@ -1804,13 +1804,12 @@ static int geni_se_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int geni_se_remove(struct platform_device *pdev)
+static void geni_se_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct geni_se_device *geni_se_dev = dev_get_drvdata(dev);
 
 	ipc_log_context_destroy(geni_se_dev->log_ctx);
-	return 0;
 }
 
 static struct platform_driver geni_se_driver = {

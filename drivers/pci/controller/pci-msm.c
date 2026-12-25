@@ -6543,7 +6543,7 @@ out:
 	return ret;
 }
 
-static int msm_pcie_remove(struct platform_device *pdev)
+static void msm_pcie_remove(struct platform_device *pdev)
 {
 	int ret = 0;
 	int rc_idx;
@@ -6589,8 +6589,6 @@ static int msm_pcie_remove(struct platform_device *pdev)
 
 out:
 	mutex_unlock(&pcie_drv.drv_lock);
-
-	return ret;
 }
 
 static int msm_pcie_link_retrain(struct msm_pcie_dev_t *pcie_dev,
@@ -7306,9 +7304,9 @@ static const struct of_device_id of_i2c_id_table[] = {
 };
 MODULE_DEVICE_TABLE(of, of_i2c_id_table);
 
-static int pcie_i2c_ctrl_probe(struct i2c_client *client,
-				    const struct i2c_device_id *id)
+static int pcie_i2c_ctrl_probe(struct i2c_client *client)
 {
+	const struct i2c_device_id *id = i2c_client_get_device_id(client);
 	int rc_index = -EINVAL;
 	enum i2c_client_id client_id;
 	struct pcie_i2c_ctrl *i2c_ctrl;

@@ -49,7 +49,7 @@ TRACE_EVENT(hyp_core_ctl_status,
 	),
 
 	TP_fast_assign(
-		__assign_str(event, event);
+		__assign_str(event);
 		scnprintf(__entry->reserve, sizeof(__entry->reserve), "%*pbl",
 			  cpumask_pr_args(&hcd->reserve_cpus));
 		scnprintf(__entry->reserved, sizeof(__entry->reserve), "%*pbl",

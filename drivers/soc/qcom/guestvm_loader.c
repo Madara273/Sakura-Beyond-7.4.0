@@ -90,7 +90,7 @@ static void guestvm_unisolate_cpu(void)
 
 	pr_info("%s: cpu online mask=%*pbl\n", __func__,
 					cpumask_pr_args(cpu_online_mask));
-	del_timer(&guestvm_cpu_isolate_timer);
+	timer_delete(&guestvm_cpu_isolate_timer);
 }
 
 static void guestvm_unisolate_work(struct work_struct *work)
@@ -245,7 +245,7 @@ static int guestvm_loader_probe(struct platform_device *pdev)
 		 &sub_sys);
 	if (ret)
 		return -EINVAL;
-	strlcpy(priv->vm_name, sub_sys, sizeof(priv->vm_name));
+	strscpy(priv->vm_name, sub_sys, sizeof(priv->vm_name));
 
 	ret = kobject_init_and_add(&priv->vm_loader_kobj, &guestvm_kobj_type,
 				   kernel_kobj, "load_guestvm");
@@ -301,7 +301,7 @@ error_return:
 	return ret;
 }
 
-static int guestvm_loader_remove(struct platform_device *pdev)
+static void guestvm_loader_remove(struct platform_device *pdev)
 {
 	struct guestvm_loader_private *priv = platform_get_drvdata(pdev);
 
@@ -316,8 +316,6 @@ static int guestvm_loader_remove(struct platform_device *pdev)
 
 		memset(&priv->vm_loader_kobj, 0, sizeof(priv->vm_loader_kobj));
 	}
-
-	return 0;
 }
 
 static const struct of_device_id guestvm_loader_match_table[] = {

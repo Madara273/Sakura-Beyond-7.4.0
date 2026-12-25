@@ -157,7 +157,7 @@ static void __init register_log_buf(void)
 		return;
 	}
 	/*Register logbuf to minidump, first idx would be from bss section */
-	strlcpy(md_entry.name, "KLOGBUF", sizeof(md_entry.name));
+	strscpy(md_entry.name, "KLOGBUF", sizeof(md_entry.name));
 	md_entry.virt_addr = (uintptr_t) log_bufp;
 	md_entry.phys_addr = virt_to_phys(log_bufp);
 	md_entry.size = log_buf_len;
@@ -197,14 +197,14 @@ static void __init register_kernel_sections(void)
 	unsigned int cpu;
 #endif
 
-	strlcpy(ksec_entry.name, data_name, sizeof(ksec_entry.name));
+	strscpy(ksec_entry.name, data_name, sizeof(ksec_entry.name));
 	ksec_entry.virt_addr = (uintptr_t)_sdata;
 	ksec_entry.phys_addr = virt_to_phys(_sdata);
 	ksec_entry.size = roundup((__bss_stop - _sdata), 4);
 	if (msm_minidump_add_region(&ksec_entry) < 0)
 		pr_err("Failed to add data section in Minidump\n");
 
-	strlcpy(ksec_entry.name, rodata_name, sizeof(ksec_entry.name));
+	strscpy(ksec_entry.name, rodata_name, sizeof(ksec_entry.name));
 	ksec_entry.virt_addr = (uintptr_t)__start_ro_after_init;
 	ksec_entry.phys_addr = virt_to_phys(__start_ro_after_init);
 	ksec_entry.size = roundup((__end_ro_after_init - __start_ro_after_init), 4);
@@ -619,7 +619,7 @@ static void md_register_trace_buf(void)
 	if (!buffer_start)
 		return;
 
-	strlcpy(md_entry.name, "KFTRACE", sizeof(md_entry.name));
+	strscpy(md_entry.name, "KFTRACE", sizeof(md_entry.name));
 	md_entry.virt_addr = (uintptr_t)buffer_start;
 	md_entry.phys_addr = virt_to_phys(buffer_start);
 	md_entry.size = MD_FTRACE_BUF_SIZE;
@@ -1039,7 +1039,7 @@ static int md_register_minidump_entry(char *name, u64 virt_addr,
 	struct md_region md_entry;
 	int ret;
 
-	strlcpy(md_entry.name, name, sizeof(md_entry.name));
+	strscpy(md_entry.name, name, sizeof(md_entry.name));
 	md_entry.virt_addr = virt_addr;
 	md_entry.phys_addr = phys_addr;
 	md_entry.size = size;
@@ -1134,7 +1134,7 @@ static bool md_unregister_memory_dump(char *name)
 		pr_err("minidump entry for %s not found\n", name);
 		return false;
 	}
-	strlcpy(md_entry.name, mdr->name, sizeof(md_entry.name));
+	strscpy(md_entry.name, mdr->name, sizeof(md_entry.name));
 	md_entry.virt_addr = mdr->virt_addr;
 	md_entry.phys_addr = mdr->phys_addr;
 	md_entry.size = mdr->size;
@@ -1304,7 +1304,7 @@ static int md_module_notify(struct notifier_block *self,
 			spin_unlock(&md_modules_lock);
 			return 0;
 		}
-		strlcpy(md_mod_data_p->name, mod->name,
+		strscpy(md_mod_data_p->name, mod->name,
 			    sizeof(md_mod_data_p->name));
 		md_mod_data_p->base = mod->core_layout.base;
 		md_mod_data_p->size = mod->core_layout.size;

@@ -778,7 +778,7 @@ static void log_failure_reason(const struct pil_tz_data *d)
 		return;
 	}
 
-	strlcpy(reason, smem_reason, min(size, (size_t)MAX_SSR_REASON_LEN));
+	strscpy(reason, smem_reason, min(size, (size_t)MAX_SSR_REASON_LEN));
 	pr_err("%s subsystem failure reason: %s.\n", name, reason);
 }
 
@@ -1615,14 +1615,14 @@ static int pil_tz_driver_probe(struct platform_device *pdev)
 	return pil_tz_probe(pdev);
 }
 
-static int pil_tz_driver_exit(struct platform_device *pdev)
+static void pil_tz_driver_exit(struct platform_device *pdev)
 {
 	struct pil_tz_data *d = platform_get_drvdata(pdev);
 	const struct of_device_id *match;
 
 	match = of_match_node(pil_tz_match_table, pdev->dev.of_node);
 	if (!match)
-		return -ENODEV;
+		return;
 
 	if (match->data == pil_tz_scm_pas_probe) {
 		icc_put(scm_perf_client);
@@ -1634,8 +1634,6 @@ static int pil_tz_driver_exit(struct platform_device *pdev)
 		if (d->bus_client)
 			icc_put(d->bus_client);
 	}
-
-	return 0;
 }
 
 static struct platform_driver pil_tz_driver = {

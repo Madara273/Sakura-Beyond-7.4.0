@@ -202,14 +202,14 @@ error_return:
 	return ret;
 }
 
-static int cdsp_loader_remove(struct platform_device *pdev)
+static void cdsp_loader_remove(struct platform_device *pdev)
 {
 	struct cdsp_loader_private *priv = NULL;
 
 	priv = platform_get_drvdata(pdev);
 
 	if (!priv)
-		return 0;
+		return;
 
 	if (priv->pil_h) {
 		subsystem_put(priv->pil_h);
@@ -221,8 +221,6 @@ static int cdsp_loader_remove(struct platform_device *pdev)
 		kobject_del(priv->boot_cdsp_obj);
 		priv->boot_cdsp_obj = NULL;
 	}
-
-	return 0;
 }
 
 static int cdsp_loader_probe(struct platform_device *pdev)

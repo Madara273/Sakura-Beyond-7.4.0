@@ -231,7 +231,7 @@ void *subsys_notif_add_subsys(const char *subsys_name)
 		return ERR_PTR(-EINVAL);
 	}
 
-	strlcpy(subsys->name, subsys_name, ARRAY_SIZE(subsys->name));
+	strscpy(subsys->name, subsys_name, ARRAY_SIZE(subsys->name));
 
 	srcu_init_notifier_head(&subsys->subsys_notif_rcvr_list);
 

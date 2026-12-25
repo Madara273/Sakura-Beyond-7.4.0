@@ -467,7 +467,7 @@ static void *add_service_notif(const char *service_path, int instance_id,
 	if (!service_notif)
 		return ERR_PTR(-ENOMEM);
 
-	strlcpy(service_notif->service_path, service_path,
+	strscpy(service_notif->service_path, service_path,
 		ARRAY_SIZE(service_notif->service_path));
 	service_notif->instance_id = instance_id;
 
@@ -504,7 +504,7 @@ static void *add_service_notif(const char *service_path, int instance_id,
 	}
 
 	qmi_data->instance_id = instance_id;
-	strlcpy(qmi_data->service_path, service_path,
+	strscpy(qmi_data->service_path, service_path,
 		ARRAY_SIZE(service_notif->service_path));
 	qmi_data->svc_event_wq = create_singlethread_workqueue(subsys);
 	if (!qmi_data->svc_event_wq) {

@@ -375,9 +375,7 @@ static int qcom_ipcc_probe(struct platform_device *pdev)
 		return proto_data->irq;
 	}
 
-	proto_data->irq_domain = irq_domain_add_tree(pdev->dev.of_node,
-						&qcom_ipcc_irq_ops,
-						proto_data);
+	proto_data->irq_domain = irq_domain_create_tree(of_fwnode_handle(pdev->dev.of_node), &qcom_ipcc_irq_ops, proto_data);
 	if (!proto_data->irq_domain) {
 		dev_err(&pdev->dev, "Failed to add irq_domain\n");
 		return -ENOMEM;
@@ -408,7 +406,7 @@ err_mbox:
 	return ret;
 }
 
-static int qcom_ipcc_remove(struct platform_device *pdev)
+static void qcom_ipcc_remove(struct platform_device *pdev)
 {
 	struct ipcc_protocol_data *proto_data = platform_get_drvdata(pdev);
 
@@ -416,8 +414,6 @@ static int qcom_ipcc_remove(struct platform_device *pdev)
 	if (proto_data->num_chans)
 		mbox_controller_unregister(&proto_data->mbox);
 	irq_domain_remove(proto_data->irq_domain);
-
-	return 0;
 }
 
 static const struct of_device_id qcom_ipcc_of_match[] = {

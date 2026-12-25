@@ -263,7 +263,7 @@ static int register_cpufreq(void)
 	if (cpufreq_cnt)
 		goto cnt_not_zero;
 
-	get_online_cpus();
+	cpus_read_lock();
 
 	ret = devfreq_cpufreq_cpu_hp_init();
 	if (ret < 0)
@@ -283,7 +283,7 @@ static int register_cpufreq(void)
 		}
 	}
 out:
-	put_online_cpus();
+	cpus_read_unlock();
 cnt_not_zero:
 	if (!ret)
 		cpufreq_cnt++;

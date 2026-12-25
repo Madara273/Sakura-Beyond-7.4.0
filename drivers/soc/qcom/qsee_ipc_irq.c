@@ -293,8 +293,7 @@ static int qsee_irq_probe(struct platform_device *pdev)
 		}
 	}
 
-	qirq->domain = irq_domain_add_linear(dev->of_node, 32 * irq_count,
-						 &qsee_irq_ops, qirq);
+	qirq->domain = irq_domain_create_linear(of_fwnode_handle(dev->of_node), 32 * irq_count, &qsee_irq_ops, qirq);
 	if (!qirq->domain) {
 		dev_err(dev, "failed to add irq_domain\n");
 		return -ENOMEM;
@@ -303,13 +302,11 @@ static int qsee_irq_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int qsee_irq_remove(struct platform_device *pdev)
+static void qsee_irq_remove(struct platform_device *pdev)
 {
 	struct qsee_irq *qirq = platform_get_drvdata(pdev);
 
 	irq_domain_remove(qirq->domain);
-
-	return 0;
 }
 
 static const struct qsee_irq_data qsee_irq_data_init[] = {

@@ -833,14 +833,14 @@ void rimps_force_free_pmu_events(unsigned int flag)
 {
 	unsigned int cpu;
 
-	get_online_cpus();
+	cpus_read_lock();
 	for_each_possible_cpu(cpu) {
 		if (flag)
 			memlat_event_hotplug_going_down(cpu);
 		else
 			memlat_event_hotplug_coming_up(cpu);
 	}
-	put_online_cpus();
+	cpus_read_unlock();
 }
 EXPORT_SYMBOL(rimps_force_free_pmu_events);
 
@@ -1178,7 +1178,7 @@ void rimps_memlat_init(struct scmi_handle *handle)
 	unsigned int cpu;
 	int ret = 0;
 
-	get_online_cpus();
+	cpus_read_lock();
 	for_each_possible_cpu(cpu) {
 		cpu_grp = per_cpu(per_cpu_grp, cpu);
 		if (!cpu_grp || (cpu != cpumask_first(&cpu_grp->cpus)))
@@ -1189,7 +1189,7 @@ void rimps_memlat_init(struct scmi_handle *handle)
 		if (ret < 0)
 			pr_err("failed to configure RIMPS ret = %d\n", ret);
 	}
-	put_online_cpus();
+	cpus_read_unlock();
 }
 EXPORT_SYMBOL(rimps_memlat_init);
 
@@ -1304,7 +1304,7 @@ static int memlat_cpu_grp_probe(struct platform_device *pdev)
 	}
 
 	if (!lpm_hp_notifier_registered) {
-		get_online_cpus();
+		cpus_read_lock();
 		ret = memlat_event_cpu_hp_init();
 		if (ret < 0) {
 			dev_err(dev, "failed to register to hp\n");
@@ -1312,7 +1312,7 @@ static int memlat_cpu_grp_probe(struct platform_device *pdev)
 		}
 		cpu_pm_register_notifier(&memlat_event_idle_nb);
 		lpm_hp_notifier_registered = true;
-		put_online_cpus();
+		cpus_read_unlock();
 	}
 
 	ret = setup_common_pmu_events(cpu_grp, &cpu_grp->cpus, false);

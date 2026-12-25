@@ -2016,7 +2016,7 @@ static int qcedev_probe_device(struct platform_device *pdev)
 		return rc;
 	}
 
-	driver_class = class_create(THIS_MODULE, QCEDEV_DEV);
+	driver_class = class_create(QCEDEV_DEV);
 	if (IS_ERR(driver_class)) {
 		rc = -ENOMEM;
 		pr_err("class_create failed %d\n", rc);
@@ -2155,13 +2155,13 @@ static int qcedev_probe(struct platform_device *pdev)
 	return -EINVAL;
 };
 
-static int qcedev_remove(struct platform_device *pdev)
+static void qcedev_remove(struct platform_device *pdev)
 {
 	struct qcedev_control *podev;
 
 	podev = platform_get_drvdata(pdev);
 	if (!podev)
-		return 0;
+		return;
 
 	qcedev_ce_high_bw_req(podev, true);
 	if (podev->qce)
@@ -2179,7 +2179,6 @@ static int qcedev_remove(struct platform_device *pdev)
 	class_destroy(driver_class);
 
 	unregister_chrdev_region(qcedev_device_no, 1);
-	return 0;
 };
 
 static int qcedev_suspend(struct platform_device *pdev, pm_message_t state)

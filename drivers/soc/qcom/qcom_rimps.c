@@ -203,13 +203,11 @@ err_mbox:
 	return ret;
 }
 
-static int qcom_rimps_remove(struct platform_device *pdev)
+static void qcom_rimps_remove(struct platform_device *pdev)
 {
 	struct qcom_rimps_ipc *rimps_ipc = platform_get_drvdata(pdev);
 
 	mbox_controller_unregister(&rimps_ipc->mbox);
-
-	return 0;
 }
 
 static const struct of_device_id qcom_rimps_of_match[] = {

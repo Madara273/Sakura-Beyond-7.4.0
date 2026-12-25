@@ -584,13 +584,13 @@ static int start_hwmon(struct memlat_hwmon *hw)
 	if (should_init_cpu_grp) {
 		mutex_lock(&notify_lock);
 		if (!hp_idle_register_cnt) {
-			get_online_cpus();
+			cpus_read_lock();
 			for_each_cpu(cpu, cpu_possible_mask) {
 				if (!cpumask_test_cpu(cpu, cpu_online_mask))
 					per_cpu(cpu_is_hp, cpu) = true;
 			}
 			ret = memlat_event_cpu_hp_init();
-			put_online_cpus();
+			cpus_read_unlock();
 			if (ret < 0) {
 				mutex_unlock(&notify_lock);
 				goto unlock_out;

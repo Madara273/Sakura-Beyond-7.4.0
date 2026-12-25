@@ -2219,7 +2219,7 @@ err_kthread_create:
 	return ret;
 }
 
-static int mem_buf_remove(struct platform_device *pdev)
+static void mem_buf_remove(struct platform_device *pdev)
 {
 	mutex_lock(&mem_buf_list_lock);
 	if (!list_empty(&mem_buf_list))
@@ -2242,7 +2242,6 @@ static int mem_buf_remove(struct platform_device *pdev)
 	mem_buf_msgq_recv_thr = NULL;
 	destroy_workqueue(mem_buf_wq);
 	mem_buf_wq = NULL;
-	return 0;
 }
 
 static const struct of_device_id mem_buf_match_tbl[] = {
@@ -2268,7 +2267,7 @@ static int __init mem_buf_init(void)
 	if (ret < 0)
 		goto err_chrdev_region;
 
-	mem_buf_class = class_create(THIS_MODULE, "membuf");
+	mem_buf_class = class_create("membuf");
 	if (IS_ERR(mem_buf_class)) {
 		ret = PTR_ERR(mem_buf_class);
 		goto err_class_create;

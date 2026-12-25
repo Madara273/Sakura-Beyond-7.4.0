@@ -401,7 +401,7 @@ static int spcom_init_channel(struct spcom_channel *ch,
 		return -EINVAL;
 	}
 
-	strlcpy(ch->name, name, SPCOM_CHANNEL_NAME_SIZE);
+	strscpy(ch->name, name, SPCOM_CHANNEL_NAME_SIZE);
 
 	init_completion(&ch->rx_done);
 	init_completion(&ch->connect);
@@ -2136,7 +2136,7 @@ static int spcom_register_chardev(void)
 		return ret;
 	}
 
-	spcom_dev->driver_class = class_create(THIS_MODULE, DEVICE_NAME);
+	spcom_dev->driver_class = class_create(DEVICE_NAME);
 	if (IS_ERR(spcom_dev->driver_class)) {
 		ret = -ENOMEM;
 		spcom_pr_err("class_create failed %d\n", ret);
@@ -2217,7 +2217,7 @@ static int spcom_parse_dt(struct device_node *np)
 			spcom_pr_err("failed to read DT ch#%d name\n", i);
 			return -EFAULT;
 		}
-		strlcpy(spcom_dev->predefined_ch_name[i],
+		strscpy(spcom_dev->predefined_ch_name[i],
 			name,
 			sizeof(spcom_dev->predefined_ch_name[i]));
 
@@ -2592,7 +2592,7 @@ fail_while_chardev_reg:
 }
 
 
-static int spcom_remove(struct platform_device *pdev)
+static void spcom_remove(struct platform_device *pdev)
 {
 	int ret;
 	void *subsystem_get_retval = NULL;
@@ -2607,7 +2607,7 @@ static int spcom_remove(struct platform_device *pdev)
 	if (!subsystem_get_retval) {
 		spcom_pr_err("unable to trigger spss SSR\n");
 		atomic_dec(&spcom_dev->remove_in_progress);
-		return -EINVAL;
+		return;
 	}
 
 	pr_debug("wait for remove of %d rpmsg devices\n",
@@ -2634,7 +2634,7 @@ static int spcom_remove(struct platform_device *pdev)
 		if (ret) {
 			spcom_pr_err("failed to destroy chardev [%s], ret [%d]\n",
 			       name, ret);
-			return -EFAULT;
+			return;
 		}
 	}
 
@@ -2666,9 +2666,9 @@ static int spcom_remove(struct platform_device *pdev)
 	spcom_dev = NULL;
 	pr_debug("successfully released all module resources\n");
 
-	return 0;
+	return;
 remove_error:
-	return ret; // TODO: find more precise error
+	return; // TODO: find more precise error
 }
 static const struct of_device_id spcom_match_table[] = {
 	{ .compatible = "qcom,spcom", },

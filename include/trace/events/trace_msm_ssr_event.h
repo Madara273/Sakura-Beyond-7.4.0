@@ -26,9 +26,9 @@ TRACE_EVENT(pil_notif,
 	),
 
 	TP_fast_assign(
-		__assign_str(event_name, event_name);
+		__assign_str(event_name);
 		__entry->code = code;
-		__assign_str(fw_name, fw_name);
+		__assign_str(fw_name);
 	),
 
 	TP_printk("event_name=%s code=%lu fw=%s",
@@ -50,7 +50,7 @@ TRACE_EVENT(pil_restart_level,
 
 	TP_fast_assign(
 		__entry->restart_level = restart_level;
-		__assign_str(fw_name, fw_name);
+		__assign_str(fw_name);
 	),
 
 	TP_printk("restart_level=%d fw=%s",

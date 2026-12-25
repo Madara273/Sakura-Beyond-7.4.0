@@ -1717,7 +1717,7 @@ err_out:
 	return rc;
 }
 
-static int qpnp_lpg_remove(struct platform_device *pdev)
+static void qpnp_lpg_remove(struct platform_device *pdev)
 {
 	struct qpnp_lpg_chip *chip = dev_get_drvdata(&pdev->dev);
 	int rc = 0;
@@ -1729,8 +1729,6 @@ static int qpnp_lpg_remove(struct platform_device *pdev)
 
 	mutex_destroy(&chip->bus_lock);
 	dev_set_drvdata(chip->dev, NULL);
-
-	return rc;
 }
 
 static const struct of_device_id qpnp_lpg_of_match[] = {

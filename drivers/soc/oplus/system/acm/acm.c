@@ -700,9 +700,9 @@ static long acm_ioctl(struct file *filp, unsigned int cmd, unsigned long args)
 	}
 #else
 	if (_IOC_DIR(cmd) & _IOC_READ) {
-		err = !access_ok(VERIFY_WRITE, (void *)args, _IOC_SIZE(cmd));
+		err = !access_ok((void *)args, _IOC_SIZE(cmd));
 	} else if (_IOC_DIR(cmd) & _IOC_WRITE) {
-		err = !access_ok(VERIFY_READ, (void *)args, _IOC_SIZE(cmd));
+		err = !access_ok((void *)args, _IOC_SIZE(cmd));
 	}
 #endif
 
@@ -1715,7 +1715,7 @@ static int acm_chr_dev_init(void)
 	}
 
 	/* Dynamiclly create a device file */
-	acm_class = class_create(THIS_MODULE, ACM_DEV_NAME);
+	acm_class = class_create(ACM_DEV_NAME);
 	if (IS_ERR(acm_class)) {
 		err = PTR_ERR(acm_class);
 		pr_err("ACM: Failed to create a class! err = %ld\n", err);

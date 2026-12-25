@@ -437,8 +437,7 @@ static void fsa4480_update_reg_defaults(struct regmap *regmap)
 				   fsa_reg_i2c_defaults[i].val);
 }
 
-static int fsa4480_probe(struct i2c_client *i2c,
-			 const struct i2c_device_id *id)
+static int fsa4480_probe(struct i2c_client *i2c)
 {
 	struct fsa4480_priv *fsa_priv;
 	u32 use_powersupply = 0;
@@ -530,13 +529,13 @@ err_data:
 	return rc;
 }
 
-static int fsa4480_remove(struct i2c_client *i2c)
+static void fsa4480_remove(struct i2c_client *i2c)
 {
 	struct fsa4480_priv *fsa_priv =
 			(struct fsa4480_priv *)i2c_get_clientdata(i2c);
 
 	if (!fsa_priv)
-		return -EINVAL;
+		return;
 
 	if (fsa_priv->use_powersupply) {
 		/* deregister from PMI */
@@ -550,8 +549,6 @@ static int fsa4480_remove(struct i2c_client *i2c)
 	pm_relax(fsa_priv->dev);
 	mutex_destroy(&fsa_priv->notification_lock);
 	dev_set_drvdata(&i2c->dev, NULL);
-
-	return 0;
 }
 
 static const struct of_device_id fsa4480_i2c_dt_match[] = {

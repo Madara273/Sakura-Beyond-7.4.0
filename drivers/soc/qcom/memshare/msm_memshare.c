@@ -974,10 +974,10 @@ static int memshare_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int memshare_remove(struct platform_device *pdev)
+static void memshare_remove(struct platform_device *pdev)
 {
 	if (!memsh_drv)
-		return 0;
+		return;
 
 	flush_workqueue(mem_share_svc_workqueue);
 	if (mem_share_svc_handle) {
@@ -986,7 +986,6 @@ static int memshare_remove(struct platform_device *pdev)
 		mem_share_svc_handle = NULL;
 	}
 	destroy_workqueue(mem_share_svc_workqueue);
-	return 0;
 }
 
 static const struct of_device_id memshare_match_table[] = {

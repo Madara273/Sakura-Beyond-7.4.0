@@ -687,7 +687,7 @@ int hh_rm_virq_to_irq(u32 virq, u32 type)
 			__func__, virq);
 	}
 
-	fwspec.fwnode = of_node_to_fwnode(hh_rm_intc);
+	fwspec.fwnode = of_fwnode_handle(hh_rm_intc);
 	fwspec.param_count = 3;
 	fwspec.param[0] = GIC_SPI;
 	fwspec.param[1] = virq - 32;
@@ -958,13 +958,11 @@ err_recv_task:
 	return ret;
 }
 
-static int hh_rm_drv_remove(struct platform_device *pdev)
+static void hh_rm_drv_remove(struct platform_device *pdev)
 {
 	kthread_stop(hh_rm_drv_recv_task);
 	hh_msgq_unregister(hh_rm_msgq_desc);
 	idr_destroy(&hh_rm_call_idr);
-
-	return 0;
 }
 
 static struct platform_driver hh_rm_driver = {

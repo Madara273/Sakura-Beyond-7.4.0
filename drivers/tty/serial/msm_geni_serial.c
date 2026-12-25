@@ -3507,7 +3507,7 @@ exit_geni_serial_probe:
 	return ret;
 }
 
-static int msm_geni_serial_remove(struct platform_device *pdev)
+static void msm_geni_serial_remove(struct platform_device *pdev)
 {
 	struct msm_geni_serial_port *port = platform_get_drvdata(pdev);
 	struct uart_driver *drv =
@@ -3523,7 +3523,6 @@ static int msm_geni_serial_remove(struct platform_device *pdev)
 					port->rx_buf, DMA_RX_BUF_SIZE);
 		port->rx_dma = (dma_addr_t)NULL;
 	}
-	return 0;
 }
 
 static void msm_geni_serial_allow_rx(struct msm_geni_serial_port *port)

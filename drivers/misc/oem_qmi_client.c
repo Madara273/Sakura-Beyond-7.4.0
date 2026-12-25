@@ -864,7 +864,7 @@ static int oem_qmi_probe(struct platform_device *pdev)
 }
 
 
-static int oem_qmi_remove(struct platform_device *pdev)
+static void oem_qmi_remove(struct platform_device *pdev)
 {
 	oem_qmi_controller *ctrl_ptr = platform_get_drvdata(pdev);
 
@@ -872,8 +872,6 @@ static int oem_qmi_remove(struct platform_device *pdev)
 		qmi_handle_release(&ctrl_ptr->oem_qmi);
 		qmi_handle_release(&ctrl_ptr->uim_qmi);
 	}
-
-	return 0;
 }
 
 static struct platform_driver oem_qmi_driver = {

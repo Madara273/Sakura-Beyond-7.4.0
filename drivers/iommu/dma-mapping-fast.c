@@ -725,8 +725,7 @@ static dma_addr_t fast_smmu_dma_map_resource(
 	prot = dma_info_to_prot(dir, false, attrs);
 	prot |= IOMMU_MMIO;
 
-	if (iommu_map(mapping->domain, dma_addr, phys_addr - offset,
-			len, prot)) {
+	if (iommu_map(mapping->domain, dma_addr, phys_addr - offset, len, prot, GFP_KERNEL)) {
 		spin_lock_irqsave(&mapping->lock, flags);
 		__fast_smmu_free_iova(mapping, dma_addr, len);
 		spin_unlock_irqrestore(&mapping->lock, flags);

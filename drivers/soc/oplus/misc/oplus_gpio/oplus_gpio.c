@@ -234,14 +234,14 @@ static int dual_sim_det_show(struct seq_file *m, void *v)
 
 static int dual_sim_det_proc_open(struct inode *inode, struct file *file)
 {
-	return single_open(file, dual_sim_det_show, PDE_DATA(inode));
+	return single_open(file, dual_sim_det_show, pde_data(inode));
 }
 
-static const struct file_operations dual_sim_det_fops = {
-	.open = dual_sim_det_proc_open,
-	.read = seq_read,
-	.llseek = seq_lseek,
-	.release = single_release,
+static const struct proc_ops dual_sim_det_fops = {
+	.proc_open = dual_sim_det_proc_open,
+	.proc_read = seq_read,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
 };
 
 static int dual_sim_det_init(struct platform_device *pdev, void *gpio_info_ptr)
@@ -551,7 +551,7 @@ static int oplus_gpio_probe(struct platform_device *pdev)
 		goto error_add;
 	}
 
-	gpio_data->oplus_gpio_class = class_create(THIS_MODULE, GPIO_DEVICE_NAME);
+	gpio_data->oplus_gpio_class = class_create(GPIO_DEVICE_NAME);
 
 	if (IS_ERR(gpio_data->oplus_gpio_class)) {
 		OPLUS_GPIO_ERR("failed to create class\n");
@@ -653,7 +653,7 @@ err:
 }
 
 
-static int oplus_gpio_remove(struct platform_device *pdev)
+static void oplus_gpio_remove(struct platform_device *pdev)
 {
 	struct oplus_gpio_dev *gpio_data = NULL;
 	int i;
@@ -680,8 +680,6 @@ static int oplus_gpio_remove(struct platform_device *pdev)
 		unregister_chrdev_region(gpio_data->devt, MAX_GPIOS);
 		kfree(gpio_data);
 	}
-
-	return 0;
 }
 
 

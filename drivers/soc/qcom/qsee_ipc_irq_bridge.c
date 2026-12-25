@@ -460,7 +460,7 @@ static int qiib_alloc_chrdev_region(void)
 		return ret;
 	}
 
-	qiib_info->classp = class_create(THIS_MODULE, DEVICE_NAME);
+	qiib_info->classp = class_create(DEVICE_NAME);
 	if (IS_ERR(qiib_info->classp)) {
 		QIIB_ERR("%s: class_create() failed ENOMEM\n", __func__);
 		ret = -ENOMEM;
@@ -531,10 +531,9 @@ error:
 	return ret;
 }
 
-static int qsee_ipc_irq_bridge_remove(struct platform_device *pdev)
+static void qsee_ipc_irq_bridge_remove(struct platform_device *pdev)
 {
 	qiib_cleanup();
-	return 0;
 }
 
 static const struct of_device_id qsee_ipc_irq_bridge_match_table[] = {
