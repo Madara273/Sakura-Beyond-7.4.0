@@ -210,7 +210,7 @@ struct tof8801_app0_application {
 	int clk_trim_enable;
 	tof_core_data_t                           cal_update;
 	TMF8801_cr                                clk_cr;
-	struct timespec                           save_ts;
+	struct timespec64                           save_ts;
 	struct tof8801_app0_version               version;
 	union tof8801_app0_capture                cap_settings;
 	union tof8801_app0_command                user_cmd;
