@@ -715,7 +715,7 @@ struct oplus_wpc_operations      *cp_ops = {
 };
 #endif
 
-static int chargepump_driver_probe(struct i2c_client *client, const struct i2c_device_id *id) 
+static int chargepump_driver_probe(struct i2c_client *client) 
 {
 	int ret = 0;
 	struct chip_chargepump *chg_ic;
@@ -745,13 +745,12 @@ static int chargepump_driver_probe(struct i2c_client *client, const struct i2c_d
 
 static struct i2c_driver chargepump_i2c_driver;
 
-static int chargepump_driver_remove(struct i2c_client *client)
+static void chargepump_driver_remove(struct i2c_client *client)
 {
 	int ret=0;
 
 	//ret = i2c_del_driver(&chargepump_i2c_driver);
 	chg_debug( "  ret = %d\n", ret);
-	return 0;
 }
 
 static unsigned long suspend_tm_sec = 0;

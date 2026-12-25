@@ -1376,8 +1376,7 @@ struct oplus_chg_operations  oplus_chg_bq2591x_ops = {
 	.enable_shipmode = oplus_bq2591x_enable_shipmode,
 };
 
-static int bq2591x_charger_probe(struct i2c_client *client,
-			   const struct i2c_device_id *id)
+static int bq2591x_charger_probe(struct i2c_client *client)
 {
 	struct bq2591x *bq = NULL;
 	int ret;
@@ -1463,7 +1462,7 @@ err_detect_device:
 	return ret;
 }
 
-static int bq2591x_charger_remove(struct i2c_client *client)
+static void bq2591x_charger_remove(struct i2c_client *client)
 {
 	struct bq2591x *bq = i2c_get_clientdata(client);
 
@@ -1472,8 +1471,6 @@ static int bq2591x_charger_remove(struct i2c_client *client)
 	mutex_destroy(&bq->i2c_rw_lock);
 
 	sysfs_remove_group(&bq->dev->kobj, &bq2591x_attr_group);
-
-	return 0;
 }
 
 

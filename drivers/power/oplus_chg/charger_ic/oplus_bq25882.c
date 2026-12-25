@@ -1127,7 +1127,7 @@ bool oplus_charger_ic_chip_is_null(void)
     }
 }
 
-static int bq25882_driver_probe(struct i2c_client *client, const struct i2c_device_id *id) 
+static int bq25882_driver_probe(struct i2c_client *client) 
 {
     int reg = 0;
     struct chip_bq25882 *chg_ic;
@@ -1159,14 +1159,12 @@ static int bq25882_driver_probe(struct i2c_client *client, const struct i2c_devi
 
 static struct i2c_driver bq25882_i2c_driver;
 
-static int bq25882_driver_remove(struct i2c_client *client)
+static void bq25882_driver_remove(struct i2c_client *client)
 {
-
     int ret=0;
 
     //ret = i2c_del_driver(&bq25882_i2c_driver);
     chg_debug( "  ret = %d\n", ret);
-    return 0;
 }
 
 static unsigned long suspend_tm_sec = 0;

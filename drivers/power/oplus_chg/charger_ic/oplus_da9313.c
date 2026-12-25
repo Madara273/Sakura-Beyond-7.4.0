@@ -322,12 +322,11 @@ static ssize_t proc_work_mode_write(struct file *file, const char __user *buf, s
         return count;
 }
 
-static const struct file_operations proc_work_mode_ops =
+static const struct proc_ops proc_work_mode_ops =
 {
-    .read = proc_work_mode_read,
-    .write  = proc_work_mode_write,
-    .open  = simple_open,
-    .owner = THIS_MODULE,
+    .proc_read = proc_work_mode_read,
+    .proc_write  = proc_work_mode_write,
+    .proc_open  = simple_open,
 };
 
 static int init_da9313_proc(struct chip_da9313 *da)
@@ -350,7 +349,7 @@ static int init_da9313_proc(struct chip_da9313 *da)
     return 0;
 }
 
-static int da9313_driver_probe(struct i2c_client *client, const struct i2c_device_id *id) 
+static int da9313_driver_probe(struct i2c_client *client) 
 {             
     struct chip_da9313 *divider_ic;
 
@@ -419,12 +418,11 @@ static int da9313_suspend(struct i2c_client *client, pm_message_t mesg)
 
 static struct i2c_driver da9313_i2c_driver;
 
-static int da9313_driver_remove(struct i2c_client *client)
+static void da9313_driver_remove(struct i2c_client *client)
 {
     int ret=0;
 
     chg_debug( "  ret = %d\n", ret);
-    return 0;
 }
 
 static void da9313_shutdown(struct i2c_client *client)

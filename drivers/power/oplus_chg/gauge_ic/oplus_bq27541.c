@@ -16,7 +16,7 @@
 #include <linux/kobject.h>
 #include <linux/platform_device.h>
 #include <asm/atomic.h>
-#include <asm/unaligned.h>
+#include <linux/unaligned.h>
 #include <linux/module.h>
 #include <linux/xlog.h>
 #include <linux/power_supply.h>
@@ -3418,8 +3418,7 @@ bool oplus_gauge_ic_chip_is_null(void)
 	}
 }
 
-static int bq27541_driver_probe(struct i2c_client *client,
-		const struct i2c_device_id *id)
+static int bq27541_driver_probe(struct i2c_client *client)
 {
 	struct chip_bq27541 *fg_ic;
 	struct oplus_gauge_chip	*chip;

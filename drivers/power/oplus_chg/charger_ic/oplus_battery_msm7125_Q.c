@@ -1517,7 +1517,7 @@ static void smblib_uusb_removal(struct smb_charger *chg)
 	chg->uusb_apsd_rerun_done = false;
 	chg->chg_param.forced_main_fcc = 0;
 
-	del_timer_sync(&chg->apsd_timer);
+	timer_delete_sync(&chg->apsd_timer);
 	chg->apsd_ext_timeout = false;
 
 	/* write back the default FLOAT charger configuration */
@@ -6482,7 +6482,7 @@ static void typec_src_removal(struct smb_charger *chg)
 
 	chg->typec_legacy = false;
 
-	del_timer_sync(&chg->apsd_timer);
+	timer_delete_sync(&chg->apsd_timer);
 	chg->apsd_ext_timeout = false;
 }
 
@@ -8374,7 +8374,7 @@ int smblib_deinit(struct smb_charger *chg)
 			alarm_cancel(&chg->chg_termination_alarm);
 			cancel_work_sync(&chg->chg_termination_work);
 		}
-		del_timer_sync(&chg->apsd_timer);
+		timer_delete_sync(&chg->apsd_timer);
 		cancel_work_sync(&chg->bms_update_work);
 		cancel_work_sync(&chg->jeita_update_work);
 		cancel_work_sync(&chg->pl_update_work);
@@ -10553,7 +10553,7 @@ rc = vote(chg->usb_icl_votable, CTM_VOTER,
 		chg->adapter_cc_mode = val->intval;
 		break;
 	case POWER_SUPPLY_PROP_APSD_RERUN:
-		del_timer_sync(&chg->apsd_timer);
+		timer_delete_sync(&chg->apsd_timer);
 		chg->apsd_ext_timeout = false;
 		smblib_rerun_apsd(chg);
 		break;
@@ -13350,9 +13350,10 @@ static ssize_t dump_registers_mask_write(struct file *file, const char __user *b
 	return count;
 }
 
-static const struct file_operations dump_registers_mask_fops = {
-	.write = dump_registers_mask_write,
-	.llseek = noop_llseek,
+static const struct proc_ops dump_registers_mask_fops = {
+
+	.proc_write = dump_registers_mask_write,
+	.proc_lseek = noop_llseek,
 };
 
 static void init_proc_dump_registers_mask(void)
@@ -15086,7 +15087,7 @@ static int oplus_chg_get_ibus(void)
 	return val.intval;
 }
 #endif
-static int smb5_remove(struct platform_device *pdev)
+static void smb5_remove(struct platform_device *pdev)
 {
 	struct smb5 *chip = platform_get_drvdata(pdev);
 	struct smb_charger *chg = &chip->chg;
@@ -15098,7 +15099,6 @@ static int smb5_remove(struct platform_device *pdev)
 	smb5_free_interrupts(chg);
 	smblib_deinit(chg);
 	platform_set_drvdata(pdev, NULL);
-	return 0;
 }
 
 static void smb5_shutdown(struct platform_device *pdev)

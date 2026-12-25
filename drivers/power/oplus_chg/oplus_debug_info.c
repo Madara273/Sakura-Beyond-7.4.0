@@ -519,7 +519,7 @@ static void oplus_chg_send_info_dwork(struct work_struct *work)
 }
 #endif
 
-static int oplus_chg_read_filedata(struct timespec *ts)
+static int oplus_chg_read_filedata(struct timespec64 *ts)
 {
 	struct file *filp = NULL;
 	mm_segment_t old_fs;
@@ -550,7 +550,7 @@ static int oplus_chg_read_filedata(struct timespec *ts)
 	return 0;
 }
 
-static int oplus_chg_write_filedata(struct timespec *ts)
+static int oplus_chg_write_filedata(struct timespec64 *ts)
 {
 	struct file *filp = NULL;
 	mm_segment_t old_fs;
@@ -650,7 +650,7 @@ static void oplus_chg_print_debug_info(struct oplus_chg_chip *chip)
 {
 	int ret = 0;
 	struct oplus_warp_chip *warp_chip = NULL;
-	struct timespec ts;
+	struct timespec64 ts;
 	struct rtc_time tm;
 
 #ifndef OPLUS_CHG_DEBUG_TEST
@@ -664,7 +664,7 @@ static void oplus_chg_print_debug_info(struct oplus_chg_chip *chip)
 #endif
 		memset(oplus_chg_debug_msg, 0x0, sizeof(oplus_chg_debug_msg));
 
-		getnstimeofday(&ts);
+		ktime_get_real_ts64(&ts);
 		rtc_time_to_tm(ts.tv_sec, &tm);
 
 #ifdef CONFIG_OPLUS_KEVENT_UPLOAD
@@ -1435,8 +1435,8 @@ static int oplus_chg_input_power_limit_check(struct oplus_chg_chip *chip)
 
 static int oplus_chg_chg_slow_check(struct oplus_chg_chip *chip)
 {
-	struct timespec ts = {0, 0};
-	static struct timespec charge_start_ts = {0, 0};
+	struct timespec64 ts = {0, 0};
+	static struct timespec64 charge_start_ts = {0, 0};
 
 	if ((oplus_chg_debug_info.pre_prop_status != chip->prop_status)
 			&& (chip->prop_status != POWER_SUPPLY_STATUS_CHARGING)) {
@@ -1449,10 +1449,10 @@ static int oplus_chg_chg_slow_check(struct oplus_chg_chip *chip)
 	if (chip->charger_exist) {
 		if (!oplus_chg_debug_info.total_time) {
 			oplus_chg_debug_info.total_time = 5;
-			getnstimeofday(&charge_start_ts);
+			ktime_get_real_ts64(&charge_start_ts);
 		}
 		else {
-			getnstimeofday(&ts);
+			ktime_get_real_ts64(&ts);
 			oplus_chg_debug_info.total_time = 5 + ts.tv_sec - charge_start_ts.tv_sec;
 		}
 	}
@@ -1704,8 +1704,8 @@ static int oplus_chg_chg_batt_aging_check(struct oplus_chg_chip *chip)
 	union power_supply_propval pval = {0, };
 #endif
 	int ret;
-	struct timespec ts;
-	static struct timespec last_ts = {0, 0};
+	struct timespec64 ts;
+	static struct timespec64 last_ts = {0, 0};
 	struct rtc_time tm;
 	static int count = 0;
 
@@ -1720,7 +1720,7 @@ static int oplus_chg_chg_batt_aging_check(struct oplus_chg_chip *chip)
 #endif
 		{
 
-			getnstimeofday(&ts);
+			ktime_get_real_ts64(&ts);
 
 			if (last_ts.tv_sec == 0) {
 				ret = oplus_chg_read_filedata(&last_ts);
@@ -2154,9 +2154,9 @@ static ssize_t charge_monitor_test_read(struct file *filp,
 	return (len < count ? len : count);
 }
 
-static const struct file_operations charge_monitor_test_fops = {
-	.write = charge_monitor_test_write,
-	.read = charge_monitor_test_read,
+static const struct proc_ops charge_monitor_test_fops = {
+	.proc_write = charge_monitor_test_write,
+	.proc_read = charge_monitor_test_read,
 };
 
 

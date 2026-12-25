@@ -1440,7 +1440,7 @@ static int bq24190_irq_registration(struct chip_bq24190 *chip)
 
 extern int charger_ic_flag;
 
-static int bq24190_driver_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int bq24190_driver_probe(struct i2c_client *client)
 {
 	int reg = 0;
 	struct chip_bq24190 *chip = NULL;
@@ -1486,9 +1486,8 @@ static int bq24190_driver_probe(struct i2c_client *client, const struct i2c_devi
 
 static struct i2c_driver bq24190_i2c_driver;
 
-static int bq24190_driver_remove(struct i2c_client *client)
+static void bq24190_driver_remove(struct i2c_client *client)
 {
-	return 0;
 }
 
 static unsigned long suspend_tm_sec = 0;

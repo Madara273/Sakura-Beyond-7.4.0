@@ -2189,8 +2189,7 @@ struct oplus_chg_operations  smb1351_chg_ops = {
 };
 
 
-static int smb1351_charger_probe(struct i2c_client *client,
-				const struct i2c_device_id *id)
+static int smb1351_charger_probe(struct i2c_client *client)
 {
 	int rc;
 	struct smb1351_charger *chip = NULL;
@@ -2281,10 +2280,8 @@ static int smb1351_charger_probe(struct i2c_client *client,
 
 }
 
-static int smb1351_charger_remove(struct i2c_client *client)
+static void smb1351_charger_remove(struct i2c_client *client)
 {
-
-	return 0;
 }
 
 static void smb1351_shutdown(struct i2c_client *client)

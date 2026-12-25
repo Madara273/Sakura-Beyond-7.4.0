@@ -16,6 +16,7 @@
 #include <linux/device.h>
 #include <linux/spmi.h>
 #include <linux/regmap.h>
+#include <linux/sakura_compat.h>
 #include "../oplus_charger.h"
 #include "../oplus_gauge.h"
 #include "../oplus_warp.h"
@@ -380,7 +381,7 @@ static int oplus_chg_typec_driver_probe(struct platform_device *pdev)
 	enum oplus_chg_ic_type ic_type;
 	int ic_index;
 	int rc;
-	enum of_gpio_flags flags;
+	u32 flags;
 
 	chip = devm_kzalloc(&pdev->dev, sizeof(struct pm8350b_typec_dev), GFP_KERNEL);
 	if (!chip) {
@@ -435,7 +436,7 @@ reg_ic_err:
 	return rc;
 }
 
-static int oplus_chg_typec_driver_remove(struct platform_device *pdev)
+static void oplus_chg_typec_driver_remove(struct platform_device *pdev)
 {
 	struct pm8350b_typec_dev *chip = platform_get_drvdata(pdev);
 
@@ -445,7 +446,6 @@ static int oplus_chg_typec_driver_remove(struct platform_device *pdev)
 	platform_set_drvdata(pdev, NULL);
 	devm_kfree(&pdev->dev, chip);
 
-	return 0;
 }
 
 static const struct of_device_id oplus_chg_typec_match[] = {

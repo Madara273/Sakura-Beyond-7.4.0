@@ -1643,7 +1643,7 @@ static int bq25890h_irq_registration(void)
 	return 0;
 }
 
-static int bq25890h_driver_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int bq25890h_driver_probe(struct i2c_client *client)
 {
 	int reg = 0;
 	struct chip_bq25890h *chip = NULL;
@@ -1691,9 +1691,8 @@ static int bq25890h_driver_probe(struct i2c_client *client, const struct i2c_dev
 
 static struct i2c_driver bq25890h_i2c_driver;
 
-static int bq25890h_driver_remove(struct i2c_client *client)
+static void bq25890h_driver_remove(struct i2c_client *client)
 {
-	return 0;
 }
 
 static unsigned long suspend_tm_sec = 0;

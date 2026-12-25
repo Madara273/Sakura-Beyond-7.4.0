@@ -5,6 +5,7 @@
 #include <linux/slab.h>
 #include <linux/of_platform.h>
 #include <linux/power_supply.h>
+#include <linux/platform_device.h>
 #ifdef CONFIG_OPLUS_CHG_OOS
 #include <linux/oem/oplus_chg.h>
 #else
@@ -695,12 +696,11 @@ static int oplus_chg_gki_probe(struct platform_device *pdev)
 	return rc;
 }
 
-static int oplus_chg_gki_remove(struct platform_device *pdev)
+static void oplus_chg_gki_remove(struct platform_device *pdev)
 {
 	// struct oplus_gki_device *gki_dev = platform_get_drvdata(pdev);
 
 	platform_set_drvdata(pdev, NULL);
-	return 0;
 }
 
 static const struct of_device_id oplus_chg_gki_match[] = {

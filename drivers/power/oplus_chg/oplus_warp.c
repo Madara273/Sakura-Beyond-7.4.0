@@ -257,7 +257,7 @@ static void oplus_warp_del_watchdog_timer(struct oplus_warp_chip *chip)
 		chg_err("oplus_warp_chip is not ready\n");
 		return;
 	}
-	del_timer(&chip->watchdog);
+	timer_delete(&chip->watchdog);
 }
 
 static void oplus_warp_setup_watchdog_timer(struct oplus_warp_chip *chip, unsigned int ms)
@@ -269,7 +269,7 @@ static void oplus_warp_setup_watchdog_timer(struct oplus_warp_chip *chip, unsign
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0))
 	mod_timer(&chip->watchdog, jiffies+msecs_to_jiffies(25000));
 #else
-    del_timer(&chip->watchdog);
+    timer_delete(&chip->watchdog);
     chip->watchdog.expires  = jiffies + msecs_to_jiffies(ms);
     add_timer(&chip->watchdog);
 #endif
@@ -978,7 +978,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 				} else {
 					oplus_chg_clear_chargerid_info();
 				}
-				///del_timer(&chip->watchdog);
+				///timer_delete(&chip->watchdog);
 				oplus_warp_set_mcu_sleep();
 				oplus_warp_del_watchdog_timer(chip);
 			}
@@ -1118,7 +1118,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 			"fastchg stop unexpectly, switch off fastchg\n");
 		oplus_chg_set_chargerid_switch_val(0);
 		chip->vops->set_switch_mode(chip, NORMAL_CHARGER_MODE);
-		//del_timer(&chip->watchdog);
+		//timer_delete(&chip->watchdog);
 		oplus_warp_set_mcu_sleep();
 		oplus_warp_del_watchdog_timer(chip);
 		chip->allow_reading = true;
@@ -1432,7 +1432,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 #endif
 		oplus_chg_set_chargerid_switch_val(0);
 		chip->vops->set_switch_mode(chip, NORMAL_CHARGER_MODE);
-		//del_timer(&chip->watchdog);
+		//timer_delete(&chip->watchdog);
 		oplus_warp_set_mcu_sleep();
 		oplus_warp_del_watchdog_timer(chip);
 		ret_info = 0x2;
@@ -1454,7 +1454,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 				" fastchg low temp full, switch NORMAL_CHARGER_MODE\n");
 			oplus_chg_set_chargerid_switch_val(0);
 			chip->vops->set_switch_mode(chip, NORMAL_CHARGER_MODE);
-			//del_timer(&chip->watchdog);
+			//timer_delete(&chip->watchdog);
 			oplus_warp_set_mcu_sleep();
 			oplus_warp_del_watchdog_timer(chip);
 			ret_info = 0x2;
@@ -1466,7 +1466,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 		chip->btb_temp_over = false;	/*to switch to normal mode*/
 		oplus_chg_set_chargerid_switch_val(0);
 		chip->vops->set_switch_mode(chip, NORMAL_CHARGER_MODE);
-		//del_timer(&chip->watchdog);
+		//timer_delete(&chip->watchdog);
 		oplus_warp_set_mcu_sleep();
 		oplus_warp_del_watchdog_timer(chip);
 		ret_info = 0x2;
@@ -1477,7 +1477,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 			" fastchg temp > 45 or < 20, switch NORMAL_CHARGER_MODE\n");
 		oplus_chg_set_chargerid_switch_val(0);
 		chip->vops->set_switch_mode(chip, NORMAL_CHARGER_MODE);
-		//del_timer(&chip->watchdog);
+		//timer_delete(&chip->watchdog);
 		oplus_warp_set_mcu_sleep();
 		oplus_warp_del_watchdog_timer(chip);
 		ret_info = 0x2;
@@ -1654,7 +1654,7 @@ out:
 	}
 	if (chip->need_to_up) {
 		msleep(500);
-		//del_timer(&chip->watchdog);
+		//timer_delete(&chip->watchdog);
 		chip->vops->fw_update(chip);
 		chip->need_to_up = 0;
 		phone_mcu_updated = true;
@@ -1695,7 +1695,7 @@ out:
 		chip->fastchg_low_temp_full = false;
 		chip->fastchg_to_warm = false;
 		chip->fastchg_ing = false;
-		//del_timer(&chip->watchdog);
+		//timer_delete(&chip->watchdog);
 		oplus_warp_del_watchdog_timer(chip);
 		oplus_warp_battery_update();
 		oplus_adapter_fw_update();
@@ -1800,7 +1800,7 @@ static void fw_update_thread(struct work_struct *work)
 					chip->fastchg_dummy_started = false;
 					chip->fastchg_started = false;
 					chip->allow_reading = true;
-					del_timer(&chip->watchdog);
+					timer_delete(&chip->watchdog);
 				}
 			}
 			release_firmware(fw);
@@ -1815,7 +1815,7 @@ static void fw_update_thread(struct work_struct *work)
 			chip->fastchg_dummy_started = false;
 			chip->fastchg_started = false;
 			chip->allow_reading = true;
-			del_timer(&chip->watchdog);
+			timer_delete(&chip->watchdog);
 		}
 	}
 	chip->mcu_update_ing = false;
@@ -1865,7 +1865,7 @@ static void fw_update_thread_fix(struct work_struct *work)
 					chip->fastchg_dummy_started = false;
 					chip->fastchg_started = false;
 					chip->allow_reading = true;
-					del_timer(&chip->watchdog);
+					timer_delete(&chip->watchdog);
 				}
 			}
 			release_firmware(fw);
@@ -1881,7 +1881,7 @@ static void fw_update_thread_fix(struct work_struct *work)
 			chip->fastchg_dummy_started = false;
 			chip->fastchg_started = false;
 			chip->allow_reading = true;
-			del_timer(&chip->watchdog);
+			timer_delete(&chip->watchdog);
 		}
 	}
 	chip->mcu_update_ing = false;
@@ -1916,7 +1916,7 @@ void oplus_warp_shedule_fastchg_work(void)
 static ssize_t proc_fastchg_fw_update_write(struct file *file, const char __user *buff,
 		size_t len, loff_t *data)
 {
-	struct oplus_warp_chip *chip = PDE_DATA(file_inode(file));
+	struct oplus_warp_chip *chip = pde_data(file_inode(file));
 	char write_data[32] = {0};
 
 	if (len > sizeof(write_data)) {
@@ -1943,7 +1943,7 @@ static ssize_t proc_fastchg_fw_update_write(struct file *file, const char __user
 static ssize_t proc_fastchg_fw_update_read(struct file *file, char __user *buff,
 		size_t count, loff_t *off)
 {
-	struct oplus_warp_chip *chip = PDE_DATA(file_inode(file));
+	struct oplus_warp_chip *chip = pde_data(file_inode(file));
 	char page[256] = {0};
 	char read_data[32] = {0};
 	int len = 0;
@@ -1967,9 +1967,9 @@ static ssize_t proc_fastchg_fw_update_read(struct file *file, char __user *buff,
 }
 
 
-static const struct file_operations fastchg_fw_update_proc_fops = {
-	.write = proc_fastchg_fw_update_write,
-	.read  = proc_fastchg_fw_update_read,
+static const struct proc_ops fastchg_fw_update_proc_fops = {
+	.proc_write = proc_fastchg_fw_update_write,
+	.proc_read  = proc_fastchg_fw_update_read,
 };
 
 static int init_proc_fastchg_fw_update(struct oplus_warp_chip *chip)
@@ -2931,14 +2931,13 @@ static int oplus_chg_warp_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int oplus_chg_warp_remove(struct platform_device *pdev)
+static void oplus_chg_warp_remove(struct platform_device *pdev)
 {
 	struct oplus_warp_chip *chip = platform_get_drvdata(pdev);
 
 	devm_kfree(&pdev->dev, chip);
 	g_warp_chip = NULL;
 	platform_set_drvdata(pdev, NULL);
-	return 0;
 }
 
 static const struct of_device_id oplus_chg_warp_match[] = {

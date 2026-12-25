@@ -2279,7 +2279,7 @@ static int oplus_chg_intf_probe(struct platform_device *pdev)
 	return rc;
 }
 
-static int oplus_chg_intf_remove(struct platform_device *pdev)
+static void oplus_chg_intf_remove(struct platform_device *pdev)
 {
 	struct oplus_chg_device *oplus_dev = platform_get_drvdata(pdev);
 
@@ -2298,7 +2298,6 @@ static int oplus_chg_intf_remove(struct platform_device *pdev)
 	oplus_chg_unreg_mod_notifier(oplus_dev->usb_ocm, &oplus_dev->usb_mod_nb);
 	oplus_chg_mod_unregister(oplus_dev->usb_ocm);
 	platform_set_drvdata(pdev, NULL);
-	return 0;
 }
 
 static const struct of_device_id oplus_chg_intf_match[] = {

@@ -2129,8 +2129,8 @@ static ssize_t mp2650_data_log_write(struct file *filp, const char __user *buff,
 	return len;
 }
 
-static const struct file_operations mp2650_write_log_proc_fops = {
-	.write = mp2650_data_log_write,
+static const struct proc_ops mp2650_write_log_proc_fops = {
+	.proc_write = mp2650_data_log_write,
 };
 
 static void init_mp2650_write_log(void)
@@ -2211,9 +2211,9 @@ static ssize_t mp2650_reg_show(struct file *filp, char __user *buff, size_t coun
 	return (len < count ? len : count);
 }
 
-static const struct file_operations mp2650_read_log_proc_fops = {
-	.read = mp2650_reg_show,
-	.write = mp2650_reg_store,
+static const struct proc_ops mp2650_read_log_proc_fops = {
+	.proc_read = mp2650_reg_show,
+	.proc_write = mp2650_reg_store,
 };
 
 static void init_mp2650_read_log(void)
@@ -2227,7 +2227,7 @@ static void init_mp2650_read_log(void)
 }
 #endif /*DEBUG_BY_FILE_OPS*/
 
-static int mp2650_driver_probe(struct i2c_client *client, const struct i2c_device_id *id) 
+static int mp2650_driver_probe(struct i2c_client *client) 
 {
     int ret = 0;
     struct chip_mp2650 *chg_ic;
@@ -2271,14 +2271,12 @@ static int mp2650_driver_probe(struct i2c_client *client, const struct i2c_devic
 
 static struct i2c_driver mp2650_i2c_driver;
 
-static int mp2650_driver_remove(struct i2c_client *client)
+static void mp2650_driver_remove(struct i2c_client *client)
 {
-
     int ret=0;
 
     //ret = i2c_del_driver(&mp2650_i2c_driver);
     chg_debug( "  ret = %d\n", ret);
-    return 0;
 }
 
 static unsigned long suspend_tm_sec = 0;
