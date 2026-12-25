@@ -35,9 +35,10 @@ static void qcom_icc_set_qos(struct qcom_icc_provider *qp,
 	int port;
 
 	for (port = 0; port < qos->num_ports; port++) {
-		regmap_update_bits(qp->regmap, QOSGEN_MAINCTL_LO(qos, port),
-				   QOS_DISABLE_MASK,
-				   FIELD_PREP(QOS_DISABLE_MASK, qos->prio_fwd_disable));
+		if (!qos->prio_fwd_default)
+			regmap_update_bits(qp->regmap, QOSGEN_MAINCTL_LO(qos, port),
+					   QOS_DISABLE_MASK,
+					   FIELD_PREP(QOS_DISABLE_MASK, qos->prio_fwd_disable));
 
 		regmap_update_bits(qp->regmap, QOSGEN_MAINCTL_LO(qos, port),
 				   QOS_DFLT_PRIO_MASK,
@@ -68,7 +69,7 @@ void qcom_icc_pre_aggregate(struct icc_node *node)
 	}
 
 	for (i = 0; i < qn->num_bcms; i++)
-		qcom_icc_bcm_voter_add(qp->voter, qn->bcms[i]);
+		qcom_icc_bcm_voter_add(qp->voters[qn->bcms[i]->voter_idx], qn->bcms[i]);
 }
 EXPORT_SYMBOL_GPL(qcom_icc_pre_aggregate);
 
@@ -122,6 +123,7 @@ int qcom_icc_set(struct icc_node *src, struct icc_node *dst)
 {
 	struct qcom_icc_provider *qp;
 	struct icc_node *node;
+	size_t i;
 
 	if (!src)
 		node = dst;
@@ -130,7 +132,8 @@ int qcom_icc_set(struct icc_node *src, struct icc_node *dst)
 
 	qp = to_qcom_provider(node->provider);
 
-	qcom_icc_bcm_voter_commit(qp->voter);
+	for (i = 0; i < qp->num_voters; i++)
+		qcom_icc_bcm_voter_commit(qp->voters[i]);
 
 	return 0;
 }
@@ -276,6 +279,46 @@ static int qcom_icc_rpmh_configure_qos(struct qcom_icc_provider *qp)
 	return ret;
 }
 
+static int qcom_icc_get_no_bw(struct icc_node *node, u32 *avg, u32 *peak)
+{
+	*avg = 0;
+	*peak = 0;
+
+	return 0;
+}
+
+static int qcom_icc_rpmh_get_voters(struct qcom_icc_provider *qp,
+				    const struct qcom_icc_desc *desc)
+{
+	const char *name;
+	size_t i;
+
+	qp->num_voters = desc->num_voters ?: 1;
+	qp->voters = devm_kcalloc(qp->dev, qp->num_voters, sizeof(*qp->voters),
+				  GFP_KERNEL);
+	if (!qp->voters)
+		return -ENOMEM;
+
+	for (i = 0; i < qp->num_voters; i++) {
+		name = desc->num_voters ? desc->voters[i] : NULL;
+		qp->voters[i] = of_bcm_voter_get(qp->dev, name);
+		if (IS_ERR(qp->voters[i]))
+			return PTR_ERR(qp->voters[i]);
+	}
+
+	for (i = 0; i < qp->num_bcms; i++)
+		if (qp->bcms[i]->voter_idx >= qp->num_voters)
+			return -EINVAL;
+
+	if (desc->boot_keepalive_only)
+		for (i = 0; i < qp->num_voters; i++)
+			qcom_icc_bcm_voter_set_init(qp->voters[i], true);
+
+	qp->voter = qp->voters[0];
+
+	return 0;
+}
+
 int qcom_icc_rpmh_probe(struct platform_device *pdev)
 {
 	const struct qcom_icc_desc *desc;
@@ -317,6 +360,8 @@ int qcom_icc_rpmh_probe(struct platform_device *pdev)
 	provider->pre_aggregate = qcom_icc_pre_aggregate;
 	provider->aggregate = qcom_icc_aggregate;
 	provider->xlate_extended = qcom_icc_xlate_extended;
+	if (desc->boot_keepalive_only)
+		provider->get_bw = qcom_icc_get_no_bw;
 	provider->data = data;
 
 	icc_provider_init(provider);
@@ -327,9 +372,9 @@ int qcom_icc_rpmh_probe(struct platform_device *pdev)
 	qp->num_bcms = desc->num_bcms;
 	qp->num_nodes = desc->num_nodes;
 
-	qp->voter = of_bcm_voter_get(qp->dev, NULL);
-	if (IS_ERR(qp->voter))
-		return PTR_ERR(qp->voter);
+	ret = qcom_icc_rpmh_get_voters(qp, desc);
+	if (ret)
+		return ret;
 
 	for (i = 0; i < qp->num_bcms; i++) {
 		qcom_icc_bcm_init(qp->bcms[i], dev);

@@ -16,6 +16,9 @@
 #include "icc-common.h"
 #include "icc-rpmh.h"
 
+/* Vote for the keepalive BCMs during boot */
+#define BCM_INIT_VOTE	16000
+
 static LIST_HEAD(bcm_voters);
 static DEFINE_MUTEX(bcm_voter_lock);
 
@@ -28,6 +31,7 @@ static DEFINE_MUTEX(bcm_voter_lock);
  * @ws_list: list containing bcms that have different wake/sleep votes
  * @voter_node: list of bcm voters
  * @tcs_wait: mask for which buckets require TCS completion
+ * @init: vote high for the keepalive BCMs, as nobody has voted for them yet
  */
 struct bcm_voter {
 	struct device *dev;
@@ -37,6 +41,7 @@ struct bcm_voter {
 	struct list_head ws_list;
 	struct list_head voter_node;
 	u32 tcs_wait;
+	bool init;
 };
 
 static int cmp_vcd(void *priv, const struct list_head *a, const struct list_head *b)
@@ -77,7 +82,7 @@ static void bcm_aggregate_mask(struct qcom_icc_bcm *bcm)
 	}
 }
 
-static void bcm_aggregate(struct qcom_icc_bcm *bcm)
+static void bcm_aggregate(struct qcom_icc_bcm *bcm, bool init)
 {
 	struct qcom_icc_node *node;
 	size_t i, bucket;
@@ -102,6 +107,14 @@ static void bcm_aggregate(struct qcom_icc_bcm *bcm)
 
 		temp = agg_peak[bucket] * bcm->vote_scale;
 		bcm->vote_y[bucket] = qcom_bw_div(temp, le32_to_cpu(bcm->aux_data.unit));
+	}
+
+	if (bcm->keepalive && init) {
+		bcm->vote_x[QCOM_ICC_BUCKET_AMC] = BCM_INIT_VOTE;
+		bcm->vote_x[QCOM_ICC_BUCKET_WAKE] = BCM_INIT_VOTE;
+		bcm->vote_y[QCOM_ICC_BUCKET_AMC] = BCM_INIT_VOTE;
+		bcm->vote_y[QCOM_ICC_BUCKET_WAKE] = BCM_INIT_VOTE;
+		return;
 	}
 
 	if (bcm->keepalive && bcm->vote_x[QCOM_ICC_BUCKET_AMC] == 0 &&
@@ -312,7 +325,7 @@ int qcom_icc_bcm_voter_commit(struct bcm_voter *voter)
 		if (bcm->enable_mask)
 			bcm_aggregate_mask(bcm);
 		else
-			bcm_aggregate(bcm);
+			bcm_aggregate(bcm, voter->init);
 	}
 
 	/*
@@ -337,7 +350,15 @@ int qcom_icc_bcm_voter_commit(struct bcm_voter *voter)
 
 	ret = rpmh_write_batch(voter->dev, RPMH_ACTIVE_ONLY_STATE,
 			       cmds, commit_idx);
-	if (ret) {
+	/*
+	 * Ignore -EBUSY for AMC requests, since this can only happen for AMC
+	 * requests when the RSC is in solver mode. We can only be in solver
+	 * mode at the time of request for secondary RSCs (e.g. Display RSC),
+	 * since the primary Apps RSC is only in solver mode while
+	 * entering/exiting power collapse when SW isn't running. The request
+	 * then applies to the WAKE set only, which is what we want.
+	 */
+	if (ret && ret != -EBUSY) {
 		pr_err("Error sending AMC RPMH requests (%d)\n", ret);
 		goto out;
 	}
@@ -389,6 +410,22 @@ out:
 	return ret;
 }
 EXPORT_SYMBOL_GPL(qcom_icc_bcm_voter_commit);
+
+/**
+ * qcom_icc_bcm_voter_set_init - set whether the system still boots
+ * @voter: voter to change
+ * @init: true to vote high for the keepalive BCMs, false for normal votes
+ */
+void qcom_icc_bcm_voter_set_init(struct bcm_voter *voter, bool init)
+{
+	if (!voter)
+		return;
+
+	mutex_lock(&voter->lock);
+	voter->init = init;
+	mutex_unlock(&voter->lock);
+}
+EXPORT_SYMBOL_GPL(qcom_icc_bcm_voter_set_init);
 
 static int qcom_icc_bcm_voter_probe(struct platform_device *pdev)
 {
