@@ -541,7 +541,7 @@ static int qrtr_haven_map_memory(struct qrtr_haven_dev *qdev)
 	}
 	size = resource_size(&qdev->res);
 
-	qdev->base = devm_ioremap_nocache(dev, qdev->res.start, size);
+	qdev->base = devm_ioremap(dev, qdev->res.start, size);
 	if (!qdev->base) {
 		dev_err(dev, "ioremap failed!\n");
 		return -ENXIO;
@@ -637,15 +637,13 @@ register_fail:
 	return ret;
 }
 
-static int qrtr_haven_remove(struct platform_device *pdev)
+static void qrtr_haven_remove(struct platform_device *pdev)
 {
 	struct qrtr_haven_dev *qdev = dev_get_drvdata(&pdev->dev);
 
 	cancel_work_sync(&qdev->work);
 	hh_dbl_tx_unregister(qdev->tx_dbl);
 	hh_dbl_rx_unregister(qdev->rx_dbl);
-
-	return 0;
 }
 
 static const struct of_device_id qrtr_haven_match_table[] = {
