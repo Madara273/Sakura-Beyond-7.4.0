@@ -7,6 +7,7 @@
 #include "debug.h"
 
 #include <linux/moduleparam.h>
+#include <linux/ipc_logging.h>
 
 static unsigned int ep_addr_rxdbg_mask = 1;
 module_param(ep_addr_rxdbg_mask, uint, 0644);

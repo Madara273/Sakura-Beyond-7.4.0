@@ -982,7 +982,7 @@ static int msm_ssphy_qmp_probe(struct platform_device *pdev)
 	 * For USB QMP DP combo PHY, common set of registers shall be accessed
 	 * by DP driver as well.
 	 */
-	phy->base = devm_ioremap_nocache(dev, res->start, resource_size(res));
+	phy->base = devm_ioremap(dev, res->start, resource_size(res));
 	if (IS_ERR_OR_NULL(phy->base)) {
 		ret = PTR_ERR(phy->base);
 		goto err;
@@ -1108,17 +1108,16 @@ err:
 	return ret;
 }
 
-static int msm_ssphy_qmp_remove(struct platform_device *pdev)
+static void msm_ssphy_qmp_remove(struct platform_device *pdev)
 {
 	struct msm_ssphy_qmp *phy = platform_get_drvdata(pdev);
 
 	if (!phy)
-		return 0;
+		return;
 
 	usb_remove_phy(&phy->phy);
 	msm_ssphy_qmp_enable_clks(phy, false);
 	msm_ssusb_qmp_ldo_enable(phy, 0);
-	return 0;
 }
 
 static struct platform_driver msm_ssphy_qmp_driver = {

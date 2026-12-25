@@ -183,7 +183,7 @@ static int gsi_wakeup_host(struct f_gsi *gsi)
 
 static void gsi_rw_timer_func(struct timer_list *t)
 {
-	struct f_gsi *gsi = from_timer(gsi, t, gsi_rw_timer);
+	struct f_gsi *gsi = timer_container_of(gsi, t, gsi_rw_timer);
 
 	if (!atomic_read(&gsi->connected)) {
 		log_event_dbg("%s: gsi not connected.. bail-out\n", __func__);
@@ -251,7 +251,7 @@ static ssize_t usb_gsi_rw_write(struct file *file,
 			if (gadget->speed >= USB_SPEED_SUPER &&
 					!gsi->func_is_suspended) {
 				gsi->debugfs_rw_timer_enable = 0;
-				del_timer_sync(&gsi->gsi_rw_timer);
+				timer_delete_sync(&gsi->gsi_rw_timer);
 				continue;
 			}
 
@@ -261,7 +261,7 @@ static ssize_t usb_gsi_rw_write(struct file *file,
 				log_event_dbg("%s: timer initialized\n",
 								__func__);
 			} else {
-				del_timer_sync(&gsi->gsi_rw_timer);
+				timer_delete_sync(&gsi->gsi_rw_timer);
 				log_event_dbg("%s: timer deleted\n", __func__);
 			}
 
@@ -1807,7 +1807,7 @@ static int gsi_function_ctrl_port_init(struct f_gsi *gsi)
 						WQ_UNBOUND | WQ_MEM_RECLAIM |
 						WQ_FREEZABLE, 1);
 
-	minor = ida_simple_get(&gsi_ida, 0, MAX_CDEV_INSTANCES, GFP_KERNEL);
+	minor = ida_alloc_max(&gsi_ida, MAX_CDEV_INSTANCES - 1, GFP_KERNEL);
 	if (minor < 0) {
 		pr_err("%s: No more minor numbers left! rc:%d\n", __func__,
 				minor);
@@ -1838,7 +1838,7 @@ static int gsi_function_ctrl_port_init(struct f_gsi *gsi)
 err_create_dev:
 	cdev_del(&gsi->c_port.cdev);
 err_cdev_add:
-	ida_simple_remove(&gsi_ida, minor);
+	ida_free(&gsi_ida, minor);
 	return ret;
 }
 
@@ -2619,7 +2619,7 @@ static void gsi_disable(struct usb_function *f)
 
 	atomic_set(&gsi->connected, 0);
 
-	del_timer(&gsi->gsi_rw_timer);
+	timer_delete(&gsi->gsi_rw_timer);
 	gsi->debugfs_rw_timer_enable = 0;
 
 	if (gsi->prot_id == IPA_USB_RNDIS)
@@ -2729,7 +2729,7 @@ static void gsi_resume(struct usb_function *f)
 
 	/* Keep timer enabled if user enabled using debugfs */
 	if (!gsi->debugfs_rw_timer_enable)
-		del_timer(&gsi->gsi_rw_timer);
+		timer_delete(&gsi->gsi_rw_timer);
 
 	if (gsi->c_port.notify && !gsi->c_port.notify->desc)
 		config_ep_by_speed(cdev->gadget, f, gsi->c_port.notify);
@@ -3760,7 +3760,7 @@ static ssize_t gsi_host_addr_store(struct config_item *item,
 	if (len > GSI_MAX_MAC_ADDR_LEN)
 		return -EINVAL;
 
-	strlcpy(gsi->host_addr, page, GSI_MAX_MAC_ADDR_LEN);
+	strscpy(gsi->host_addr, page, GSI_MAX_MAC_ADDR_LEN);
 
 	return len;
 }
@@ -3781,7 +3781,7 @@ static ssize_t gsi_dev_addr_store(struct config_item *item,
 	if (len > GSI_MAX_MAC_ADDR_LEN)
 		return -EINVAL;
 
-	strlcpy(gsi->dev_addr, page, GSI_MAX_MAC_ADDR_LEN);
+	strscpy(gsi->dev_addr, page, GSI_MAX_MAC_ADDR_LEN);
 
 	return len;
 }
@@ -3870,7 +3870,7 @@ static void gsi_inst_clean(struct gsi_opts *opts)
 		cdev_del(cdev);
 		cdev->dev = 0;
 		gsi->c_port.dev = NULL;
-		ida_simple_remove(&gsi_ida, minor);
+		ida_free(&gsi_ida, minor);
 	}
 
 	kfree(opts->gsi);
@@ -4076,7 +4076,7 @@ static int fgsi_init(void)
 	for (i = 0; i < IPA_USB_MAX_TETH_PROT_SIZE; i++)
 		mutex_init(&inst_status[i].gsi_lock);
 
-	gsi_class = class_create(THIS_MODULE, "gsi_usb");
+	gsi_class = class_create("gsi_usb");
 	if (IS_ERR(gsi_class)) {
 		ret = PTR_ERR(gsi_class);
 		gsi_class = NULL;

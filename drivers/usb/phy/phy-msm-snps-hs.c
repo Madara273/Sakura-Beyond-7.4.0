@@ -843,7 +843,7 @@ static int msm_hsphy_probe(struct platform_device *pdev)
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
 							"phy_rcal_reg");
 	if (res) {
-		phy->phy_rcal_reg = devm_ioremap_nocache(dev,
+		phy->phy_rcal_reg = devm_ioremap(dev,
 					res->start, resource_size(res));
 		if (IS_ERR(phy->phy_rcal_reg)) {
 			dev_err(dev, "couldn't ioremap phy_rcal_reg\n");
@@ -1015,12 +1015,12 @@ err_ret:
 	return ret;
 }
 
-static int msm_hsphy_remove(struct platform_device *pdev)
+static void msm_hsphy_remove(struct platform_device *pdev)
 {
 	struct msm_hsphy *phy = platform_get_drvdata(pdev);
 
 	if (!phy)
-		return 0;
+		return;
 
 	debugfs_remove_recursive(phy->root);
 
@@ -1029,7 +1029,6 @@ static int msm_hsphy_remove(struct platform_device *pdev)
 
 	msm_hsphy_enable_clocks(phy, false);
 	msm_hsphy_enable_power(phy, false);
-	return 0;
 }
 
 static const struct of_device_id msm_usb_id_table[] = {
