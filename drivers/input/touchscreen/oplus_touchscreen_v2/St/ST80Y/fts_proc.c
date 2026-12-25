@@ -603,7 +603,7 @@ static ssize_t fts_driver_test_write(struct file *file, const char __user *buf,
 				     size_t count, loff_t *pos)
 {
 	int numberParam = 0;
-	struct fts_ts_info *info = PDE_DATA(file_inode(file));
+	struct fts_ts_info *info = pde_data(file_inode(file));
 	char *p = NULL;
 	char *pbuf = NULL;
 	char path[128] = { 0 };
@@ -1197,12 +1197,12 @@ ERROR:
   * file_operations struct which define the functions for the canonical
   * operation on a device file node (open. read, write etc.)
   */
-static const struct file_operations fts_driver_test_ops = {
-	.open        = fts_open,
-	.read        = seq_read,
-	.write       = fts_driver_test_write,
-	.llseek      = seq_lseek,
-	.release     = seq_release
+static const struct proc_ops fts_driver_test_ops = {
+	.proc_open        = fts_open,
+	.proc_read        = seq_read,
+	.proc_write       = fts_driver_test_write,
+	.proc_lseek      = seq_lseek,
+	.proc_release     = seq_release
 };
 
 /*****************************************************************************/

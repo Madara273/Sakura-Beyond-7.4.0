@@ -27,6 +27,8 @@
 #include <linux/irq.h>
 #include <linux/interrupt.h>
 #include <linux/regulator/consumer.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 #include "hall_mxm1120.h"
 #include "../oplus_tri_key.h"
 
@@ -889,8 +891,9 @@ struct dhall_operations  m1120_downs_ops = {
 	.is_power_on = m1120_is_power_on
 };
 
-static int tri_key_m1120_i2c_drv_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int tri_key_m1120_i2c_drv_probe(struct i2c_client *client)
 {
+	const struct i2c_device_id *id = i2c_client_get_device_id(client);
 	struct m1120_data_t            *p_data;
 	struct extcon_dev_data	*hall_dev = NULL;
 	int                  err = 0;
@@ -1000,7 +1003,7 @@ error_0:
 	return err;
 }
 
-static int m1120_i2c_drv_remove(struct i2c_client *client)
+static void m1120_i2c_drv_remove(struct i2c_client *client)
 {
 	struct m1120_data_t *p_data = i2c_get_clientdata(client);
 
@@ -1010,8 +1013,6 @@ static int m1120_i2c_drv_remove(struct i2c_client *client)
 		gpio_free(p_data->igpio);
 
 	kfree(p_data);
-
-	return 0;
 }
 
 static const struct i2c_device_id m1120_i2c_drv_id_table[] = {

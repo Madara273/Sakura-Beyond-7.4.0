@@ -47,6 +47,7 @@
 #endif
 
 #include <linux/completion.h>
+#include <linux/pinctrl/consumer.h>
 
 #define INPUT_PHYS_NAME "synaptics_dsx/touch_input"
 #define STYLUS_PHYS_NAME "synaptics_dsx/stylus"
@@ -4547,7 +4548,7 @@ err_drm_init_wait:
 	kfree(rmi4_data);
 }
 
-static int synaptics_rmi4_remove(struct platform_device *pdev)
+static void synaptics_rmi4_remove(struct platform_device *pdev)
 {
 	unsigned char attr_count;
 	struct synaptics_rmi4_data *rmi4_data = platform_get_drvdata(pdev);
@@ -4623,8 +4624,6 @@ static int synaptics_rmi4_remove(struct platform_device *pdev)
 	destroy_workqueue(rmi4_data->rmi4_probe_wq);
 
 	kfree(rmi4_data);
-
-	return 0;
 }
 
 static int synaptics_rmi4_dsi_panel_notifier_cb(struct notifier_block *self,

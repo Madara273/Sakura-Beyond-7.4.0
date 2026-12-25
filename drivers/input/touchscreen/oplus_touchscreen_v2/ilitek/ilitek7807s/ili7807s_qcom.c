@@ -3853,14 +3853,13 @@ err_out:
 	return ret;
 }
 
-int ilitek7807s_spi_remove(struct spi_device *spi)
+void ilitek7807s_spi_remove(struct spi_device *spi)
 {
 	struct touchpanel_data *ts = spi_get_drvdata(spi);
 	ILI_INFO("\n");
 	spi_set_drvdata(spi, NULL);
 	ili_kfree((void **)&ts);
 	ilitek_free_global_data();
-	return 0;
 }
 static int ilitek_spi_resume(struct device *dev)
 {
@@ -3969,7 +3968,7 @@ module_init(tp_driver_init_ili_7807s);
 module_exit(tp_driver_exit_ili_7807s);
 
 #if IS_MODULE(CONFIG_TOUCHPANEL_OPLUS)
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 #endif
 
 MODULE_DESCRIPTION("Touchscreen ili7807s Driver");

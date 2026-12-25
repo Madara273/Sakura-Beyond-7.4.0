@@ -5627,13 +5627,13 @@ static void aw8697_pm_qos_enable(struct aw8697 *aw8697, bool enabled)
 {
 	mutex_lock(&aw8697->qos_lock);
 	if (enabled) {
-		if (!pm_qos_request_active(&pm_qos_req_vb)) {
-			pm_qos_add_request(&pm_qos_req_vb, PM_QOS_CPU_DMA_LATENCY, PM_QOS_VALUE_VB);
+		if (!cpu_latency_qos_request_active(&pm_qos_req_vb)) {
+			cpu_latency_qos_add_request(&pm_qos_req_vb, PM_QOS_VALUE_VB);
 		} else {
-			pm_qos_update_request(&pm_qos_req_vb, PM_QOS_VALUE_VB);
+			cpu_latency_qos_update_request(&pm_qos_req_vb, PM_QOS_VALUE_VB);
 		}
 	} else {
-		pm_qos_update_request(&pm_qos_req_vb, PM_QOS_DEFAULT_VALUE);
+		cpu_latency_qos_update_request(&pm_qos_req_vb, PM_QOS_DEFAULT_VALUE);
 	}
 	mutex_unlock(&aw8697->qos_lock);
 }
@@ -7829,11 +7829,10 @@ static ssize_t proc_vibration_style_write(struct file *filp, const char __user *
 	return count;
 }
 
-static const struct file_operations proc_vibration_style_ops = {
-	.read = proc_vibration_style_read,
-	.write = proc_vibration_style_write,
-	.open =  aw8697_file_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_vibration_style_ops = {
+	.proc_read = proc_vibration_style_read,
+	.proc_write = proc_vibration_style_write,
+	.proc_open =  aw8697_file_open,
 };
 
 static ssize_t aw8697_file_write(struct file* filp, const char* buff, size_t len, loff_t* off)
@@ -7991,8 +7990,7 @@ static int aw8697_haptic_init(struct aw8697 *aw8697)
     aw8697->haptic_audio.timer_val = 21318;
     INIT_LIST_HEAD(&(aw8697->haptic_audio.ctr_list));
 
-    hrtimer_init(&aw8697->haptic_audio.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-    aw8697->haptic_audio.timer.function = aw8697_haptic_audio_timer_func;
+    hrtimer_setup(&aw8697->haptic_audio.timer, aw8697_haptic_audio_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
     INIT_WORK(&aw8697->haptic_audio.work, aw8697_haptic_audio_work_routine);
 
     mutex_init(&aw8697->haptic_audio.lock);
@@ -10608,8 +10606,7 @@ static int aw8697_vibrator_init(struct aw8697 *aw8697)
         return ret;
      }
 #endif
-    hrtimer_init(&aw8697->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-    aw8697->timer.function = aw8697_vibrator_timer_func;
+    hrtimer_setup(&aw8697->timer, aw8697_vibrator_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
     INIT_WORK(&aw8697->vibrator_work, aw8697_vibrator_work_routine);
 
     INIT_WORK(&aw8697->rtp_work, aw8697_rtp_work_routine);
@@ -10984,7 +10981,7 @@ static struct attribute_group aw8697_attribute_group = {
  * i2c driver
  *
  ******************************************************/
-static int aw8697_i2c_probe(struct i2c_client *i2c, const struct i2c_device_id *id)
+static int aw8697_i2c_probe(struct i2c_client *i2c)
 {
     struct aw8697 *aw8697;
     struct device_node *np = i2c->dev.of_node;
@@ -11061,7 +11058,7 @@ static int aw8697_i2c_probe(struct i2c_client *i2c, const struct i2c_device_id *
 
     if (gpio_is_valid(aw8697->irq_gpio)) {
         ret = devm_gpio_request_one(&i2c->dev, aw8697->irq_gpio,
-            GPIOF_DIR_IN, "aw8697_int");
+            GPIOF_IN, "aw8697_int");
         if (ret){
             dev_err(&i2c->dev, "%s: int request failed\n", __func__);
             goto err_irq_gpio_request;
@@ -11173,11 +11170,7 @@ err_sysfs:
 #endif
 err_irq:
 err_id:
-    if (gpio_is_valid(aw8697->irq_gpio))
-        devm_gpio_free(&i2c->dev, aw8697->irq_gpio);
 err_irq_gpio_request:
-    if (gpio_is_valid(aw8697->reset_gpio))
-        devm_gpio_free(&i2c->dev, aw8697->reset_gpio);
 err_reset_gpio_request:
 err_parse_dt:
     devm_kfree(&i2c->dev, aw8697);
@@ -11185,7 +11178,7 @@ err_parse_dt:
     return ret;
 }
 
-static int aw8697_i2c_remove(struct i2c_client *i2c)
+static void aw8697_i2c_remove(struct i2c_client *i2c)
 {
     struct aw8697 *aw8697 = i2c_get_clientdata(i2c);
 
@@ -11195,18 +11188,12 @@ static int aw8697_i2c_remove(struct i2c_client *i2c)
 
     devm_free_irq(&i2c->dev, gpio_to_irq(aw8697->irq_gpio), aw8697);
 
-    if (gpio_is_valid(aw8697->irq_gpio))
-        devm_gpio_free(&i2c->dev, aw8697->irq_gpio);
-    if (gpio_is_valid(aw8697->reset_gpio))
-        devm_gpio_free(&i2c->dev, aw8697->reset_gpio);
 #ifdef AAC_RICHTAP
     kfree(aw8697->rtp_ptr);
     free_pages((unsigned long)aw8697->start_buf, RICHTAP_MMAP_PAGE_ORDER);
 #endif
     devm_kfree(&i2c->dev, aw8697);
     aw8697 = NULL;
-
-    return 0;
 }
 
 

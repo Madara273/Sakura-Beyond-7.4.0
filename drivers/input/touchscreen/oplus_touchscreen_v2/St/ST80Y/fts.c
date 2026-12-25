@@ -17,6 +17,7 @@
 #include <linux/device.h>
 #include <linux/gpio.h>
 #include <linux/of_gpio.h>
+#include <linux/sakura_compat.h>
 
 
 #include "fts.h"
@@ -78,7 +79,7 @@ static char *printHex(char *label, u8 *buff, int count, u8 *result)
 	int i, offset;
 
 	offset = strlen(label);
-	strlcpy(result, label, offset + 1); /* +1 for terminator char */
+	strscpy(result, label, offset + 1); /* +1 for terminator char */
 
 	for (i = 0; i < count; i++) {
 		snprintf(&result[offset], 4, "%02X ", buff[i]);
@@ -7154,7 +7155,7 @@ static struct engineer_test_operations st_engineer_test_ops = {
 	.auto_test                  = st_auto_test,
 };
 
-static int st80y_probe(struct i2c_client *client, const struct i2c_device_id *idp)
+static int st80y_probe(struct i2c_client *client)
 {
 
 	struct fts_ts_info *info = NULL;
@@ -7270,7 +7271,7 @@ Alloc_chip_info_fail:
 	return ret;
 }
 
-static int st80y_remove(struct i2c_client *client)
+static void st80y_remove(struct i2c_client *client)
 {
 	struct touchpanel_data *ts = dev_get_drvdata(&(client->dev));
 
@@ -7281,8 +7282,6 @@ static int st80y_remove(struct i2c_client *client)
 		//st_remove_proc(ts);
 		common_touch_data_free(ts);
 	}
-
-	return OK;
 }
 
 static struct of_device_id st80y_of_match_table[] = {

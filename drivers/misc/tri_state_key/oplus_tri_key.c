@@ -1085,10 +1085,9 @@ static ssize_t proc_hall_data_read(struct file *file, char __user *user_buf,
 	return ret;
 }
 
-static const struct file_operations proc_hall_data_ops = {
-	.read  = proc_hall_data_read,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_hall_data_ops = {
+	.proc_read  = proc_hall_data_read,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_tri_state_read(struct file *file, char __user *user_buf,
@@ -1109,10 +1108,9 @@ static ssize_t proc_tri_state_read(struct file *file, char __user *user_buf,
 	return ret;
 }
 
-static const struct file_operations proc_tri_state_ops = {
-	.read  = proc_tri_state_read,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_tri_state_ops = {
+	.proc_read  = proc_tri_state_read,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_hall_data_calib_read(struct file *file, char __user *user_buf,
@@ -1172,11 +1170,10 @@ static ssize_t proc_hall_data_calib_write(struct file *file, const char __user *
 	return count;
 }
 
-static const struct file_operations proc_hall_data_calib_ops = {
-	.write = proc_hall_data_calib_write,
-	.read  = proc_hall_data_calib_read,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_hall_data_calib_ops = {
+	.proc_write = proc_hall_data_calib_write,
+	.proc_read  = proc_hall_data_calib_read,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_hall_debug_info_write(struct file *file, const char __user *buffer,
@@ -1213,11 +1210,10 @@ static ssize_t proc_hall_debug_info_read(struct file *file, char __user *user_bu
 	return ret;
 }
 
-static const struct file_operations proc_hall_debug_info_ops = {
-	.write = proc_hall_debug_info_write,
-	.read  = proc_hall_debug_info_read,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_hall_debug_info_ops = {
+	.proc_write = proc_hall_debug_info_write,
+	.proc_read  = proc_hall_debug_info_read,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_hall_enable_irq_write(struct file *file, const char __user *buffer,
@@ -1240,10 +1236,9 @@ static ssize_t proc_hall_enable_irq_write(struct file *file, const char __user *
 	return count;
 }
 
-static const struct file_operations proc_hall_enable_irq_ops = {
-	.write = proc_hall_enable_irq_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_hall_enable_irq_ops = {
+	.proc_write = proc_hall_enable_irq_write,
+	.proc_open  = simple_open,
 };
 
 static int init_trikey_proc(struct extcon_dev_data *hall_dev)
@@ -1348,8 +1343,7 @@ static void register_tri_key_dev_work(struct work_struct *work)
 
 
 	INIT_WORK(&chip->dwork, tri_key_dev_work);
-	hrtimer_init(&tri_key_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	tri_key_timer.function = tri_key_status_timeout;
+	hrtimer_setup(&tri_key_timer, tri_key_status_timeout, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	INIT_WORK(&tri_key_timeout_work, tri_key_timeout_work_func);
 /*get data when reboot*/
 	res = oplus_get_data(chip);

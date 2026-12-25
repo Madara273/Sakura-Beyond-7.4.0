@@ -679,11 +679,10 @@ static int silfp_proc_open(struct inode *inode, struct file *file)
     return single_open(file, silfp_proc_show, NULL);
 }
 
-static const struct file_operations silfp_proc_fops = {
-    .owner = THIS_MODULE,
-    .read  = seq_read,
-    .open  = silfp_proc_open,
-    .release = single_release,
+static const struct proc_ops silfp_proc_fops = {
+    .proc_read  = seq_read,
+    .proc_open  = silfp_proc_open,
+    .proc_release = single_release,
 };
 
 static int silfp_proc_create_node(struct silfp_data *fp_dev)
@@ -929,14 +928,14 @@ silfp_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
         #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
         err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #else
-        err = !access_ok(VERIFY_WRITE, (void __user *)arg, _IOC_SIZE(cmd));
+        err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #endif
     }
     if (err == 0 && _IOC_DIR(cmd) & _IOC_WRITE) {
         #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
         err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #else
-        err = !access_ok(VERIFY_READ, (void __user *)arg, _IOC_SIZE(cmd));
+        err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
         #endif
     }
     if (err) {
@@ -1351,7 +1350,7 @@ err_devt:
     return status;
 }
 
-static int silfp_remove(struct platform_device *spi)
+static void silfp_remove(struct platform_device *spi)
 {
     struct silfp_data    *fp_dev = platform_get_drvdata(spi);
 
@@ -1370,8 +1369,6 @@ static int silfp_remove(struct platform_device *spi)
     if (fp_dev->users == 0)
         kfree(fp_dev);
     mutex_unlock(&device_list_lock);
-
-    return 0;
 }
 
 static const struct of_device_id sildev_dt_ids[] = {
@@ -1418,7 +1415,7 @@ int silfp_dev_init(void)
         return status;
     }
 
-    silfp_class = class_create(THIS_MODULE, "silead_fp");
+    silfp_class = class_create("silead_fp");
     if (IS_ERR(silfp_class)) {
         unregister_chrdev(FP_DEV_MAJOR, silfp_driver.driver.name);
         return PTR_ERR(silfp_class);

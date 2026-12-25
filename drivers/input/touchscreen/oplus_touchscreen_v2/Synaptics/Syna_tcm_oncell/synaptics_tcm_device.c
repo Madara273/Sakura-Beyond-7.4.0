@@ -488,7 +488,7 @@ static int device_create_class(struct device_hcd *device_hcd)
 	if (device_hcd->class != NULL)
 		return 0;
 
-	device_hcd->class = class_create(THIS_MODULE, PLATFORM_DRIVER_NAME);
+	device_hcd->class = class_create(PLATFORM_DRIVER_NAME);
 
 	if (IS_ERR(device_hcd->class)) {
 		pr_err("Failed to create class\n");

@@ -349,7 +349,7 @@ err_extcon_dev_register:
 	return ret;
 }
 
-static int tristate_dev_remove(struct platform_device *pdev)
+static void tristate_dev_remove(struct platform_device *pdev)
 {
 	cancel_work_sync(&extcon_data->work);
 	gpio_free(extcon_data->key1_gpio);
@@ -357,8 +357,6 @@ static int tristate_dev_remove(struct platform_device *pdev)
 	gpio_free(extcon_data->key3_gpio);
 	extcon_dev_unregister(extcon_data->edev);
 	kfree(extcon_data);
-
-	return 0;
 }
 
 static const struct of_device_id tristate_dev_of_match[] = {

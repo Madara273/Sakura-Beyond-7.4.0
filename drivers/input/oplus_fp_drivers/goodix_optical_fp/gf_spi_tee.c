@@ -166,7 +166,7 @@ struct gf_key_map maps[] = {
  {
     #if !defined(CONFIG_MTK_CLKMGR)
     struct spi_device *spi = gf_dev->spi;
-    struct mtk_spi *gf_ms = spi_master_get_devdata(spi->master);
+    struct mtk_spi *gf_ms = spi_controller_get_devdata(spi->master);
     clk_prepare_enable(gf_ms->spi_clk);
 	pr_info("clk_prepare_enable gf_spi_clk_enable.\n");
    
@@ -181,7 +181,7 @@ struct gf_key_map maps[] = {
  {
    #if !defined(CONFIG_MTK_CLKMGR)
     struct spi_device *spi = gf_dev->spi;
-    struct mtk_spi *gf_ms = spi_master_get_devdata(spi->master);
+    struct mtk_spi *gf_ms = spi_controller_get_devdata(spi->master);
 
     clk_disable_unprepare(gf_ms->spi_clk);
     printk("%s, clk_disable_unprepare\n", __func__);
@@ -500,9 +500,9 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		return -ENODEV;
 
 	if (_IOC_DIR(cmd) & _IOC_READ)
-		retval = !access_ok(VERIFY_WRITE, (void __user *)arg, _IOC_SIZE(cmd));
+		retval = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
 	else if (_IOC_DIR(cmd) & _IOC_WRITE)
-		retval = !access_ok(VERIFY_READ, (void __user *)arg, _IOC_SIZE(cmd));
+		retval = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
 	if (retval)
 		return -EFAULT;
 
@@ -1038,7 +1038,7 @@ static int __init gf_init(void)
 		return status;
 	}
 	SPIDEV_MAJOR = status;
-	gf_class = class_create(THIS_MODULE, CLASS_NAME);
+	gf_class = class_create(CLASS_NAME);
 	if (IS_ERR(gf_class)) {
 		unregister_chrdev(SPIDEV_MAJOR, gf_driver.driver.name);
 		pr_warn("Failed to create class.\n");

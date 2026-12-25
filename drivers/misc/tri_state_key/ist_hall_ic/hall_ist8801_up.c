@@ -26,6 +26,7 @@
 #include <linux/interrupt.h>
 #include <linux/of_gpio.h>
 #include <linux/regulator/consumer.h>
+#include <linux/pinctrl/consumer.h>
 
 #include "hall_ist8801.h"
 #include "../oplus_tri_key.h"
@@ -968,8 +969,7 @@ struct dhall_operations  ist8801_up_ops = {
 	.set_sensitivity = ist8801_set_sensitivity,
 };
 
-static int ist8801_i2c_probe(struct i2c_client *client,
-			const struct i2c_device_id *id)
+static int ist8801_i2c_probe(struct i2c_client *client)
 {
 	struct ist8801_data_t *p_data = NULL;
 	struct extcon_dev_data *hall_dev = NULL;
@@ -1045,9 +1045,8 @@ fail:
 	return -ENXIO;
 }
 
-static int ist8801_i2c_remove(struct i2c_client *client)
+static void ist8801_i2c_remove(struct i2c_client *client)
 {
-	return 0;
 }
 
 static const struct of_device_id ist8801_match[] = {

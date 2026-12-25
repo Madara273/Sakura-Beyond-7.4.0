@@ -42,6 +42,7 @@
 #include <linux/of_gpio.h>
 #include <linux/platform_device.h>
 #include <linux/input/synaptics_dsx.h>
+#include <linux/sakura_compat.h>
 #include "synaptics_dsx_core.h"
 #include "linux/moduleparam.h"
 
@@ -66,7 +67,7 @@ static int parse_dt(struct device *dev, struct synaptics_dsx_board_data *bdata)
 
 	bdata->irq_gpio = of_get_named_gpio_flags(np,
 			"synaptics,irq-gpio", 0,
-			(enum of_gpio_flags *)&bdata->irq_flags);
+			(u32 *)&bdata->irq_flags);
 
 	retval = of_property_read_u32(np, "synaptics,irq-on-state",
 			&value);
@@ -515,8 +516,7 @@ static void synaptics_rmi4_i2c_dev_release(struct device *dev)
 	kfree(synaptics_dsx_i2c_device);
 }
 
-static int synaptics_rmi4_i2c_probe(struct i2c_client *client,
-		const struct i2c_device_id *dev_id)
+static int synaptics_rmi4_i2c_probe(struct i2c_client *client)
 {
 	int retval;
 	struct device_node *dp = client->dev.of_node;
@@ -604,11 +604,9 @@ static int synaptics_rmi4_i2c_probe(struct i2c_client *client,
 	return 0;
 }
 
-static int synaptics_rmi4_i2c_remove(struct i2c_client *client)
+static void synaptics_rmi4_i2c_remove(struct i2c_client *client)
 {
 	platform_device_unregister(synaptics_dsx_i2c_device);
-
-	return 0;
 }
 
 static const struct i2c_device_id synaptics_rmi4_id_table[] = {

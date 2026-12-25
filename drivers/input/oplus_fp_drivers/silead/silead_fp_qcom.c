@@ -375,7 +375,7 @@ static int spi_set_clks(struct silfp_data* fp_dev, bool enable)
 static int spi_set_fabric(struct silfp_data* fp_dev, bool active)
 {
     int ret;
-    struct spi_master *master = fp_dev->spi->master;
+    struct spi_controller *master = fp_dev->spi->master;
 
     if (active) {
         ret = master->prepare_transfer_hardware(master);

@@ -6,6 +6,7 @@
 #include <linux/gpio.h>
 #include <linux/kthread.h>
 #include <linux/interrupt.h>
+#include <linux/sakura_compat.h>
 #include "synaptics_tcm_oncell.h"
 
 static struct syna_tcm_data *g_tcm_info[TP_SUPPORT_MAX] = {NULL};
@@ -3241,7 +3242,7 @@ static fw_check_state syna_fw_check(void *chip_data,
 
 			snprintf(dev_version, MAX_DEVICE_VERSION_LENGTH  - ver_len,
 				 "%s", tcm_info->app_info.customer_config_id);
-			strlcpy(&panel_data->manufacture_info.version[ver_len],
+			strscpy(&panel_data->manufacture_info.version[ver_len],
 				dev_version, MAX_DEVICE_VERSION_LENGTH - ver_len);
 		}
 	}
@@ -6277,8 +6278,7 @@ static void init_chip_dts(struct device *dev, void *chip_data)
 	}
 }
 
-static int syna_tcm_probe(struct i2c_client *client,
-			  const struct i2c_device_id *id)
+static int syna_tcm_probe(struct i2c_client *client)
 {
 	int retval = 0;
 	struct syna_tcm_data *tcm_info = NULL;
@@ -6505,7 +6505,7 @@ static void syna_tcm_tp_shutdown(struct i2c_client *client)
 	tp_shutdown(ts);
 }
 
-static int syna_tcm_remove(struct i2c_client *client)
+static void syna_tcm_remove(struct i2c_client *client)
 {
 	struct touchpanel_data *ts = i2c_get_clientdata(client);
 	struct syna_tcm_data *tcm_info = (struct syna_tcm_data *)ts->chip_data;
@@ -6528,8 +6528,6 @@ static int syna_tcm_remove(struct i2c_client *client)
 
 	tp_kfree((void **)&tcm_info);
 	i2c_set_clientdata(client, NULL);
-
-	return 0;
 }
 
 static int syna_i2c_suspend(struct device *dev)

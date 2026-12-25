@@ -343,7 +343,7 @@ int gtx8_init_tool_node(struct touchpanel_data *ts,  int *p)
 
 	p_gtx8_tool_info->rmidev_major_num = MAJOR(p_gtx8_tool_info->dev_no);
 	/* 3. Alloc class */
-	p_gtx8_tool_info->class = class_create(THIS_MODULE, CLASS_NAME);
+	p_gtx8_tool_info->class = class_create(CLASS_NAME);
 
 	if (IS_ERR(p_gtx8_tool_info->class)) {
 		ret = PTR_ERR(p_gtx8_tool_info->class);

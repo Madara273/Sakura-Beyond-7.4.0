@@ -1044,7 +1044,7 @@ static int qpnp_pon_input_dispatch(struct qpnp_pon *pon, u32 pon_type)
 	 * event
 	 */
 	if (pon->log_kpd_event && (cfg->pon_type == PON_KPDPWR))
-		pr_info_ratelimited("PMIC input: KPDPWR status=0x%02x, KPDPWR_ON=%d\n",
+		pr_info_ratelimited("PMIC input: KPDPWR status=0x%02x, KPDPWR_ON=%lu\n",
 			pon_rt_sts, (pon_rt_sts & QPNP_PON_KPDPWR_ON));
 
 	if (!cfg->old_state && !key_status) {
@@ -1497,7 +1497,7 @@ static int qpnp_pon_config_kpdpwr_init(struct qpnp_pon *pon,
 		if (rc < 0)
 			pr_err("failed to read QPNP_PON_RT_STS rc=%d\n", rc);
 
-		pr_info("KPDPWR status at init=0x%02x, KPDPWR_ON=%d\n",
+		pr_info("KPDPWR status at init=0x%02x, KPDPWR_ON=%lu\n",
 			pon_rt_sts, (pon_rt_sts & QPNP_PON_KPDPWR_ON));
 	}
 
@@ -2507,7 +2507,7 @@ static int qpnp_pon_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int qpnp_pon_remove(struct platform_device *pdev)
+static void qpnp_pon_remove(struct platform_device *pdev)
 {
 	struct qpnp_pon *pon = platform_get_drvdata(pdev);
 	unsigned long flags;
@@ -2523,8 +2523,6 @@ static int qpnp_pon_remove(struct platform_device *pdev)
 		spin_unlock_irqrestore(&spon_list_slock, flags);
 	}
 	mutex_destroy(&pon->restore_lock);
-
-	return 0;
 }
 
 #ifdef CONFIG_PM

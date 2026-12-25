@@ -6,6 +6,7 @@
 #include <linux/gpio.h>
 #include <linux/kthread.h>
 #include <linux/interrupt.h>
+#include <linux/sakura_compat.h>
 #include "synaptics_tcm_S3910.h"
 
 #ifdef CONFIG_TOUCHPANEL_MTK_PLATFORM
@@ -3331,7 +3332,7 @@ static fw_check_state syna_fw_check(void *chip_data,
 			}
 			snprintf(dev_version, MAX_DEVICE_VERSION_LENGTH  - ver_len,
 				 "%s", tcm_info->app_info.customer_config_id);
-			strlcpy(&panel_data->manufacture_info.version[ver_len],
+			strscpy(&panel_data->manufacture_info.version[ver_len],
 				dev_version, MAX_DEVICE_VERSION_LENGTH - ver_len);
 		}
 	}
@@ -6488,7 +6489,7 @@ static void syna_tcm_tp_shutdown(struct spi_device *s_client)
 	tp_shutdown(ts);
 }
 
-static int syna_tcm_remove(struct spi_device *s_client)
+static void syna_tcm_remove(struct spi_device *s_client)
 {
 	struct touchpanel_data *ts =  spi_get_drvdata(s_client);
 	struct syna_tcm_data *tcm_info = (struct syna_tcm_data *)ts->chip_data;
@@ -6512,8 +6513,6 @@ static int syna_tcm_remove(struct spi_device *s_client)
 
 	tp_kfree((void **)&tcm_info);
 	spi_set_drvdata(s_client, NULL);
-
-	return 0;
 }
 
 static int syna_spi_suspend(struct device *dev)
