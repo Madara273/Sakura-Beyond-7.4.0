@@ -260,7 +260,6 @@ out:
 
 static const struct file_operations nfc_i2c_dev_fops = {
 	.owner = THIS_MODULE,
-	.llseek = no_llseek,
 	.read = nfc_i2c_dev_read,
 	.write = nfc_i2c_dev_write,
 	.open = nfc_dev_open,
@@ -268,7 +267,7 @@ static const struct file_operations nfc_i2c_dev_fops = {
 	.unlocked_ioctl = nfc_dev_ioctl,
 };
 
-int nfc_i2c_dev_probe(struct i2c_client *client, const struct i2c_device_id *id)
+int nfc_i2c_dev_probe(struct i2c_client *client)
 {
 	int ret = 0;
 	struct nfc_dev *nfc_dev = NULL;
@@ -401,7 +400,7 @@ err:
 	return ret;
 }
 
-int nfc_i2c_dev_remove(struct i2c_client *client)
+void nfc_i2c_dev_remove(struct i2c_client *client)
 {
 	int ret = 0;
 	struct nfc_dev *nfc_dev = NULL;
@@ -411,7 +410,7 @@ int nfc_i2c_dev_remove(struct i2c_client *client)
 	if (!nfc_dev) {
 		pr_err("%s: device doesn't exist anymore\n", __func__);
 		ret = -ENODEV;
-		return ret;
+		return;
 	}
 
 	gpio_set_value(nfc_dev->gpio.ven, 0);
@@ -441,7 +440,6 @@ int nfc_i2c_dev_remove(struct i2c_client *client)
 		gpio_free(nfc_dev->gpio.ven);
 
 	kfree(nfc_dev);
-	return ret;
 }
 
 int nfc_i2c_dev_suspend(struct device *device)
