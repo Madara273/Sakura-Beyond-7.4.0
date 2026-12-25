@@ -461,7 +461,7 @@ struct msm_hwacc_effects_config {
 struct msm_adsp_event_data {
 	__u32 event_type;
 	__u32 payload_len;
-	__u8 payload[0];
+	__u8 payload[];
 };
 
 struct module_info_data {
@@ -475,6 +475,6 @@ struct msm_adm_event_data {
 	__u32 event_type;
 	__u32 payload_length;
 	struct module_info_data mod_info;
-	__u8 payload[0];
+	__u8 payload[];
 };
 #endif

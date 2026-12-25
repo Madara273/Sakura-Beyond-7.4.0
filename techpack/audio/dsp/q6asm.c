@@ -408,7 +408,7 @@ static struct timeval get_monotonic_timeval(void)
 	ktime_t kTimeNsec = ktime_get();
 
 	/* Convert it to timespec format and later to timeval as expected by audio HAL */
-	struct timespec temp_tspec = ktime_to_timespec(kTimeNsec);
+	struct timespec64 temp_tspec = ktime_to_timespec64(kTimeNsec);
 
 	/* Time returned above is in sec,nanosec format, needs to convert to sec,microsec */
 	out_tval.tv_usec = temp_tspec.tv_nsec/1000;

@@ -1844,7 +1844,7 @@ static int msm_lsm_check_event_type(struct lsm_client *lsm_client,
 struct snd_lsm_event_status32 {
 	u16 status;
 	u16 payload_size;
-	u8 payload[0];
+	u8 payload[];
 };
 
 struct snd_lsm_event_status_v3_32 {
@@ -1852,7 +1852,7 @@ struct snd_lsm_event_status_v3_32 {
 	u32 timestamp_msw;
 	u16 status;
 	u16 payload_size;
-	u8 payload[0];
+	u8 payload[];
 };
 
 struct snd_lsm_sound_model_v2_32 {
@@ -1898,7 +1898,7 @@ struct lsm_params_get_info_32 {
 	u32 param_size;
 	uint32_t param_type;
 	__u16 stage_idx;
-	u8 payload[0];
+	u8 payload[];
 } __packed;
 
 struct snd_lsm_module_params_32 {
@@ -3604,11 +3604,9 @@ static int msm_lsm_probe(struct platform_device *pdev)
 					  NULL, 0);
 }
 
-static int msm_lsm_remove(struct platform_device *pdev)
+static void msm_lsm_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-
-	return 0;
 }
 
 static const struct of_device_id msm_lsm_client_dt_match[] = {
