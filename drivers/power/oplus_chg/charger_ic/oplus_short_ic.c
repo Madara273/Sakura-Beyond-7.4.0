@@ -309,7 +309,7 @@ static void oplus_short_ic_shutdown(struct i2c_client *client)
         return;
 }
 
-static int oplus_short_ic_driver_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int oplus_short_ic_driver_probe(struct i2c_client *client)
 {
         struct oplus_short_ic *chip;
 

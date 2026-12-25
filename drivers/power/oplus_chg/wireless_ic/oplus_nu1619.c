@@ -5161,9 +5161,9 @@ static ssize_t nu1619_reg_show(struct file *filp, char __user *buff, size_t coun
 	return (len < count ? len : count);
 }
 
-static const struct file_operations nu1619_add_log_proc_fops = {
-	.write = nu1619_reg_store,
-	.read = nu1619_reg_show,
+static const struct proc_ops nu1619_add_log_proc_fops = {
+	.proc_write = nu1619_reg_store,
+	.proc_read = nu1619_reg_show,
 };
 
 static void init_nu1619_add_log(void)
@@ -5211,8 +5211,8 @@ static ssize_t nu1619_data_log_write(struct file *filp, const char __user *buff,
 	return len;
 }
 
-static const struct file_operations nu1619_data_log_proc_fops = {
-	.write = nu1619_data_log_write,
+static const struct proc_ops nu1619_data_log_proc_fops = {
+	.proc_write = nu1619_data_log_write,
 };
 
 static void init_nu1619_data_log(void)
@@ -5432,12 +5432,11 @@ static ssize_t proc_wireless_voltage_rect_write(struct file *file, const char __
 	return count;
 }
 
-static const struct file_operations proc_wireless_voltage_rect_ops =
+static const struct proc_ops proc_wireless_voltage_rect_ops =
 {
-	.read = proc_wireless_voltage_rect_read,
-	.write  = proc_wireless_voltage_rect_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+	.proc_read = proc_wireless_voltage_rect_read,
+	.proc_write  = proc_wireless_voltage_rect_write,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_wireless_current_out_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
@@ -5488,12 +5487,11 @@ static ssize_t proc_wireless_current_out_write(struct file *file, const char __u
 	return count;
 }
 
-static const struct file_operations proc_wireless_current_out_ops =
+static const struct proc_ops proc_wireless_current_out_ops =
 {
-	.read = proc_wireless_current_out_read,
-	.write  = proc_wireless_current_out_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+	.proc_read = proc_wireless_current_out_read,
+	.proc_write  = proc_wireless_current_out_write,
+	.proc_open  = simple_open,
 };
 
 
@@ -5557,12 +5555,11 @@ static ssize_t proc_wireless_ftm_mode_write(struct file *file, const char __user
 	return len;
 }
 
-static const struct file_operations proc_wireless_ftm_mode_ops =
+static const struct proc_ops proc_wireless_ftm_mode_ops =
 {
-	.read = proc_wireless_ftm_mode_read,
-	.write  = proc_wireless_ftm_mode_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+	.proc_read = proc_wireless_ftm_mode_read,
+	.proc_write  = proc_wireless_ftm_mode_write,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_wireless_rx_voltage_read(struct file *file,
@@ -5604,11 +5601,10 @@ static ssize_t proc_wireless_rx_voltage_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_wireless_rx_voltage = {
-	.read = proc_wireless_rx_voltage_read,
-	.write = proc_wireless_rx_voltage_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_rx_voltage = {
+	.proc_read = proc_wireless_rx_voltage_read,
+	.proc_write = proc_wireless_rx_voltage_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_tx_read(struct file *file, char __user *buf,
@@ -5674,11 +5670,10 @@ static ssize_t proc_wireless_tx_write(struct file *file, const char __user *buf,
 	return count;
 }
 
-static const struct file_operations proc_wireless_tx_ops = {
-	.read = proc_wireless_tx_read,
-	.write = proc_wireless_tx_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_tx_ops = {
+	.proc_read = proc_wireless_tx_read,
+	.proc_write = proc_wireless_tx_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_epp_read(struct file *file, char __user *buf,
@@ -5751,11 +5746,10 @@ static ssize_t proc_wireless_epp_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_wireless_epp_ops = {
-	.read = proc_wireless_epp_read,
-	.write = proc_wireless_epp_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_epp_ops = {
+	.proc_read = proc_wireless_epp_read,
+	.proc_write = proc_wireless_epp_write,
+	.proc_open = simple_open,
 };
 static int proc_charge_pump_status;
 static ssize_t proc_wireless_charge_pump_read(struct file *file, char __user *buf,
@@ -5839,11 +5833,10 @@ static ssize_t proc_wireless_charge_pump_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_wireless_charge_pump_ops = {
-	.read = proc_wireless_charge_pump_read,
-	.write = proc_wireless_charge_pump_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_charge_pump_ops = {
+	.proc_read = proc_wireless_charge_pump_read,
+	.proc_write = proc_wireless_charge_pump_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_bat_mult_read(struct file *file, char __user *buf,
@@ -5890,11 +5883,10 @@ static ssize_t proc_wireless_bat_mult_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_wireless_bat_mult_ops = {
-	.read = proc_wireless_bat_mult_read,
-	.write = proc_wireless_bat_mult_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_bat_mult_ops = {
+	.proc_read = proc_wireless_bat_mult_read,
+	.proc_write = proc_wireless_bat_mult_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_deviated_read(struct file *file, char __user *buf,
@@ -5920,11 +5912,10 @@ static ssize_t proc_wireless_deviated_read(struct file *file, char __user *buf,
 	return ret;
 }
 
-static const struct file_operations proc_wireless_deviated_ops = {
-	.read = proc_wireless_deviated_read,
-	.write = NULL,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_deviated_ops = {
+	.proc_read = proc_wireless_deviated_read,
+	.proc_write = NULL,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_rx_read(struct file *file, char __user *buf,
@@ -5985,11 +5976,10 @@ static ssize_t proc_wireless_rx_write(struct file *file, const char __user *buf,
 	return count;
 }
 
-static const struct file_operations proc_wireless_rx_ops = {
-	.read = proc_wireless_rx_read,
-	.write = proc_wireless_rx_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_rx_ops = {
+	.proc_read = proc_wireless_rx_read,
+	.proc_write = proc_wireless_rx_write,
+	.proc_open = simple_open,
 };
 
 #define UPGRADE_START 0
@@ -6331,11 +6321,10 @@ start:
 	return count;
 }
 
-static const struct file_operations proc_upgrade_firmware_ops = {
-	.read = NULL,
-	.write = proc_wireless_upgrade_firmware_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_upgrade_firmware_ops = {
+	.proc_read = NULL,
+	.proc_write = proc_wireless_upgrade_firmware_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_rx_freq_read(struct file *file,
@@ -6382,11 +6371,10 @@ static ssize_t proc_wireless_rx_freq_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_wireless_rx_freq_ops = {
-	.read = proc_wireless_rx_freq_read,
-	.write = proc_wireless_rx_freq_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_rx_freq_ops = {
+	.proc_read = proc_wireless_rx_freq_read,
+	.proc_write = proc_wireless_rx_freq_write,
+	.proc_open = simple_open,
 };
 
 #ifdef HW_TEST_EDITION
@@ -6443,11 +6431,10 @@ static ssize_t proc_wireless_w30w_time_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations proc_wireless_w30w_time_ops = {
-	.read = proc_wireless_w30w_time_read,
-	.write = proc_wireless_w30w_time_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_w30w_time_ops = {
+	.proc_read = proc_wireless_w30w_time_read,
+	.proc_write = proc_wireless_w30w_time_write,
+	.proc_open = simple_open,
 };
 
 #endif
@@ -6531,11 +6518,10 @@ static ssize_t proc_wireless_user_sleep_mode_write(struct file *file, const char
 	return len;
 }
 
-static const struct file_operations proc_wireless_user_sleep_mode_ops = {
-	.read = proc_wireless_user_sleep_mode_read,
-	.write = proc_wireless_user_sleep_mode_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_user_sleep_mode_ops = {
+	.proc_read = proc_wireless_user_sleep_mode_read,
+	.proc_write = proc_wireless_user_sleep_mode_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_idt_adc_test_read(struct file *file, char __user *buf,
@@ -6599,11 +6585,10 @@ static ssize_t proc_wireless_idt_adc_test_write(struct file *file, const char __
 	return len;
 }
 
-static const struct file_operations proc_wireless_idt_adc_test_ops = {
-	.read = proc_wireless_idt_adc_test_read,
-	.write = proc_wireless_idt_adc_test_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops proc_wireless_idt_adc_test_ops = {
+	.proc_read = proc_wireless_idt_adc_test_read,
+	.proc_write = proc_wireless_idt_adc_test_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t proc_wireless_rx_power_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
@@ -6637,12 +6622,11 @@ static ssize_t proc_wireless_rx_power_write(struct file *file, const char __user
 	return count;
 }
 
-static const struct file_operations proc_wireless_rx_power_ops =
+static const struct proc_ops proc_wireless_rx_power_ops =
 {
-	.read = proc_wireless_rx_power_read,
-	.write  = proc_wireless_rx_power_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+	.proc_read = proc_wireless_rx_power_read,
+	.proc_write  = proc_wireless_rx_power_write,
+	.proc_open  = simple_open,
 };
 
 static ssize_t proc_wireless_tx_power_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
@@ -6674,12 +6658,11 @@ static ssize_t proc_wireless_tx_power_write(struct file *file, const char __user
 	return count;
 }
 
-static const struct file_operations proc_wireless_tx_power_ops =
+static const struct proc_ops proc_wireless_tx_power_ops =
 {
-	.read = proc_wireless_tx_power_read,
-	.write  = proc_wireless_tx_power_write,
-	.open  = simple_open,
-	.owner = THIS_MODULE,
+	.proc_read = proc_wireless_tx_power_read,
+	.proc_write  = proc_wireless_tx_power_write,
+	.proc_open  = simple_open,
 };
 
 static int init_wireless_charge_proc(struct oplus_nu1619_ic *chip)
@@ -7235,7 +7218,7 @@ struct oplus_wpc_operations nu1619_ops = {
 	.wpc_print_log = nu1619_wpc_print_log,
 };
 
-static int nu1619_driver_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int nu1619_driver_probe(struct i2c_client *client)
 {
 	struct oplus_nu1619_ic	*chip;
 	struct oplus_wpc_chip *wpc_chip;
@@ -7321,9 +7304,8 @@ static int nu1619_driver_probe(struct i2c_client *client, const struct i2c_devic
 
 static struct i2c_driver nu1619_i2c_driver;
 
-static int nu1619_driver_remove(struct i2c_client *client)
+static void nu1619_driver_remove(struct i2c_client *client)
 {
-	return 0;
 }
 
 

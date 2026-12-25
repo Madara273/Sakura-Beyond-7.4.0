@@ -556,7 +556,7 @@ static int __init oplus_chg_class_init(void)
 	struct oplus_chg_module *oplus_module;
 #endif
 
-	oplus_chg_class = class_create(THIS_MODULE, "oplus_chg");
+	oplus_chg_class = class_create("oplus_chg");
 
 	if (IS_ERR(oplus_chg_class)) {
 		rc = PTR_ERR(oplus_chg_class);

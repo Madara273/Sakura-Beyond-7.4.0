@@ -9687,9 +9687,9 @@ static ssize_t dump_registers_mask_write(struct file *file, const char __user *b
 	return count;
 }
 
-static const struct file_operations dump_registers_mask_fops = {
-	.write = dump_registers_mask_write,
-	.llseek = noop_llseek,
+static const struct proc_ops dump_registers_mask_fops = {
+	.proc_write = dump_registers_mask_write,
+	.proc_lseek = noop_llseek,
 };
 
 static void init_proc_dump_registers_mask(void)
@@ -11220,7 +11220,7 @@ cleanup:
 }
 
 
-static int smb2_remove(struct platform_device *pdev)
+static void smb2_remove(struct platform_device *pdev)
 {
 	struct smb2 *chip = platform_get_drvdata(pdev);
 	struct smb_charger *chg = &chip->chg;
@@ -11232,7 +11232,6 @@ static int smb2_remove(struct platform_device *pdev)
 	regulator_unregister(chg->vbus_vreg->rdev);
 
 	platform_set_drvdata(pdev, NULL);
-	return 0;
 }
 
 static void smb2_shutdown(struct platform_device *pdev)

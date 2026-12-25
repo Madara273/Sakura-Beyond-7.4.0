@@ -128,7 +128,7 @@ struct bq2589x {
 
 	struct bq2589x_platform_data *platform_data;
 	struct charger_device *chg_dev;
-	struct timespec ptime[2];
+	struct timespec64 ptime[2];
 
 	struct power_supply *psy;
 	struct charger_consumer *chg_consumer;
@@ -1075,7 +1075,7 @@ static irqreturn_t bq2589x_irq_handler(int irq, void *data)
 		if (!bq->chg_det_enable)
 			return IRQ_HANDLED;
 #endif
-		get_monotonic_boottime(&bq->ptime[0]);
+		ktime_get_boottime_ts64(&bq->ptime[0]);
 		pr_notice("adapter/usb inserted\n");
 	} else if (prev_pg && !bq->power_good) {
 #ifdef CONFIG_TCPC_CLASS
@@ -1088,8 +1088,8 @@ static irqreturn_t bq2589x_irq_handler(int irq, void *data)
 		bq->chg_type = CHARGER_UNKNOWN;
 		bq->oplus_chg_type = POWER_SUPPLY_TYPE_UNKNOWN;
 		bq->nonstand_retry_bc = false;
-		memset(&bq->ptime[0], 0, sizeof(struct timespec));
-		memset(&bq->ptime[1], 0, sizeof(struct timespec));
+		memset(&bq->ptime[0], 0, sizeof(struct timespec64));
+		memset(&bq->ptime[1], 0, sizeof(struct timespec64));
 		if (chip) {
 			pr_notice("%s pd qc is false\n", __func__);
 		}
@@ -1125,8 +1125,8 @@ static irqreturn_t bq2589x_irq_handler(int irq, void *data)
 		if (bq->chg_type == CHARGER_UNKNOWN) {
 			bq2589x_disable_hvdcp(bq);
 			bq2589x_switch_to_hvdcp(g_bq, HVDCP_DPF_DMF);
-			memset(&bq->ptime[0], 0, sizeof(struct timespec));
-			memset(&bq->ptime[1], 0, sizeof(struct timespec));
+			memset(&bq->ptime[0], 0, sizeof(struct timespec64));
+			memset(&bq->ptime[1], 0, sizeof(struct timespec64));
 			cancel_delayed_work_sync(&bq->bq2589x_aicr_setting_work);
 			cancel_delayed_work_sync(&bq->bq2589x_current_setting_work);
 		}
@@ -1594,8 +1594,8 @@ static int bq2589x_enable_chgdet(struct charger_device *chg_dev, bool en)
 		bq2589x_disable_hvdcp(bq);
 		bq2589x_switch_to_hvdcp(g_bq, HVDCP_DPF_DMF);
 		Charger_Detect_Release();
-		memset(&bq->ptime[0], 0, sizeof(struct timespec));
-		memset(&bq->ptime[1], 0, sizeof(struct timespec));
+		memset(&bq->ptime[0], 0, sizeof(struct timespec64));
+		memset(&bq->ptime[1], 0, sizeof(struct timespec64));
 		cancel_delayed_work_sync(&bq->bq2589x_aicr_setting_work);
 		cancel_delayed_work_sync(&bq->bq2589x_retry_adapter_detection);
 		cancel_delayed_work_sync(&bq->bq2589x_current_setting_work);
@@ -1692,12 +1692,12 @@ static int bq2589x_set_pep20_efficiency_table(struct charger_device *chg_dev)
 	return ret;
 }
 
-struct timespec ptime[13];
+struct timespec64 ptime[13];
 static int cptime[13][2];
 
 static int dtime(int i)
 {
-	struct timespec time;
+	struct timespec64 time;
 
 	time = timespec_sub(ptime[i], ptime[i-1]);
 	return time.tv_nsec/1000000;
@@ -1731,7 +1731,7 @@ static int bq2589x_set_pep20_current_pattern(struct charger_device *chg_dev,
 	
 	msleep(70);
 
-	get_monotonic_boottime(&ptime[j++]);
+	ktime_get_boottime_ts64(&ptime[j++]);
 	for (i = 4; i >= 0; i--) {
 		flag = value & (1 << i);
 
@@ -1739,7 +1739,7 @@ static int bq2589x_set_pep20_current_pattern(struct charger_device *chg_dev,
 			//bq25890_set_iinlim(0xc);
 			bq2589x_set_input_current_limit(bq, 700);
 			msleep(PEOFFTIME);
-			get_monotonic_boottime(&ptime[j]);
+			ktime_get_boottime_ts64(&ptime[j]);
 			cptime[j][0] = PEOFFTIME;
 			cptime[j][1] = dtime(j);
 			if (cptime[j][1] < 30 || cptime[j][1] > 65) {
@@ -1752,7 +1752,7 @@ static int bq2589x_set_pep20_current_pattern(struct charger_device *chg_dev,
 			//bq25890_set_iinlim(0x0);
 			bq2589x_set_input_current_limit(bq, 0);
 			msleep(PEONTIME);
-			get_monotonic_boottime(&ptime[j]);
+			ktime_get_boottime_ts64(&ptime[j]);
 			cptime[j][0] = PEONTIME;
 			cptime[j][1] = dtime(j);
 			if (cptime[j][1] < 90 || cptime[j][1] > 115) {
@@ -1767,7 +1767,7 @@ static int bq2589x_set_pep20_current_pattern(struct charger_device *chg_dev,
 			//bq25890_set_iinlim(0xc);
 			bq2589x_set_input_current_limit(bq, 700);
 			msleep(PEONTIME);
-			get_monotonic_boottime(&ptime[j]);
+			ktime_get_boottime_ts64(&ptime[j]);
 			cptime[j][0] = PEONTIME;
 			cptime[j][1] = dtime(j);
 			if (cptime[j][1] < 90 || cptime[j][1] > 115) {
@@ -1781,7 +1781,7 @@ static int bq2589x_set_pep20_current_pattern(struct charger_device *chg_dev,
 			bq2589x_set_input_current_limit(bq, 0);
 			
 			msleep(PEOFFTIME);
-			get_monotonic_boottime(&ptime[j]);
+			ktime_get_boottime_ts64(&ptime[j]);
 			cptime[j][0] = PEOFFTIME;
 			cptime[j][1] = dtime(j);
 			if (cptime[j][1] < 30 || cptime[j][1] > 65) {
@@ -1797,7 +1797,7 @@ static int bq2589x_set_pep20_current_pattern(struct charger_device *chg_dev,
 	//bq25890_set_iinlim(0xc);
 	bq2589x_set_input_current_limit(bq, 700);
 	msleep(160);
-	get_monotonic_boottime(&ptime[j]);
+	ktime_get_boottime_ts64(&ptime[j]);
 	cptime[j][0] = 160;
 	cptime[j][1] = dtime(j);
 	if (cptime[j][1] < 150 || cptime[j][1] > 240) {
@@ -2190,14 +2190,14 @@ int oplus_bq2589x_input_current_limit_protection(int input_cur_ma)
 
 int oplus_bq2589x_set_input_current_limit(int current_ma)
 {
-	struct timespec diff;
+	struct timespec64 diff;
 	unsigned int ms;
 	int cur_ma = current_ma;
 
 	oplus_bq2589x_safe_camera_status_check();
 	oplus_bq2589x_safe_calling_status_check();
 	cur_ma = oplus_bq2589x_input_current_limit_protection(cur_ma);
-	get_monotonic_boottime(&g_bq->ptime[1]);
+	ktime_get_boottime_ts64(&g_bq->ptime[1]);
 	diff = timespec_sub(g_bq->ptime[1], g_bq->ptime[0]);
 	g_bq->aicr = cur_ma;
 	if (cur_ma && diff.tv_sec < 3) {
@@ -2740,8 +2740,7 @@ static const struct i2c_device_id bq2589x_i2c_device_id[] = {
 
 MODULE_DEVICE_TABLE(i2c, bq2589x_i2c_device_id);
 
-static int bq2589x_charger_probe(struct i2c_client *client,
-				 const struct i2c_device_id *id)
+static int bq2589x_charger_probe(struct i2c_client *client)
 {
 	struct bq2589x *bq;
 	const struct of_device_id *match;
@@ -2836,15 +2835,13 @@ err_nodev:
 
 }
 
-static int bq2589x_charger_remove(struct i2c_client *client)
+static void bq2589x_charger_remove(struct i2c_client *client)
 {
 	struct bq2589x *bq = i2c_get_clientdata(client);
 
 	mutex_destroy(&bq->i2c_rw_lock);
 
 	sysfs_remove_group(&bq->dev->kobj, &bq2589x_attr_group);
-
-	return 0;
 }
 
 static void bq2589x_charger_shutdown(struct i2c_client *client)

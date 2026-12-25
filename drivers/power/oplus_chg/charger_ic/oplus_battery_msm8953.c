@@ -9185,7 +9185,7 @@ out:
 	return rc;
 }
 
-static int smbchg_remove(struct spmi_device *spmi)
+static void smbchg_remove(struct spmi_device *spmi)
 {
 	struct oplus_chg_chip *chip = dev_get_drvdata(&spmi->dev);
 
@@ -9195,8 +9195,6 @@ static int smbchg_remove(struct spmi_device *spmi)
 		power_supply_unregister(&chip->pmic_spmi.dc_psy);
 
 	power_supply_unregister(&chip->batt_psy);
-
-	return 0;
 }
 
 static unsigned long suspend_tm_sec = 0;

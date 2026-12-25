@@ -6,6 +6,7 @@
 #include <linux/power_supply.h>
 #include <linux/proc_fs.h>
 #include <linux/uaccess.h>
+#include <linux/sakura_compat.h>
 
 #ifdef CONFIG_OPLUS_CHARGER_MTK
 #include <linux/slab.h>

@@ -1275,7 +1275,7 @@ fail_chg_enable:
 	return rc;
 }
 
-static int qpnp_lbc_remove(struct spmi_device *spmi)
+static void qpnp_lbc_remove(struct spmi_device *spmi)
 {
 	/*struct qpnp_lbc_chip *chip = dev_get_drvdata(&spmi->dev);
 	
@@ -1283,7 +1283,6 @@ static int qpnp_lbc_remove(struct spmi_device *spmi)
 		power_supply_unregister(&chip->batt_psy);
 	*/
 	dev_set_drvdata(&spmi->dev, NULL);
-	return 0;
 }
 
 static struct of_device_id qpnp_lbc_match_table[] = {

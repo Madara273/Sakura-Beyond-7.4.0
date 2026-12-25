@@ -14,6 +14,7 @@
 #include <linux/mutex.h>
 #include <linux/regmap.h>
 #include <linux/list.h>
+#include <linux/pinctrl/consumer.h>
 #ifdef CONFIG_OPLUS_CHG_OOS
 #include <linux/oem/oplus_chg.h>
 #else
@@ -1669,8 +1670,7 @@ static struct regmap_config p9415_regmap_config = {
 	.max_register	= 0xFFFF,
 };
 
-static int p9415_driver_probe(struct i2c_client *client,
-			      const struct i2c_device_id *id)
+static int p9415_driver_probe(struct i2c_client *client)
 {
 	struct oplus_p9415 *chip;
 	struct device_node *node = client->dev.of_node;
@@ -1737,7 +1737,7 @@ reg_ic_err:
 	return rc;
 }
 
-static int p9415_driver_remove(struct i2c_client *client)
+static void p9415_driver_remove(struct i2c_client *client)
 {
 	struct oplus_p9415 *chip = i2c_get_clientdata(client);
 
@@ -1751,8 +1751,6 @@ static int p9415_driver_remove(struct i2c_client *client)
 		gpio_free(chip->rx_event_gpio);
 	devm_oplus_chg_ic_unregister(chip->dev, chip->ic_dev);
 	i2c_set_clientdata(client, NULL);
-
-	return 0;
 }
 
 static const struct of_device_id p9415_match[] = {

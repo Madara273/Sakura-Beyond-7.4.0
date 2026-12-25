@@ -31,7 +31,7 @@ struct oplus_chg_param_head {
 	u32 magic;
 	u32 size;
 	u32 type;
-	u8 data[0];
+	u8 data[];
 };
 
 int oplus_chg_check_cfg_data(void *buf);

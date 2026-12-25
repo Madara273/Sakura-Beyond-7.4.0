@@ -851,7 +851,7 @@ void charger_ftm_init(void)
 	}
 
 	charger_major = MAJOR(charger_devno);
-	charger_class = class_create(THIS_MODULE, CHARGER_DEVNAME);
+	charger_class = class_create(CHARGER_DEVNAME);
 	if (IS_ERR(charger_class)) {
 		chr_err("[%s] class_create failed\n", __func__);
 		goto free_cdev;
@@ -1944,7 +1944,7 @@ static int charger_pm_event(struct notifier_block *notifier,
 	case PM_POST_SUSPEND:
 		pinfo->is_suspend = false;
 		chr_debug("%s: enter PM_POST_SUSPEND\n", __func__);
-		get_monotonic_boottime(&now);
+		ktime_get_boottime_ts64(&now);
 
 		if (timespec_compare(&now, &pinfo->endtime) >= 0 &&
 			pinfo->endtime.tv_sec != 0 &&
@@ -2002,7 +2002,7 @@ static void mtk_charger_start_timer(struct charger_manager *info)
 		return;
 	}
 
-	get_monotonic_boottime(&time_now);
+	ktime_get_boottime_ts64(&time_now);
 	time.tv_sec = info->polling_interval;
 	time.tv_nsec = 0;
 	info->endtime = timespec_add(time_now, time);
@@ -3097,7 +3097,7 @@ static ssize_t mtk_chg_current_cmd_write(struct file *file,
 	char desc[32] = {0};
 	int current_unlimited = 0;
 	int cmd_discharging = 0;
-	struct charger_manager *info = PDE_DATA(file_inode(file));
+	struct charger_manager *info = pde_data(file_inode(file));
 
 	if (!info)
 		return -EINVAL;
@@ -3150,7 +3150,7 @@ static ssize_t mtk_chg_en_power_path_write(struct file *file,
 	int len = 0, ret = 0;
 	char desc[32] = {0};
 	unsigned int enable = 0;
-	struct charger_manager *info = PDE_DATA(file_inode(file));
+	struct charger_manager *info = pde_data(file_inode(file));
 
 	if (!info)
 		return -EINVAL;
@@ -3191,7 +3191,7 @@ static ssize_t mtk_chg_en_safety_timer_write(struct file *file,
 	int len = 0, ret = 0;
 	char desc[32] = {0};
 	unsigned int enable = 0;
-	struct charger_manager *info = PDE_DATA(file_inode(file));
+	struct charger_manager *info = pde_data(file_inode(file));
 
 	if (!info)
 		return -EINVAL;
@@ -6523,11 +6523,11 @@ static int proc_dump_log_open(struct inode *inode, struct file *file)
 	return single_open(file, proc_dump_log_show, NULL);
 }
 
-static const struct file_operations charger_dump_log_proc_fops = {
-	.open = proc_dump_log_open,
-	.read = seq_read,
-	.llseek	= seq_lseek,
-	.write = proc_write,
+static const struct proc_ops charger_dump_log_proc_fops = {
+	.proc_open = proc_dump_log_open,
+	.proc_read = seq_read,
+	.proc_lseek	= seq_lseek,
+	.proc_write = proc_write,
 };
 
 void charger_debug_init(void)
@@ -7271,12 +7271,11 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int mtk_charger_remove(struct platform_device *dev)
+static void mtk_charger_remove(struct platform_device *dev)
 {
 	struct charger_manager *info = platform_get_drvdata(dev);
 
 	mtk_pe50_deinit(info);
-	return 0;
 }
 
 static void mtk_charger_shutdown(struct platform_device *dev)

@@ -15,6 +15,8 @@
 #include <linux/uaccess.h>
 #include <linux/proc_fs.h>
 #include <linux/power_supply.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/platform_device.h>
 #ifdef CONFIG_OPLUS_CHG_OOS
 #include <linux/oem/oplus_chg.h>
 #include <linux/oem/boot_mode.h>
@@ -5658,7 +5660,6 @@ static ssize_t oplus_chg_wls_dev_write(struct file *filp, const char __user *buf
 
 static const struct file_operations oplus_chg_wls_dev_fops = {
 	.owner			= THIS_MODULE,
-	.llseek			= no_llseek,
 	.write			= oplus_chg_wls_dev_write,
 	.read			= oplus_chg_wls_dev_read,
 	.open			= oplus_chg_wls_dev_open,
@@ -6414,11 +6415,10 @@ static ssize_t oplus_chg_wls_proc_deviated_read(struct file *file,
 	return ret;
 }
 
-static const struct file_operations oplus_chg_wls_proc_deviated_ops = {
-	.read = oplus_chg_wls_proc_deviated_read,
-	.write = NULL,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_deviated_ops = {
+	.proc_read = oplus_chg_wls_proc_deviated_read,
+	.proc_write = NULL,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_tx_read(struct file *file, char __user *buf,
@@ -6426,7 +6426,7 @@ static ssize_t oplus_chg_wls_proc_tx_read(struct file *file, char __user *buf,
 {
 	uint8_t ret = 0;
 	char page[10] = { 0 };
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 	union oplus_chg_mod_propval val;
 	int rc;
 
@@ -6473,7 +6473,7 @@ static ssize_t oplus_chg_wls_proc_tx_write(struct file *file,
 					   loff_t *lo)
 {
 	char buffer[5] = { 0 };
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 	int val;
 	int rc;
 
@@ -6514,11 +6514,10 @@ static ssize_t oplus_chg_wls_proc_tx_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations oplus_chg_wls_proc_tx_ops = {
-	.read = oplus_chg_wls_proc_tx_read,
-	.write = oplus_chg_wls_proc_tx_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_tx_ops = {
+	.proc_read = oplus_chg_wls_proc_tx_read,
+	.proc_write = oplus_chg_wls_proc_tx_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_rx_read(struct file *file, char __user *buf,
@@ -6526,7 +6525,7 @@ static ssize_t oplus_chg_wls_proc_rx_read(struct file *file, char __user *buf,
 {
 	uint8_t ret = 0;
 	char page[3];
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6544,7 +6543,7 @@ static ssize_t oplus_chg_wls_proc_rx_write(struct file *file,
 					   loff_t *lo)
 {
 	char buffer[5] = { 0 };
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 	int val;
 
 	if (wls_dev == NULL) {
@@ -6577,11 +6576,10 @@ static ssize_t oplus_chg_wls_proc_rx_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations oplus_chg_wls_proc_rx_ops = {
-	.read = oplus_chg_wls_proc_rx_read,
-	.write = oplus_chg_wls_proc_rx_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_rx_ops = {
+	.proc_read = oplus_chg_wls_proc_rx_read,
+	.proc_write = oplus_chg_wls_proc_rx_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_user_sleep_mode_read(struct file *file,
@@ -6591,7 +6589,7 @@ static ssize_t oplus_chg_wls_proc_user_sleep_mode_read(struct file *file,
 {
 	uint8_t ret = 0;
 	char page[10];
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6617,7 +6615,7 @@ static ssize_t oplus_chg_wls_proc_user_sleep_mode_write(struct file *file,
 	char buffer[4] = { 0 };
 	int pmw_pulse = 0;
 	int rc = -1;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 	union oplus_chg_mod_propval pval;
 
 	if (wls_dev == NULL) {
@@ -6678,11 +6676,10 @@ static ssize_t oplus_chg_wls_proc_user_sleep_mode_write(struct file *file,
 	return len;
 }
 
-static const struct file_operations oplus_chg_wls_proc_user_sleep_mode_ops = {
-	.read = oplus_chg_wls_proc_user_sleep_mode_read,
-	.write = oplus_chg_wls_proc_user_sleep_mode_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_user_sleep_mode_ops = {
+	.proc_read = oplus_chg_wls_proc_user_sleep_mode_read,
+	.proc_write = oplus_chg_wls_proc_user_sleep_mode_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_idt_adc_test_read(struct file *file,
@@ -6692,7 +6689,7 @@ static ssize_t oplus_chg_wls_proc_idt_adc_test_read(struct file *file,
 	uint8_t ret = 0;
 	char page[10];
 	int rx_adc_result = 0;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6718,7 +6715,7 @@ static ssize_t oplus_chg_wls_proc_idt_adc_test_write(struct file *file,
 {
 	char buffer[4] = { 0 };
 	int rx_adc_cmd = 0;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6753,11 +6750,10 @@ static ssize_t oplus_chg_wls_proc_idt_adc_test_write(struct file *file,
 	return len;
 }
 
-static const struct file_operations oplus_chg_wls_proc_idt_adc_test_ops = {
-	.read = oplus_chg_wls_proc_idt_adc_test_read,
-	.write = oplus_chg_wls_proc_idt_adc_test_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_idt_adc_test_ops = {
+	.proc_read = oplus_chg_wls_proc_idt_adc_test_read,
+	.proc_write = oplus_chg_wls_proc_idt_adc_test_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_rx_power_read(struct file *file,
@@ -6767,7 +6763,7 @@ static ssize_t oplus_chg_wls_proc_rx_power_read(struct file *file,
 	uint8_t ret = 0;
 	char page[16] = { 0 };
 	int rx_power = 0;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6792,11 +6788,10 @@ static ssize_t oplus_chg_wls_proc_rx_power_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations oplus_chg_wls_proc_rx_power_ops = {
-	.read = oplus_chg_wls_proc_rx_power_read,
-	.write = oplus_chg_wls_proc_rx_power_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_rx_power_ops = {
+	.proc_read = oplus_chg_wls_proc_rx_power_read,
+	.proc_write = oplus_chg_wls_proc_rx_power_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_tx_power_read(struct file *file,
@@ -6806,7 +6801,7 @@ static ssize_t oplus_chg_wls_proc_tx_power_read(struct file *file,
 	uint8_t ret = 0;
 	char page[16] = { 0 };
 	int tx_power = 0;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6831,11 +6826,10 @@ static ssize_t oplus_chg_wls_proc_tx_power_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations oplus_chg_wls_proc_tx_power_ops = {
-	.read = oplus_chg_wls_proc_tx_power_read,
-	.write = oplus_chg_wls_proc_tx_power_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_tx_power_ops = {
+	.proc_read = oplus_chg_wls_proc_tx_power_read,
+	.proc_write = oplus_chg_wls_proc_tx_power_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_rx_version_read(struct file *file,
@@ -6845,7 +6839,7 @@ static ssize_t oplus_chg_wls_proc_rx_version_read(struct file *file,
 	uint8_t ret = 0;
 	char page[16] = { 0 };
 	u32 rx_version = 0;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 	int rc;
 
 	if (wls_dev == NULL) {
@@ -6873,11 +6867,10 @@ static ssize_t oplus_chg_wls_proc_rx_version_write(struct file *file,
 	return count;
 }
 
-static const struct file_operations oplus_chg_wls_proc_rx_version_ops = {
-	.read = oplus_chg_wls_proc_rx_version_read,
-	.write = oplus_chg_wls_proc_rx_version_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_rx_version_ops = {
+	.proc_read = oplus_chg_wls_proc_rx_version_read,
+	.proc_write = oplus_chg_wls_proc_rx_version_write,
+	.proc_open = simple_open,
 };
 
 static ssize_t oplus_chg_wls_proc_ftm_mode_read(struct file *file,
@@ -6886,7 +6879,7 @@ static ssize_t oplus_chg_wls_proc_ftm_mode_read(struct file *file,
 {
 	uint8_t ret = 0;
 	char page[256];
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6910,7 +6903,7 @@ static ssize_t oplus_chg_wls_proc_ftm_mode_write(struct file *file,
 {
 	char buffer[4] = { 0 };
 	int ftm_mode = 0;
-	struct oplus_chg_wls *wls_dev = PDE_DATA(file_inode(file));
+	struct oplus_chg_wls *wls_dev = pde_data(file_inode(file));
 
 	if (wls_dev == NULL) {
 		pr_err("wls dev is not fount\n");
@@ -6947,11 +6940,10 @@ static ssize_t oplus_chg_wls_proc_ftm_mode_write(struct file *file,
 	return len;
 }
 
-static const struct file_operations oplus_chg_wls_proc_ftm_mode_ops = {
-	.read = oplus_chg_wls_proc_ftm_mode_read,
-	.write = oplus_chg_wls_proc_ftm_mode_write,
-	.open = simple_open,
-	.owner = THIS_MODULE,
+static const struct proc_ops oplus_chg_wls_proc_ftm_mode_ops = {
+	.proc_read = oplus_chg_wls_proc_ftm_mode_read,
+	.proc_write = oplus_chg_wls_proc_ftm_mode_write,
+	.proc_open = simple_open,
 };
 
 static int oplus_chg_wls_init_charge_proc(struct oplus_chg_wls *wls_dev)
@@ -7301,7 +7293,7 @@ parse_dt_err:
 	return rc;
 }
 
-static int oplus_chg_wls_driver_remove(struct platform_device *pdev)
+static void oplus_chg_wls_driver_remove(struct platform_device *pdev)
 {
 	struct oplus_chg_wls *wls_dev = platform_get_drvdata(pdev);
 
@@ -7334,7 +7326,6 @@ static int oplus_chg_wls_driver_remove(struct platform_device *pdev)
 	oplus_chg_unreg_mod_notifier(wls_dev->wls_ocm, &wls_dev->wls_mod_nb);
 	oplus_chg_mod_unregister(wls_dev->wls_ocm);
 	devm_kfree(&pdev->dev, wls_dev);
-	return 0;
 }
 
 static const struct of_device_id oplus_chg_wls_match[] = {

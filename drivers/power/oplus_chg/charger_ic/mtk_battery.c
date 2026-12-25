@@ -53,6 +53,7 @@
 #include <mt-plat/mtk_auxadc_intf.h>
 #include <mt-plat/mtk_boot.h>
 #include <linux/of_fdt.h>	/*of_dt API*/
+#include <linux/sakura_compat.h>
 
 #include <mtk_gauge_class.h>
 #include "mtk_battery_internal.h"
@@ -119,7 +120,7 @@ static int fg_bat_tmp_int_lt = 0xffff;
 static int bat_cycle_thr;
 
 static int g_old_uisoc;
-static struct timespec gt_oldtime_uisoc;
+static struct timespec64 gt_oldtime_uisoc;
 
 static signed int ptim_lk_v;
 static signed int ptim_lk_i;
@@ -139,9 +140,9 @@ static struct gauge_consumer soc_minus;
 
 
 
-static struct timespec gchr_full_handler_time;
+static struct timespec64 gchr_full_handler_time;
 /*sw average current*/
-static struct timespec sw_iavg_time;
+static struct timespec64 sw_iavg_time;
 static int sw_iavg_car;
 static int sw_iavg;
 static int sw_iavg_ht;
@@ -165,7 +166,7 @@ static bool disable_nafg_int;
 
 /*nafg monitor */
 static int last_nafg_cnt;
-static struct timespec last_nafg_update_time;
+static struct timespec64 last_nafg_update_time;
 static bool is_nafg_broken;
 
 #ifdef GAUGE_COULOMB_INTERRUPT_TEST
@@ -410,7 +411,7 @@ int gauge_reset_hw(void)
 	gauge_coulomb_before_reset();
 	gauge_dev_reset_hw(gauge_dev);
 	gauge_coulomb_after_reset();
-	get_monotonic_boottime(&sw_iavg_time);
+	ktime_get_boottime_ts64(&sw_iavg_time);
 	sw_iavg_car = gauge_get_coulomb();
 
 	return 0;
@@ -1087,11 +1088,11 @@ static int proc_dump_log_open(struct inode *inode, struct file *file)
 	return single_open(file, proc_dump_log_show, NULL);
 }
 
-static const struct file_operations battery_dump_log_proc_fops = {
-	.open = proc_dump_log_open,
-	.read = seq_read,
-	.llseek	= seq_lseek,
-	.write = proc_write,
+static const struct proc_ops battery_dump_log_proc_fops = {
+	.proc_open = proc_dump_log_open,
+	.proc_read = seq_read,
+	.proc_lseek	= seq_lseek,
+	.proc_write = proc_write,
 };
 
 void battery_debug_init(void)
@@ -2253,8 +2254,8 @@ int force_get_tbat_internal(bool update)
 	static int pre_fg_current_state;
 	static int pre_fg_r_value;
 	static int pre_bat_temperature_val2;
-	static struct timespec pre_time;
-	struct timespec ctime, dtime;
+	static struct timespec64 pre_time;
+	struct timespec64 ctime, dtime;
 
 
 
@@ -2314,9 +2315,9 @@ int force_get_tbat_internal(bool update)
 			pre_fg_current_state = fg_current_state;
 			pre_fg_r_value = fg_r_value;
 			pre_bat_temperature_val2 = bat_temperature_val;
-			get_monotonic_boottime(&pre_time);
+			ktime_get_boottime_ts64(&pre_time);
 		} else {
-			get_monotonic_boottime(&ctime);
+			ktime_get_boottime_ts64(&ctime);
 			dtime = timespec_sub(ctime, pre_time);
 
 			if (((dtime.tv_sec <= 20) &&
@@ -2489,11 +2490,11 @@ void update_fg_dbg_tool_value(void)
 
 int fg_get_system_sec(void)
 {
-	struct timespec time;
+	struct timespec64 time;
 
 	time.tv_sec = 0;
 	time.tv_nsec = 0;
-	get_monotonic_boottime(&time);
+	ktime_get_boottime_ts64(&time);
 	return (int)time.tv_sec;
 }
 
@@ -3350,7 +3351,7 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 	case FG_DAEMON_CMD_SET_KERNEL_UISOC:
 	{
 		int daemon_ui_soc;
-		struct timespec now_time, diff;
+		struct timespec64 now_time, diff;
 
 		memcpy(&daemon_ui_soc, &msg->fgd_data[0], sizeof(daemon_ui_soc));
 
@@ -3363,7 +3364,7 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 
 		/* when UISOC changes, check the diff time for smooth */
 		if (g_old_uisoc != FG_status.ui_soc) {
-			get_monotonic_boottime(&now_time);
+			ktime_get_boottime_ts64(&now_time);
 			diff = timespec_sub(now_time, gt_oldtime_uisoc);
 
 			bm_debug("[fg_res] FG_DAEMON_CMD_SET_KERNEL_UISOC = %d %d GM3:%d old:%d diff=%ld\n",
@@ -3981,7 +3982,7 @@ void fg_nafg_int_handler(void)
 	/* 3. Notify fg daemon */
 	wakeup_fg_algo(FG_INTR_NAG_C_DLTV);
 
-	get_monotonic_boottime(&last_nafg_update_time);
+	ktime_get_boottime_ts64(&last_nafg_update_time);
 }
 
 static void sw_iavg_init(void)
@@ -3989,7 +3990,7 @@ static void sw_iavg_init(void)
 	int is_bat_charging = 0;
 	int bat_current = 0;
 
-	get_monotonic_boottime(&sw_iavg_time);
+	ktime_get_boottime_ts64(&sw_iavg_time);
 	sw_iavg_car = gauge_get_coulomb();
 
 	/* BAT_DISCHARGING = 0 */
@@ -4006,10 +4007,10 @@ static void sw_iavg_init(void)
 
 void fg_update_sw_iavg(void)
 {
-	struct timespec now_time, diff;
+	struct timespec64 now_time, diff;
 	int fg_coulomb;
 
-	get_monotonic_boottime(&now_time);
+	ktime_get_boottime_ts64(&now_time);
 
 	diff = timespec_sub(now_time, sw_iavg_time);
 	bm_debug("[fg_update_sw_iavg]diff time:%ld\n", diff.tv_sec);
@@ -4034,7 +4035,7 @@ void fg_update_sw_iavg(void)
 void fg_nafg_monitor(void)
 {
 	int nafg_cnt;
-	struct timespec now_time, dtime;
+	struct timespec64 now_time, dtime;
 
 	if (gDisableGM30 || cmd_disable_nafg || ntc_disable_nafg)
 		return;
@@ -4048,9 +4049,9 @@ void fg_nafg_monitor(void)
 
 	if (last_nafg_cnt != nafg_cnt) {
 		last_nafg_cnt = nafg_cnt;
-		get_monotonic_boottime(&last_nafg_update_time);
+		ktime_get_boottime_ts64(&last_nafg_update_time);
 	} else {
-		get_monotonic_boottime(&now_time);
+		ktime_get_boottime_ts64(&now_time);
 		dtime = timespec_sub(now_time, last_nafg_update_time);
 		if (dtime.tv_sec >= 600) {
 			is_nafg_broken = true;
@@ -4401,9 +4402,9 @@ void fg_vbat2_h_int_handler(void)
 
 void fg_chr_full_int_handler(void)
 {
-	struct timespec now_time, difftime;
+	struct timespec64 now_time, difftime;
 
-	get_monotonic_boottime(&now_time);
+	ktime_get_boottime_ts64(&now_time);
 	difftime = timespec_sub(now_time, gchr_full_handler_time);
 	if (difftime.tv_sec >= 10) {
 		gchr_full_handler_time = now_time;
@@ -4513,8 +4514,7 @@ void fg_drv_thread_hrtimer_init(void)
 {
 	ktime_t ktime = ktime_set(10, 0);
 
-	hrtimer_init(&fg_drv_thread_hrtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	fg_drv_thread_hrtimer.function = fg_drv_thread_hrtimer_func;
+	hrtimer_setup(&fg_drv_thread_hrtimer, fg_drv_thread_hrtimer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	hrtimer_start(&fg_drv_thread_hrtimer, ktime, HRTIMER_MODE_REL);
 }
 #endif
@@ -6081,7 +6081,7 @@ static int __init battery_probe(struct platform_device *dev)
 	if (ret)
 		bm_notice("adc_cali Error: cdev_add\n");
 	adc_cali_major = MAJOR(adc_cali_devno);
-	adc_cali_class = class_create(THIS_MODULE, ADC_CALI_DEVNAME);
+	adc_cali_class = class_create(ADC_CALI_DEVNAME);
 	class_dev = (struct class_device *)device_create(adc_cali_class,
 							 NULL,
 							 adc_cali_devno, NULL, ADC_CALI_DEVNAME);
@@ -6557,7 +6557,7 @@ static int battery_resume(struct platform_device *dev)
 			pmic_enable_interrupt(FG_IAVG_L_NO, 1, "GM30");
 	}
 	/* reset nafg monitor time to avoid suspend for too long case */
-	get_monotonic_boottime(&last_nafg_update_time);
+	ktime_get_boottime_ts64(&last_nafg_update_time);
 
 	fg_update_sw_iavg();
 	return 0;

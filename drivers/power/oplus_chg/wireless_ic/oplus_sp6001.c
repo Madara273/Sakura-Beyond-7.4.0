@@ -486,7 +486,7 @@ bool sp6001_device_reconize(void)
 	}
 }
 
-static int sp6001_driver_probe(struct i2c_client *client, const struct i2c_device_id *id) 
+static int sp6001_driver_probe(struct i2c_client *client) 
 {
 	struct oplus_sp6001_ic	*chip;
 
@@ -518,9 +518,8 @@ static int sp6001_driver_probe(struct i2c_client *client, const struct i2c_devic
 
 static struct i2c_driver sp6001_i2c_driver;
 
-static int sp6001_driver_remove(struct i2c_client *client)
+static void sp6001_driver_remove(struct i2c_client *client)
 {    
-	return 0;
 }
 
 

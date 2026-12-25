@@ -923,7 +923,7 @@ static int battery_probe(struct platform_device *dev)
     if(ret)
        xlog_printk(ANDROID_LOG_INFO, "Power/Battery", "adc_cali Error: cdev_add\n");
     adc_cali_major = MAJOR(adc_cali_devno);
-    adc_cali_class = class_create(THIS_MODULE, ADC_CALI_DEVNAME);
+    adc_cali_class = class_create(ADC_CALI_DEVNAME);
     class_dev = (struct class_device *)device_create(adc_cali_class, 
                                                    NULL, 
                                                    adc_cali_devno, 
@@ -975,11 +975,9 @@ static void battery_timer_resume(void)
 
 }
 
-static int battery_remove(struct platform_device *dev)    
+static void battery_remove(struct platform_device *dev)    
 {
     battery_xlog_printk(BAT_LOG_CRTI, "******** battery driver remove!! ********\n" );
-
-    return 0;
 }
 
 static void battery_shutdown(struct platform_device *dev)    

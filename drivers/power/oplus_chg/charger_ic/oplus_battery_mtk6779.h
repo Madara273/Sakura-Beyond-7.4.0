@@ -600,7 +600,7 @@ bool __attribute__((weak)) is_usb_rdy(void)
 #define PROC_FOPS_RW(name)						\
 static int mtk_chg_##name##_open(struct inode *node, struct file *file)	\
 {									\
-	return single_open(file, mtk_chg_##name##_show, PDE_DATA(node));\
+	return single_open(file, mtk_chg_##name##_show, pde_data(node));\
 }									\
 static const struct file_operations mtk_chg_##name##_fops = {		\
 	.owner = THIS_MODULE,						\

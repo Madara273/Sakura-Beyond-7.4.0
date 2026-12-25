@@ -893,9 +893,10 @@ static ssize_t warp_fw_check_read(struct file *filp, char __user *buff, size_t c
 	return (len < count ? len : count);
 }
 
-static const struct file_operations warp_fw_check_proc_fops = {
-	.read = warp_fw_check_read,
-	.llseek = noop_llseek,
+static const struct proc_ops warp_fw_check_proc_fops = {
+
+	.proc_read = warp_fw_check_read,
+	.proc_lseek = noop_llseek,
 };
 
 static int init_proc_warp_fw_check(void)
@@ -947,7 +948,7 @@ static bool op10_is_used(struct i2c_client *client)
 }
 #endif
 
-static int op10_driver_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int op10_driver_probe(struct i2c_client *client)
 {
 	struct oplus_warp_chip *chip;
 #ifdef OPLUS_CHG_OP_DEF

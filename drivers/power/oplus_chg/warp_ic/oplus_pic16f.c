@@ -488,7 +488,7 @@ static void register_warp_devinfo(void)
 	}
 }
 
-static int pic16f_driver_probe(struct i2c_client *client, const struct i2c_device_id *id)
+static int pic16f_driver_probe(struct i2c_client *client)
 {
 	struct oplus_warp_chip *chip = NULL;
 

@@ -2312,7 +2312,7 @@ parse_dt_err:
 	return rc;
 }
 
-static int oplus_chg_comm_driver_remove(struct platform_device *pdev)
+static void oplus_chg_comm_driver_remove(struct platform_device *pdev)
 {
 	struct oplus_chg_comm *comm_dev = platform_get_drvdata(pdev);
 
@@ -2324,7 +2324,6 @@ static int oplus_chg_comm_driver_remove(struct platform_device *pdev)
 	oplus_chg_unreg_mod_notifier(comm_dev->comm_ocm, &comm_dev->comm_mod_nb);
 	oplus_chg_mod_unregister(comm_dev->comm_ocm);
 	devm_kfree(&pdev->dev, comm_dev);
-	return 0;
 }
 
 static const struct of_device_id oplus_chg_comm_match[] = {
