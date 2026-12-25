@@ -5635,8 +5635,7 @@ struct drm_encoder *sde_encoder_init_with_ops(
 
 #ifdef OPLUS_BUG_STABILITY
 	if (oplus_adfr_is_support()) {
-		hrtimer_init(&sde_enc->fakeframe_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-		sde_enc->fakeframe_timer.function = sde_encoder_fakeframe_timer_handler;
+		hrtimer_setup(&sde_enc->fakeframe_timer, sde_encoder_fakeframe_timer_handler, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 		kthread_init_work(&sde_enc->fakeframe_work,
 				sde_encoder_fakeframe_work_handler);
@@ -6118,7 +6117,7 @@ int sde_encoder_adfr_trigger_fakeframe(void *enc)
 enum hrtimer_restart sde_encoder_fakeframe_timer_handler(struct hrtimer *timer)
 {
 	struct sde_encoder_virt *sde_enc =
-			from_timer(sde_enc, timer, fakeframe_timer);
+			timer_container_of(sde_enc, timer, fakeframe_timer);
 
 	sde_encoder_adfr_trigger_fakeframe(&sde_enc->base);
 

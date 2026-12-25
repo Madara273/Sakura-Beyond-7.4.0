@@ -440,7 +440,7 @@ int oplus_display_panel_init(void)
 		return rc;
 	}
 
-	panel_class = class_create(THIS_MODULE, OPLUS_PANEL_CLASS_NAME);
+	panel_class = class_create(OPLUS_PANEL_CLASS_NAME);
 
 	if (IS_ERR(panel_class)) {
 		pr_err("%s class create error\n", __func__);

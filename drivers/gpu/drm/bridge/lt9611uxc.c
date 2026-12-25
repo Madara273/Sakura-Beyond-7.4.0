@@ -1066,7 +1066,7 @@ static int lt9611_get_dt_supply(struct device *dev,
 			goto error;
 		}
 
-		strlcpy(pdata->vreg_config[i].vreg_name, st,
+		strscpy(pdata->vreg_config[i].vreg_name, st,
 				sizeof(pdata->vreg_config[i].vreg_name));
 
 		rc = of_property_read_u32(supply_node,
@@ -1732,8 +1732,7 @@ static void lt9611_sysfs_remove(struct device *dev)
 	sysfs_remove_group(&dev->kobj, &lt9611_sysfs_attr_grp);
 }
 
-static int lt9611_probe(struct i2c_client *client,
-	 const struct i2c_device_id *id)
+static int lt9611_probe(struct i2c_client *client)
 {
 	struct lt9611 *pdata;
 	int ret = 0;
@@ -1851,7 +1850,7 @@ err_dt_parse:
 	return ret;
 }
 
-static int lt9611_remove(struct i2c_client *client)
+static void lt9611_remove(struct i2c_client *client)
 {
 	int ret = -EINVAL;
 	struct lt9611 *pdata = i2c_get_clientdata(client);
@@ -1885,7 +1884,6 @@ static int lt9611_remove(struct i2c_client *client)
 	if (pdata->wq)
 		destroy_workqueue(pdata->wq);
 end:
-	return ret;
 }
 
 
