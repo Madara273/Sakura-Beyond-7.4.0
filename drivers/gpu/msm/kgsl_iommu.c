@@ -17,6 +17,7 @@
 #include <linux/regulator/consumer.h>
 #include <soc/qcom/secure_buffer.h>
 #include <linux/io-64-nonatomic-hi-lo.h>
+#include <linux/of_device.h>
 
 #include "adreno.h"
 #include "kgsl_device.h"
@@ -227,7 +228,7 @@ static u64 global_get_offset(struct kgsl_device *device, u64 size,
 	if (priv & KGSL_MEMDESC_RANDOM) {
 		u32 offset = KGSL_GLOBAL_MEM_PAGES - (size >> PAGE_SHIFT);
 
-		start = get_random_int() % offset;
+		start = get_random_u32() % offset;
 	}
 
 	while (start >= 0) {
@@ -343,8 +344,7 @@ static int _iommu_map_single_page(struct kgsl_pagetable *pt,
 		gpuaddr |= 0xffff000000000000;
 
 	for (i = 0; i < times; i++) {
-		ret = iommu_map(iommu_pt->domain, gpuaddr + mapped,
-				physaddr, PAGE_SIZE, flags);
+		ret = iommu_map(iommu_pt->domain, gpuaddr + mapped, physaddr, PAGE_SIZE, flags, GFP_KERNEL);
 		if (ret)
 			break;
 		mapped += PAGE_SIZE;
@@ -396,7 +396,7 @@ static int _iommu_map_sg(struct kgsl_pagetable *pt,
 	if (addr & (1ULL << 48))
 		addr |= 0xffff000000000000;
 
-	mapped = iommu_map_sg(iommu_pt->domain, addr, sg, nents, flags);
+	mapped = iommu_map_sg(iommu_pt->domain, addr, sg, nents, flags, GFP_KERNEL);
 
 	if (mapped == 0) {
 		dev_err(device->dev, "map sg err: 0x%016llX, %d, %x, %zd\n",

@@ -835,10 +835,7 @@ int kgsl_pwrscale_init(struct kgsl_device *device, struct platform_device *pdev,
 		kgsl_midframe = kzalloc(
 				sizeof(struct kgsl_midframe_info), GFP_KERNEL);
 		if (kgsl_midframe) {
-			hrtimer_init(&kgsl_midframe->timer,
-					CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-			kgsl_midframe->timer.function =
-					kgsl_pwrscale_midframe_timer;
+			hrtimer_setup(&kgsl_midframe->timer, kgsl_pwrscale_midframe_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 			kgsl_midframe->device = device;
 		} else
 			dev_err(device->dev,

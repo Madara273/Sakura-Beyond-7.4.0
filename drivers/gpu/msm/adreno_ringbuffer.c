@@ -61,7 +61,7 @@ static void adreno_get_submit_time(struct adreno_device *adreno_dev,
 	time->ktime = local_clock();
 
 	/* Get the timeofday for the wall time (for the user) */
-	getnstimeofday(&time->utime);
+	ktime_get_real_ts64(&time->utime);
 
 	local_irq_restore(flags);
 }
@@ -280,7 +280,7 @@ static int _adreno_ringbuffer_init(struct adreno_device *adreno_dev,
 
 static void adreno_preemption_timer(struct timer_list *t)
 {
-	struct adreno_preemption *preempt = from_timer(preempt, t, timer);
+	struct adreno_preemption *preempt = timer_container_of(preempt, t, timer);
 	struct adreno_device *adreno_dev = container_of(preempt,
 						struct adreno_device, preempt);
 
@@ -349,7 +349,7 @@ void adreno_ringbuffer_close(struct adreno_device *adreno_dev)
 	if (!ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION))
 		return;
 
-	del_timer(&preempt->timer);
+	timer_delete(&preempt->timer);
 }
 
 /*
