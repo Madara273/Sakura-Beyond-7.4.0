@@ -602,7 +602,7 @@ static void crypto_qti_ice_parse_ice_instance_type(struct platform_device *pdev,
 		pr_err("%s: Could not get ICE instance type\n", __func__);
 		goto out;
 	}
-	strlcpy(ice_dev->ice_instance_type, type, CRYPTO_ICE_TYPE_NAME_LEN);
+	strscpy(ice_dev->ice_instance_type, type, CRYPTO_ICE_TYPE_NAME_LEN);
 out:
 	return;
 }
@@ -770,14 +770,14 @@ out:
 	return rc;
 }
 
-static int crypto_qti_ice_remove(struct platform_device *pdev)
+static void crypto_qti_ice_remove(struct platform_device *pdev)
 {
 	struct ice_device *ice_dev;
 
 	ice_dev = (struct ice_device *)platform_get_drvdata(pdev);
 
 	if (!ice_dev)
-		return 0;
+		return;
 
 	crypto_qti_ice_disable_intr(ice_dev);
 
@@ -787,8 +787,6 @@ static int crypto_qti_ice_remove(struct platform_device *pdev)
 
 	list_del_init(&ice_dev->list);
 	kfree(ice_dev);
-
-	return 1;
 }
 
 
