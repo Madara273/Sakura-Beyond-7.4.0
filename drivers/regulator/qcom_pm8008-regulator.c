@@ -219,7 +219,7 @@ static int pm8008_write(struct regmap *regmap, u16 reg, u8 *val, int count)
 {
 	int rc;
 
-	pr_debug("Writing 0x%02x to 0x%04x\n", val, reg);
+	pr_debug("Writing 0x%02x to 0x%04x\n", *val, reg);
 	rc = regmap_bulk_write(regmap, reg, val, count);
 	if (rc < 0)
 		pr_err("failed to write 0x%04x\n", reg);
@@ -697,10 +697,8 @@ static int pm8008_ldo_cb(struct notifier_block *nb, ulong event, void *data)
 	}
 
 	/* Notify the consumers about the OCP event */
-	regulator_lock(pm8008_reg->rdev);
 	regulator_notifier_call_chain(pm8008_reg->rdev,
 				REGULATOR_EVENT_OVER_CURRENT, NULL);
-	regulator_unlock(pm8008_reg->rdev);
 
 error:
 	return NOTIFY_OK;
@@ -1195,10 +1193,8 @@ static irqreturn_t pm8008_ocp_irq(int irq, void *_chip)
 {
 	struct pm8008_chip *chip = _chip;
 
-	regulator_lock(chip->rdev);
 	regulator_notifier_call_chain(chip->rdev, REGULATOR_EVENT_OVER_CURRENT,
 				      NULL);
-	regulator_unlock(chip->rdev);
 
 	return IRQ_HANDLED;
 }
@@ -1255,7 +1251,7 @@ static int pm8008_chip_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int pm8008_chip_remove(struct platform_device *pdev)
+static void pm8008_chip_remove(struct platform_device *pdev)
 {
 	struct pm8008_chip *chip = platform_get_drvdata(pdev);
 	int rc;
@@ -1264,8 +1260,6 @@ static int pm8008_chip_remove(struct platform_device *pdev)
 				CHIP_ENABLE_BIT, 0);
 	if (rc  < 0)
 		pr_err("failed to disable chip rc=%d\n", rc);
-
-	return 0;
 }
 
 #ifdef CONFIG_PM_SLEEP

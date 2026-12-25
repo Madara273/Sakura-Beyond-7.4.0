@@ -722,7 +722,7 @@ error:
 	return rc;
 }
 
-static int qpnp_amoled_regulator_remove(struct platform_device *pdev)
+static void qpnp_amoled_regulator_remove(struct platform_device *pdev)
 {
 	struct qpnp_amoled *chip = dev_get_drvdata(&pdev->dev);
 
@@ -730,8 +730,6 @@ static int qpnp_amoled_regulator_remove(struct platform_device *pdev)
 		cancel_work_sync(&chip->ibb_ccm_wa_work);
 
 	device_init_wakeup(chip->dev, false);
-
-	return 0;
 }
 
 static const struct of_device_id amoled_match_table[] = {

@@ -30,6 +30,23 @@
 #include <linux/clk.h>
 #include <linux/string.h>
 
+#ifdef QTI_FIXED_REGULATOR
+#include <linux/regulator/proxy-consumer.h>
+
+static void qti_reg_fixed_voltage_init(struct device *dev)
+{
+	int ret;
+
+	ret = devm_regulator_proxy_consumer_register(dev, dev->of_node);
+	if (ret)
+		dev_err(dev, "failed to register proxy consumer, ret=%d\n",
+			ret);
+}
+#else
+static void qti_reg_fixed_voltage_init(struct device *dev)
+{ }
+#endif
+
 struct fixed_voltage_data {
 	struct regulator_desc desc;
 	struct regulator_dev *dev;
@@ -342,6 +359,8 @@ static int reg_fixed_voltage_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
+	qti_reg_fixed_voltage_init(dev);
+
 	return 0;
 }
 
@@ -371,6 +390,12 @@ static const struct of_device_id fixed_of_match[] = {
 		.compatible = "regulator-fixed-domain",
 		.data = &fixed_domain_data,
 	},
+#ifdef QTI_FIXED_REGULATOR
+	{
+		.compatible = "qti-regulator-fixed",
+		.data = &fixed_voltage_data,
+	},
+#endif
 	{
 	},
 };
@@ -380,7 +405,12 @@ MODULE_DEVICE_TABLE(of, fixed_of_match);
 static struct platform_driver regulator_fixed_voltage_driver = {
 	.probe		= reg_fixed_voltage_probe,
 	.driver		= {
+#ifdef QTI_FIXED_REGULATOR
+		.name		= "qti-reg-fixed-voltage",
+		.sync_state	= regulator_proxy_consumer_sync_state,
+#else
 		.name		= "reg-fixed-voltage",
+#endif
 		.probe_type	= PROBE_PREFER_ASYNCHRONOUS,
 		.of_match_table = of_match_ptr(fixed_of_match),
 	},
