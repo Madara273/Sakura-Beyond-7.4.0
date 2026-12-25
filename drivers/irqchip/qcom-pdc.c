@@ -120,6 +120,8 @@ struct pdc_irq_cfg {
  * @enable_intr:    pointer to enable function based on PDC version
  * @unmask_gpio:    pointer to GPIO irq unmask function
  * @clear_gpio:     pointer to GPIO irq clear function
+ * @spi_cfg:        GIC SPI edge/level configuration registers, NULL if not used
+ * @spi_cfg_size:   Size of @spi_cfg
  */
 struct pdc_desc {
 	void __iomem			*base;
@@ -141,6 +143,9 @@ struct pdc_desc {
 	void (*enable_intr)(int pin_out, bool on);
 	void (*unmask_gpio)(int pin_out, bool on);
 	void (*clear_gpio)(int pin_out);
+
+	void __iomem			*spi_cfg;
+	resource_size_t			spi_cfg_size;
 };
 
 static const struct pdc_regs pdc_v3_2 = {
@@ -361,6 +366,36 @@ enum pdc_irq_config_bits {
 	PDC_EDGE_DUAL		= 0b111,
 };
 
+/*
+ * Tell the interrupt router in front of the GIC whether the SPI is a level or
+ * an edge interrupt. Only described in the device trees that need it.
+ */
+static int pdc_spi_configure_type(irq_hw_number_t hwirq, unsigned int type)
+{
+	unsigned int spi = hwirq - 32;
+	unsigned int reg = spi / 32 * sizeof(u32);
+	u32 mask = BIT(spi % 32);
+	unsigned long flags;
+	u32 val;
+
+	if (!pdc->spi_cfg)
+		return 0;
+
+	if (reg + sizeof(u32) > pdc->spi_cfg_size)
+		return -EFAULT;
+
+	raw_spin_lock_irqsave(&pdc->lock, flags);
+	val = readl_relaxed(pdc->spi_cfg + reg);
+	if (type & IRQ_TYPE_LEVEL_MASK)
+		val |= mask;
+	else
+		val &= ~mask;
+	writel_relaxed(val, pdc->spi_cfg + reg);
+	raw_spin_unlock_irqrestore(&pdc->lock, flags);
+
+	return 0;
+}
+
 /**
  * qcom_pdc_gic_set_type: Configure PDC for the interrupt
  *
@@ -405,6 +440,10 @@ static int qcom_pdc_gic_set_type(struct irq_data *d, unsigned int type)
 	old_pdc_type = pdc_reg_read(pdc->regs->irq_cfg_reg, d->hwirq);
 	pdc_type |= (old_pdc_type & ~pdc->cfg_fields->irq_type);
 	pdc_reg_write(pdc->regs->irq_cfg_reg, d->hwirq, pdc_type);
+
+	ret = pdc_spi_configure_type(d->parent_data->hwirq, type);
+	if (ret)
+		return ret;
 
 	ret = irq_chip_set_type_parent(d, type);
 	if (ret)
@@ -741,6 +780,14 @@ static int qcom_pdc_probe(struct platform_device *pdev, struct device_node *pare
 
 	raw_spin_lock_init(&pdc->lock);
 
+	if (of_device_is_compatible(node, "qcom,lahaina-pdc") &&
+	    !of_address_to_resource(node, 1, &res)) {
+		pdc->spi_cfg_size = resource_size(&res);
+		pdc->spi_cfg = devm_ioremap(dev, res.start, pdc->spi_cfg_size);
+		if (!pdc->spi_cfg)
+			return -ENOMEM;
+	}
+
 	ret = pdc_setup_pin_mapping(dev);
 	if (ret) {
 		pr_err("%pOF: failed to init PDC pin-hwirq mapping\n", node);
@@ -762,6 +809,7 @@ static int qcom_pdc_probe(struct platform_device *pdev, struct device_node *pare
 
 IRQCHIP_PLATFORM_DRIVER_BEGIN(qcom_pdc)
 IRQCHIP_MATCH("qcom,pdc", qcom_pdc_probe)
+IRQCHIP_MATCH("qcom,lahaina-pdc", qcom_pdc_probe)
 IRQCHIP_PLATFORM_DRIVER_END(qcom_pdc)
 MODULE_DESCRIPTION("Qualcomm Technologies, Inc. Power Domain Controller");
 MODULE_LICENSE("GPL v2");
