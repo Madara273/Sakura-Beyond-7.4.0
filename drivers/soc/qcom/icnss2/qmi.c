@@ -697,7 +697,7 @@ int wlfw_cap_send_sync_msg(struct icnss_priv *priv)
 	if (resp->fw_version_info_valid) {
 		priv->fw_version_info.fw_version =
 			resp->fw_version_info.fw_version;
-		strlcpy(priv->fw_version_info.fw_build_timestamp,
+		strscpy(priv->fw_version_info.fw_build_timestamp,
 				resp->fw_version_info.fw_build_timestamp,
 				WLFW_MAX_TIMESTAMP_LEN + 1);
 	}
@@ -710,7 +710,7 @@ int wlfw_cap_send_sync_msg(struct icnss_priv *priv)
 	}
 
 	if (resp->fw_build_id_valid)
-		strlcpy(priv->fw_build_id, resp->fw_build_id,
+		strscpy(priv->fw_build_id, resp->fw_build_id,
 			QMI_WLFW_MAX_BUILD_ID_LEN_V01 + 1);
 
 	if (resp->rd_card_chain_cap_valid &&
@@ -880,7 +880,7 @@ static int icnss_dms_connect_to_server(struct icnss_priv *priv,
 	sq.sq_node = node;
 	sq.sq_port = port;
 
-	ret = kernel_connect(qmi_dms->sock, (struct sockaddr *)&sq,
+	ret = kernel_connect(qmi_dms->sock, (struct sockaddr_unsized *)&sq,
 			     sizeof(sq), 0);
 	if (ret < 0) {
 		icnss_pr_err("Failed to connect to QMI DMS remote service Node: %d Port: %d\n",
@@ -2628,18 +2628,18 @@ static void wlfw_qdss_trace_save_ind_cb(struct qmi_handle *qmi,
 	event_data->total_size = ind_msg->total_size;
 
 	if (ind_msg->file_name_valid)
-		strlcpy(event_data->file_name, ind_msg->file_name,
+		strscpy(event_data->file_name, ind_msg->file_name,
 			QDSS_TRACE_FILE_NAME_MAX + 1);
 
 	if (ind_msg->source == 1) {
 		if (!ind_msg->file_name_valid)
-			strlcpy(event_data->file_name, "qdss_trace_wcss_etb",
+			strscpy(event_data->file_name, "qdss_trace_wcss_etb",
 				QDSS_TRACE_FILE_NAME_MAX + 1);
 	icnss_driver_event_post(priv, ICNSS_DRIVER_EVENT_QDSS_TRACE_REQ_DATA,
 				0, event_data);
 	} else {
 		if (!ind_msg->file_name_valid)
-			strlcpy(event_data->file_name, "qdss_trace_ddr",
+			strscpy(event_data->file_name, "qdss_trace_ddr",
 				QDSS_TRACE_FILE_NAME_MAX + 1);
 	icnss_driver_event_post(priv, ICNSS_DRIVER_EVENT_QDSS_TRACE_SAVE,
 				0, event_data);
@@ -2739,7 +2739,7 @@ static void icnss_wlfw_m3_dump_upload_segs_req_ind_cb(struct qmi_handle *qmi,
 		event_data->m3_segment[i].addr = segment_addr;
 		event_data->m3_segment[i].size = ind_msg->m3_segment[i].size;
 		event_data->m3_segment[i].type = ind_msg->m3_segment[i].type;
-		strlcpy(event_data->m3_segment[i].name,
+		strscpy(event_data->m3_segment[i].name,
 			ind_msg->m3_segment[i].name,
 			WLFW_MAX_STR_LEN + 1);
 
@@ -2860,7 +2860,7 @@ int icnss_connect_to_fw_server(struct icnss_priv *priv, void *data)
 	sq.sq_family = AF_QIPCRTR;
 	sq.sq_node = event_data->node;
 	sq.sq_port = event_data->port;
-	ret = kernel_connect(qmi->sock, (struct sockaddr *)&sq, sizeof(sq), 0);
+	ret = kernel_connect(qmi->sock, (struct sockaddr_unsized *)&sq, sizeof(sq), 0);
 	if (ret < 0) {
 		icnss_pr_err("Fail to connect to remote service port\n");
 		goto out;
@@ -3008,7 +3008,7 @@ int icnss_send_wlan_enable_to_fw(struct icnss_priv *priv,
 	}
 
 	req.host_version_valid = 1;
-	strlcpy(req.host_version, host_version,
+	strscpy(req.host_version, host_version,
 		WLFW_MAX_STR_LEN + 1);
 
 	req.tgt_cfg_valid = 1;

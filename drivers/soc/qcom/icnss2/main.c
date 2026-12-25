@@ -878,7 +878,7 @@ static int icnss_driver_event_fw_ready_ind(struct icnss_priv *priv, void *data)
 		return -ENODEV;
 
 	if (priv->device_id == ADRASTEA_DEVICE_ID)
-		del_timer(&priv->recovery_timer);
+		timer_delete(&priv->recovery_timer);
 
 	set_bit(ICNSS_FW_READY, &priv->state);
 	clear_bit(ICNSS_MODE_ON, &priv->state);
@@ -2103,7 +2103,7 @@ static int icnss_get_service_location_notify(struct notifier_block *nb,
 				pd->domain_list[i].instance_id,
 				&priv->service_notifier_nb, &curr_state);
 		notifier[i].instance_id = pd->domain_list[i].instance_id;
-		strlcpy(notifier[i].name, pd->domain_list[i].name,
+		strscpy(notifier[i].name, pd->domain_list[i].name,
 			QMI_SERVREG_LOC_NAME_LENGTH_V01 + 1);
 
 		if (IS_ERR(notifier[i].handle)) {
@@ -2753,7 +2753,7 @@ int icnss_get_soc_info(struct device *dev, struct icnss_soc_info *info)
 	info->fw_version = priv->fw_version_info.fw_version;
 	fw_build_timestamp = priv->fw_version_info.fw_build_timestamp;
 	fw_build_timestamp[WLFW_MAX_TIMESTAMP_LEN] = '\0';
-	strlcpy(info->fw_build_timestamp,
+	strscpy(info->fw_build_timestamp,
 		priv->fw_version_info.fw_build_timestamp,
 		WLFW_MAX_TIMESTAMP_LEN + 1);
 
@@ -3105,9 +3105,7 @@ int icnss_smmu_map(struct device *dev,
 
 	icnss_pr_dbg("IOMMU Map: iova %lx, len %zu\n", iova, len);
 
-	ret = iommu_map(priv->iommu_domain, iova,
-			rounddown(paddr, PAGE_SIZE), len,
-			flag);
+	ret = iommu_map(priv->iommu_domain, iova, rounddown(paddr, PAGE_SIZE), len, flag, GFP_KERNEL);
 	if (ret) {
 		icnss_pr_err("PA to IOVA mapping failed, ret %d\n", ret);
 		return ret;
@@ -4170,7 +4168,7 @@ static void icnss_unregister_power_supply_notifier(struct icnss_priv *priv)
 	}
 }
 
-static int icnss_remove(struct platform_device *pdev)
+static void icnss_remove(struct platform_device *pdev)
 {
 	struct icnss_priv *priv = dev_get_drvdata(&pdev->dev);
 
@@ -4223,13 +4221,11 @@ static int icnss_remove(struct platform_device *pdev)
 	icnss_put_resources(priv);
 
 	dev_set_drvdata(&pdev->dev, NULL);
-
-	return 0;
 }
 
 void icnss_recovery_timeout_hdlr(struct timer_list *t)
 {
-	struct icnss_priv *priv = from_timer(priv, t, recovery_timer);
+	struct icnss_priv *priv = timer_container_of(priv, t, recovery_timer);
 
 	icnss_pr_err("Timeout waiting for FW Ready 0x%lx\n", priv->state);
 	ICNSS_ASSERT(0);
