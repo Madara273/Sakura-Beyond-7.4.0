@@ -55,7 +55,7 @@
 		irq_need_dev_resume_ok;
 		report_rate_white_list_support;
 		temperature_detect_support;
-		io-channels = <&pmk8350_vadc PM8350_ADC7_AMUX_THM3_100K_PU>;
+		io-channels = <&pmk8350_vadc PM8350_ADC7_AMUX_THM3_100K_PU(1)>;
 		io-channel-names = "pm8350_hot_pocket_therm";
 		oplus,skin_temp_chan = "pm8350_hot_pocket_therm";
 		/*
