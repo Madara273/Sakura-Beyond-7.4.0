@@ -3273,7 +3273,7 @@ gen_err:
 	return error;
 }
 
-static int tof_probe(struct i2c_client *client, const struct i2c_device_id *idp)
+static int tof_probe(struct i2c_client *client)
 {
 	struct tof_sensor_chip *tof_chip;
 	int error = 0;
@@ -3490,7 +3490,7 @@ static int tof_resume(struct device *dev)
 	return 0;
 }
 
-static int tof_remove(struct i2c_client *client)
+static void tof_remove(struct i2c_client *client)
 {
 	struct tof_sensor_chip *chip = i2c_get_clientdata(client);
 	char int_stat = 0;
@@ -3533,11 +3533,9 @@ static int tof_remove(struct i2c_client *client)
 
 	sysfs_remove_groups(&client->dev.kobj,
 			    (const struct attribute_group **)&tof_groups);
-	del_timer_sync(&chip->meas_timer); //delete measure timer
+	timer_delete_sync(&chip->meas_timer); //delete measure timer
 	tof_debug_info("%s\n", __func__);
 	i2c_set_clientdata(client, NULL);
-
-	return 0;
 }
 
 static struct i2c_device_id tof_idtable[] = {

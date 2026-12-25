@@ -9,6 +9,7 @@
 #include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/dma-buf.h>
+#include <linux/sakura_dma_buf.h>
 #include <linux/version.h>
 #include <linux/debugfs.h>
 
@@ -77,7 +78,7 @@ static int cam_mem_util_map_cpu_va(struct dma_buf *dmabuf,
 		return rc;
 	}
 
-	addr = dma_buf_vmap(dmabuf);
+	addr = dma_buf_vmap_addr(dmabuf);
 	if (!addr) {
 		CAM_ERR(CAM_MEM, "kernel map fail");
 		*vaddr = 0;
@@ -105,7 +106,7 @@ static int cam_mem_util_unmap_cpu_va(struct dma_buf *dmabuf,
 		return -EINVAL;
 	}
 
-	dma_buf_vunmap(dmabuf, (void *)vaddr);
+	dma_buf_vunmap_addr(dmabuf, (void *)vaddr);
 
 	/*
 	 * dma_buf_begin_cpu_access() and
