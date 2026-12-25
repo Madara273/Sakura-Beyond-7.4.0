@@ -1449,10 +1449,7 @@ static int __get_qdss_iommu_virtual_addr(struct venus_hfi_device *dev,
 
 	for (i = 0; i < num_entries; i++) {
 		if (domain) {
-			rc = iommu_map(domain, iova,
-					qdss_addr_tbl[i].start,
-					qdss_addr_tbl[i].size,
-					IOMMU_READ | IOMMU_WRITE);
+			rc = iommu_map(domain, iova, qdss_addr_tbl[i].start, qdss_addr_tbl[i].size, IOMMU_READ | IOMMU_WRITE, GFP_KERNEL);
 
 			if (rc) {
 				d_vpr_e(
@@ -1573,7 +1570,7 @@ static int __interface_queues_init(struct venus_hfi_device *dev)
 			dev->iface_q_table.align_virtual_addr;
 	q_tbl_hdr->qtbl_version = 0;
 	q_tbl_hdr->device_addr = (void *)dev;
-	strlcpy(q_tbl_hdr->name, "msm_v4l2_vidc", sizeof(q_tbl_hdr->name));
+	strscpy(q_tbl_hdr->name, "msm_v4l2_vidc", sizeof(q_tbl_hdr->name));
 	q_tbl_hdr->qtbl_size = VIDC_IFACEQ_TABLE_SIZE;
 	q_tbl_hdr->qtbl_qhdr0_offset = sizeof(struct hfi_queue_table_header);
 	q_tbl_hdr->qtbl_qhdr_size = sizeof(struct hfi_queue_header);
@@ -2985,7 +2982,7 @@ static int __init_regs_and_interrupts(struct venus_hfi_device *device,
 
 	hal->irq = res->irq;
 	hal->firmware_base = res->firmware_base;
-	hal->register_base = devm_ioremap_nocache(&res->pdev->dev,
+	hal->register_base = devm_ioremap(&res->pdev->dev,
 			res->register_base, res->register_size);
 	hal->register_size = res->register_size;
 	if (!hal->register_base) {
