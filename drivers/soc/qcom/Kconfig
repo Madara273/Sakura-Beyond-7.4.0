@@ -237,6 +237,20 @@ config MSM_PM
 config QTI_SYSTEM_PM
 	bool
 
+config QTI_CRYPTO_COMMON
+	tristate "Common library of the Qualcomm inline crypto engine"
+	depends on ARCH_QCOM && BLK_INLINE_ENCRYPTION
+	select QTI_HW_KEY_MANAGER
+	help
+	  Common part of the storage encryption with the inline crypto
+	  engine (ICE) and the hardware key manager.
+
+config QTI_HW_KEY_MANAGER
+	tristate
+	help
+	  Driver of the hardware key manager (HWKM). It unwraps the keys of
+	  the storage encryption without showing them to the kernel.
+
 config QCOM_SOC_SLEEP_STATS
 	tristate "Qualcomm Technologies, Inc. (QTI) SoC sleep stats driver"
 	depends on ARCH_QCOM
