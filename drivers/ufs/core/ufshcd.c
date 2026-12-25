@@ -47,6 +47,7 @@
 
 #undef CREATE_TRACE_POINTS
 #include <trace/hooks/ufshcd.h>
+#include <trace/hooks/oplus_ufs.h>
 
 #define UFSHCD_ENABLE_INTRS	(UTP_TRANSFER_REQ_COMPL |\
 				 UTP_TASK_REQ_COMPL |\
@@ -8650,6 +8651,7 @@ static int ufshcd_scsi_add_wlus(struct ufs_hba *hba)
 		ufshcd_blk_pm_runtime_init(sdev_boot);
 		scsi_device_put(sdev_boot);
 	}
+	trace_android_vh_ufs_gen_proc_devinfo(hba);
 	goto out;
 
 remove_ufs_device_wlun:

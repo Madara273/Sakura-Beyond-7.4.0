@@ -1,4 +1,5 @@
 config OPLUS_FEATURE_UFS_DRIVER
   tristate "oplus ufs driver"
+  depends on SCSI_UFSHCD && ANDROID_VENDOR_HOOKS && OPLUS_DEVICE_IFNO
   help
     define this config to define oplus ufs driver common modify
