@@ -90,6 +90,8 @@ struct pinctrl_pin_desc;
  * @intr_detection_width: Number of bits used for specifying interrupt type,
  *                        Should be 2 for SoCs that can detect both edges in hardware,
  *                        otherwise 1.
+ * @wake_reg:             Offset of the WAKEUP_INT_EN register from the base tile.
+ * @wake_bit:             Bit number for the corresponding GPIO, -1 if there is none.
  */
 struct msm_pingroup {
 	struct pingroup grp;
@@ -131,6 +133,29 @@ struct msm_pingroup {
 	unsigned intr_polarity_bit:5;
 	unsigned intr_detection_bit:5;
 	unsigned intr_detection_width:5;
+
+	u32 wake_reg;
+	int wake_bit;
+};
+
+/**
+ * struct pinctrl_qup - Qup mode configuration
+ * @mode:	Qup i3c mode
+ * @offset:	Offset of the register
+ */
+struct pinctrl_qup {
+	u32 mode;
+	u32 offset;
+};
+
+/**
+ * struct msm_spare_tlmm - TLMM spare registers config
+ * @spare_reg:	spare register number
+ * @offset:	Offset of spare register
+ */
+struct msm_spare_tlmm {
+	int spare_reg;
+	u32 offset;
 };
 
 /**
@@ -166,6 +191,12 @@ struct msm_gpio_wakeirq_map {
  *              function number for eGPIO and any time we see that function
  *              number used we'll treat it as a request to mux away from
  *              our TLMM towards another owner.
+ * @no_wake_gpios: GPIOs that must not wake up the system.
+ * @n_no_wake_gpios: The number of entries in @no_wake_gpios.
+ * @qup_regs: Mode registers of the I3C capable QUPs.
+ * @nqup_regs: The number of entries in @qup_regs.
+ * @spare_regs: Spare registers of the TLMM.
+ * @nspare_regs: The number of entries in @spare_regs.
  */
 struct msm_pinctrl_soc_data {
 	const struct pinctrl_pin_desc *pins;
@@ -184,6 +215,12 @@ struct msm_pinctrl_soc_data {
 	bool wakeirq_dual_edge_errata;
 	unsigned int gpio_func;
 	unsigned int egpio_func;
+	const unsigned int *no_wake_gpios;
+	unsigned int n_no_wake_gpios;
+	const struct pinctrl_qup *qup_regs;
+	unsigned int nqup_regs;
+	const struct msm_spare_tlmm *spare_regs;
+	unsigned int nspare_regs;
 };
 
 extern const struct dev_pm_ops msm_pinctrl_dev_pm_ops;
