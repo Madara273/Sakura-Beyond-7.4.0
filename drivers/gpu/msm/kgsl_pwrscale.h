@@ -8,6 +8,7 @@
 
 #include "kgsl_pwrctrl.h"
 #include "msm_adreno_devfreq.h"
+#include <linux/devfreq-governor.h>
 
 /* devfreq governor call window in usec */
 #define KGSL_GOVERNOR_CALL_INTERVAL 10000

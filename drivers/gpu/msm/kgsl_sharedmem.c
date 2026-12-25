@@ -9,6 +9,8 @@
 #include <linux/highmem.h>
 #include <linux/slab.h>
 #include <linux/random.h>
+#include <linux/of.h>
+#include <linux/vmalloc.h>
 
 #include "kgsl_device.h"
 #include "kgsl_pool.h"
@@ -903,7 +905,7 @@ void kgsl_get_memory_usage(char *name, size_t name_size, uint64_t memflags)
 
 	for (i = 0; i < ARRAY_SIZE(memtypes); i++) {
 		if (memtypes[i].type == type) {
-			strlcpy(name, memtypes[i].attr.name, name_size);
+			strscpy(name, memtypes[i].attr.name, name_size);
 			return;
 		}
 	}
