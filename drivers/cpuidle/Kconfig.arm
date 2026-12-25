@@ -116,6 +116,19 @@ config ARM_TEGRA_CPUIDLE
 	help
 	  Select this to enable cpuidle for NVIDIA Tegra20/30/114/124 SoCs.
 
+config ARM_QCOM_LPM_CPUIDLE
+	bool "Qualcomm Technologies, Inc. (QTI) Power Management Drivers"
+	depends on ARCH_QCOM && ARM64
+	depends on !ARM_PSCI_CPUIDLE
+	select CPU_IDLE_MULTIPLE_DRIVERS
+	select MSM_PM
+	help
+	  Platform specific power driver to manage cores and cluster low power
+	  modes. It interface with various system driver and put the cores
+	  into low power modes, as the vendor device trees describe them. It
+	  uses the OS initiated mode of PSCI and replaces the generic PSCI
+	  driver.
+
 config ARM_QCOM_SPM_CPUIDLE
 	bool "CPU Idle Driver for Qualcomm Subsystem Power Manager (SPM)"
 	depends on (ARCH_QCOM || COMPILE_TEST) && !ARM64 && MMU

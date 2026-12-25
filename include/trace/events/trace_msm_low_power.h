@@ -32,7 +32,7 @@ TRACE_EVENT(cpu_power_select,
 		__entry->sched_bias = sched_bias;
 	),
 
-	TP_printk("idx:%d sleep_time:%u latency:%u sched_bias:%lu",
+	TP_printk("idx:%d sleep_time:%u latency:%u sched_bias:%llu",
 		__entry->index, __entry->sleep_us, __entry->latency,
 		__entry->sched_bias)
 );
@@ -140,7 +140,7 @@ TRACE_EVENT(cluster_enter,
 	),
 
 	TP_fast_assign(
-		__assign_str(name, name);
+		__assign_str(name);
 		__entry->index = index;
 		__entry->sync_cpus = sync_cpus;
 		__entry->child_cpus = child_cpus;
@@ -171,7 +171,7 @@ TRACE_EVENT(cluster_exit,
 	),
 
 	TP_fast_assign(
-		__assign_str(name, name);
+		__assign_str(name);
 		__entry->index = index;
 		__entry->sync_cpus = sync_cpus;
 		__entry->child_cpus = child_cpus;
@@ -203,7 +203,7 @@ TRACE_EVENT(cluster_pred_select,
 	),
 
 	TP_fast_assign(
-		__assign_str(name, name);
+		__assign_str(name);
 		__entry->index = index;
 		__entry->sleep_us = sleep_us;
 		__entry->latency = latency;
@@ -232,7 +232,7 @@ TRACE_EVENT(cluster_pred_hist,
 	),
 
 	TP_fast_assign(
-		__assign_str(name, name);
+		__assign_str(name);
 		__entry->idx = idx;
 		__entry->resi = resi;
 		__entry->sample = sample;

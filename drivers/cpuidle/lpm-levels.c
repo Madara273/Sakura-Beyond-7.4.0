@@ -27,7 +27,6 @@
 #include <linux/sched.h>
 #include <linux/cpu_pm.h>
 #include <linux/cpuhotplug.h>
-#include <linux/regulator/machine.h>
 #include <linux/sched/clock.h>
 #include <linux/sched/idle.h>
 #include <linux/sched/stat.h>
@@ -41,7 +40,6 @@
 #include <asm/cpuidle.h>
 #include "lpm-levels.h"
 #include <trace/events/power.h>
-#include <linux/clk.h>
 #define CREATE_TRACE_POINTS
 #include <trace/events/trace_msm_low_power.h>
 
@@ -132,17 +130,11 @@ static struct notifier_block dev_pm_qos_nb[MAX_LPM_CPUS] = {
 };
 #endif
 
-#ifdef CONFIG_SCHED_WALT
-static bool check_cpu_isolated(int cpu)
-{
-	return cpu_isolated(cpu);
-}
-#else
+/* Linux 7.3 has no CPU isolation as the WALT of Linux 5.4 had */
 static bool check_cpu_isolated(int cpu)
 {
 	return false;
 }
-#endif
 
 #ifdef CONFIG_SMP
 static int lpm_cpu_qos_notify(struct notifier_block *nb,
@@ -381,9 +373,10 @@ static void histtimer_start(uint32_t time_us)
 	unsigned int cpu = raw_smp_processor_id();
 	struct hrtimer *cpu_histtimer = &per_cpu(histtimer, cpu);
 
-	cpu_histtimer->function = histtimer_fn;
 	hrtimer_start(cpu_histtimer, hist_ktime, HRTIMER_MODE_REL_PINNED);
 }
+
+static enum hrtimer_restart clusttimer_fn(struct hrtimer *h);
 
 static void cluster_timer_init(struct lpm_cluster *cluster)
 {
@@ -392,7 +385,8 @@ static void cluster_timer_init(struct lpm_cluster *cluster)
 	if (!cluster)
 		return;
 
-	hrtimer_init(&cluster->histtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_setup(&cluster->histtimer, clusttimer_fn, CLOCK_MONOTONIC,
+		      HRTIMER_MODE_REL);
 
 	list_for_each(list, &cluster->child) {
 		struct lpm_cluster *n;
@@ -437,7 +431,6 @@ static void clusttimer_start(struct lpm_cluster *cluster, uint32_t time_us)
 	uint64_t time_ns = time_us * NSEC_PER_USEC;
 	ktime_t clust_ktime = ns_to_ktime(time_ns);
 
-	cluster->histtimer.function = clusttimer_fn;
 	hrtimer_start(&cluster->histtimer, clust_ktime,
 				HRTIMER_MODE_REL_PINNED);
 }
@@ -466,7 +459,6 @@ static void biastimer_start(uint32_t time_ns)
 	unsigned int cpu = raw_smp_processor_id();
 	struct hrtimer *cpu_biastimer = &per_cpu(biastimer, cpu);
 
-	cpu_biastimer->function = biastimer_fn;
 	hrtimer_start(cpu_biastimer, bias_ktime, HRTIMER_MODE_REL_PINNED);
 }
 
@@ -654,23 +646,16 @@ static void clear_predict_history(void)
 	}
 }
 
-static void update_history(struct cpuidle_device *dev, int idx);
+static void update_history(struct cpuidle_device *dev, int idx,
+			   uint32_t residency);
 
 static inline bool lpm_disallowed(s64 sleep_us, int cpu, struct lpm_cpu *pm_cpu)
 {
-	uint64_t bias_time = 0;
-
 	if (check_cpu_isolated(cpu))
 		goto out;
 
 	if (sleep_disabled || sleep_us < 0)
 		return true;
-
-	bias_time = sched_lpm_disallowed_time(cpu);
-	if (bias_time) {
-		pm_cpu->bias = bias_time;
-		return true;
-	}
 
 out:
 	return false;
@@ -680,12 +665,13 @@ static inline uint32_t get_cpus_qos(const struct cpumask *mask)
 {
 	int cpu;
 	uint32_t n;
-	uint32_t latency = PM_QOS_CPU_DMA_LAT_DEFAULT_VALUE;
+	uint32_t latency = PM_QOS_CPU_LATENCY_DEFAULT_VALUE;
 
 	for_each_cpu(cpu, mask) {
 		if (check_cpu_isolated(cpu))
 			continue;
-		n = cpuidle_governor_latency_req(cpu);
+		/* The core works in nanoseconds, the levels in microseconds */
+		n = div_s64(cpuidle_governor_latency_req(cpu), NSEC_PER_USEC);
 		if (n < latency)
 			latency = n;
 	}
@@ -1092,7 +1078,7 @@ static int cluster_configure(struct lpm_cluster *cluster, int idx,
 					cpu_online_mask);
 
 	if (!cpumask_equal(&cluster->num_children_in_sync, &cluster->child_cpus)
-				|| is_IPI_pending(&online_cpus))
+				|| cpus_peek_for_pending_ipi(&online_cpus))
 		return -EPERM;
 
 	if (idx != cluster->default_level) {
@@ -1110,17 +1096,6 @@ static int cluster_configure(struct lpm_cluster *cluster, int idx,
 	}
 
 	if (level->notify_rpm) {
-		/*
-		 * Print enabled clocks and regulators which are on during
-		 * system suspend. This debug information is useful to know
-		 * which resources are enabled and preventing system level
-		 * LPMs (XO and Vmin).
-		 */
-		if (!from_idle) {
-			clock_debug_print_enabled();
-			regulator_debug_print_enabled();
-		}
-
 		cpu = get_next_online_cpu(from_idle);
 		cpumask_copy(&cpumask, cpumask_of(cpu));
 		clear_predict_history();
@@ -1282,7 +1257,7 @@ unlock_return:
 	spin_unlock(&cluster->sync_lock);
 }
 
-static inline void cpu_prepare(struct lpm_cpu *cpu, int cpu_index,
+static inline int cpu_prepare(struct lpm_cpu *cpu, int cpu_index,
 				bool from_idle)
 {
 	struct lpm_cpu_level *cpu_level = &cpu->levels[cpu_index];
@@ -1298,9 +1273,14 @@ static inline void cpu_prepare(struct lpm_cpu *cpu, int cpu_index,
 	 * use broadcast timer.
 	 */
 
+	/*
+	 * May fail, for example if the RSC still sends votes. The callbacks
+	 * are undone then, so there must be no cpu_pm_exit().
+	 */
 	if (from_idle && cpu_level->is_reset)
-		cpu_pm_enter();
+		return cpu_pm_enter();
 
+	return 0;
 }
 
 static inline void cpu_unprepare(struct lpm_cpu *cpu, int cpu_index,
@@ -1350,6 +1330,14 @@ unlock_and_return:
 	return state_id;
 }
 
+/* The states are CPUIDLE_FLAG_RCU_IDLE, so tell RCU here that we go idle */
+static __cpuidle void lpm_wfi(void)
+{
+	ct_cpuidle_enter();
+	cpu_do_idle();
+	ct_cpuidle_exit();
+}
+
 static int psci_enter_sleep(struct lpm_cpu *cpu, int idx, bool from_idle)
 {
 	int affinity_level = 0, state_id = 0, power_state = 0;
@@ -1361,9 +1349,7 @@ static int psci_enter_sleep(struct lpm_cpu *cpu, int idx, bool from_idle)
 	if (!idx) {
 		if (cpu->bias)
 			biastimer_start(cpu->bias);
-		stop_critical_timings();
-		cpu_do_idle();
-		start_critical_timings();
+		lpm_wfi();
 		return 0;
 	}
 
@@ -1380,12 +1366,9 @@ static int psci_enter_sleep(struct lpm_cpu *cpu, int idx, bool from_idle)
 
 	update_debug_pc_event(CPU_ENTER, state_id,
 			0xdeaffeed, 0xdeaffeed, from_idle);
-	stop_critical_timings();
-
 	ret = psci_cpu_suspend_enter(state_id);
 	success = (ret == 0);
 
-	start_critical_timings();
 	update_debug_pc_event(CPU_EXIT, state_id,
 			success, 0xdeaffeed, from_idle);
 
@@ -1411,19 +1394,23 @@ void update_ipi_history(int cpu)
 {
 	struct ipi_history *history = &per_cpu(cpu_ipi_history, cpu);
 	ktime_t now = ktime_get();
+	uint32_t ptr = READ_ONCE(history->current_ptr);
 
-	history->interval[history->current_ptr] =
+	/* Several CPUs may send an IPI at the same time, stay in the array */
+	if (ptr >= MAXSAMPLES)
+		ptr = 0;
+
+	history->interval[ptr] =
 			ktime_to_us(ktime_sub(now,
 			history->cpu_idle_resched_ts));
-	(history->current_ptr)++;
-	if (history->current_ptr >= MAXSAMPLES)
-		history->current_ptr = 0;
+	WRITE_ONCE(history->current_ptr, (ptr + 1) % MAXSAMPLES);
 	history->cpu_idle_resched_ts = now;
 	trace_ipi_wakeup_time(ktime_to_us(now));
 }
 #endif
 
-static void update_history(struct cpuidle_device *dev, int idx)
+static void update_history(struct cpuidle_device *dev, int idx,
+			   uint32_t residency)
 {
 	struct lpm_history *history = &per_cpu(hist, dev->cpu);
 	uint32_t tmr = 0;
@@ -1438,16 +1425,16 @@ static void update_history(struct cpuidle_device *dev, int idx)
 		else
 			history->hptr--;
 
-		history->resi[history->hptr] += dev->last_residency;
+		history->resi[history->hptr] += residency;
 		history->htmr_wkup = 0;
 		tmr = 1;
 	} else
-		history->resi[history->hptr] = dev->last_residency;
+		history->resi[history->hptr] = residency;
 
 	history->mode[history->hptr] = idx;
 
-	RCU_NONIDLE(trace_cpu_pred_hist(history->mode[history->hptr],
-		history->resi[history->hptr], history->hptr, tmr));
+	trace_cpu_pred_hist(history->mode[history->hptr],
+		history->resi[history->hptr], history->hptr, tmr);
 
 	if (history->nsamp < MAXSAMPLES)
 		history->nsamp++;
@@ -1470,13 +1457,17 @@ static int lpm_cpuidle_enter(struct cpuidle_device *dev,
 	/* Read the timer from the CPU that is entering idle */
 	per_cpu(next_hrtimer, dev->cpu) = tick_nohz_get_next_hrtimer();
 
-	cpu_prepare(cpu, idx, true);
+	if (cpu_prepare(cpu, idx, true)) {
+		lpm_wfi();
+		return 0;
+	}
+
 	cluster_prepare(cpu->parent, cpumask, idx, true, start_time);
 
-	RCU_NONIDLE(trace_cpu_idle_enter(idx));
+	trace_cpu_idle_enter(idx);
 	lpm_stats_cpu_enter(idx, start_time);
 
-	if (need_resched() || is_IPI_pending(cpumask_of(dev->cpu)))
+	if (need_resched() || cpus_peek_for_pending_ipi(cpumask_of(dev->cpu)))
 		goto exit;
 
 	if (idx == cpu->nlevels - 1)
@@ -1493,9 +1484,8 @@ exit:
 
 	cluster_unprepare(cpu->parent, cpumask, idx, true, end_time, success);
 	cpu_unprepare(cpu, idx, true);
-	dev->last_residency = ktime_us_delta(ktime_get(), start);
-	update_history(dev, idx);
-	RCU_NONIDLE(trace_cpu_idle_exit(idx, ret));
+	update_history(dev, idx, ktime_us_delta(ktime_get(), start));
+	trace_cpu_idle_exit(idx, ret);
 	if (lpm_prediction && cpu->lpm_prediction) {
 		histtimer_cancel();
 		clusttimer_cancel();
@@ -1504,7 +1494,6 @@ exit:
 		biastimer_cancel();
 		cpu->bias = 0;
 	}
-	local_irq_enable();
 	return idx;
 }
 
@@ -1525,7 +1514,10 @@ static int lpm_cpuidle_s2idle(struct cpuidle_device *dev,
 		return -EPERM;
 	}
 
-	cpu_prepare(cpu, idx, true);
+	ret = cpu_prepare(cpu, idx, true);
+	if (ret)
+		return ret;
+
 	cluster_prepare(cpu->parent, cpumask, idx, false, 0);
 
 	ret = psci_enter_sleep(cpu, idx, false);
@@ -1614,9 +1606,9 @@ static int cluster_cpuidle_register(struct lpm_cluster *cl)
 			struct lpm_cpu_level *cpu_level = &lpm_cpu->levels[i];
 
 			snprintf(st->name, CPUIDLE_NAME_LEN, "C%u\n", i);
-			strlcpy(st->desc, cpu_level->name, CPUIDLE_DESC_LEN);
+			strscpy(st->desc, cpu_level->name, CPUIDLE_DESC_LEN);
 
-			st->flags = 0;
+			st->flags = CPUIDLE_FLAG_RCU_IDLE;
 			st->exit_latency = cpu_level->pwr.exit_latency;
 			st->target_residency = 0;
 			st->enter = lpm_cpuidle_enter;
@@ -1776,15 +1768,14 @@ static int lpm_probe(struct platform_device *pdev)
 	int ret;
 	int size;
 	unsigned int cpu;
-	struct hrtimer *cpu_histtimer;
 	struct kobject *module_kobj = NULL;
 
-	get_online_cpus();
+	cpus_read_lock();
 	lpm_root_node = lpm_of_parse_cluster(pdev);
 
 	if (IS_ERR_OR_NULL(lpm_root_node)) {
 		pr_err("Failed to probe low power modes\n");
-		put_online_cpus();
+		cpus_read_unlock();
 		return PTR_ERR(lpm_root_node);
 	}
 
@@ -1795,10 +1786,10 @@ static int lpm_probe(struct platform_device *pdev)
 	 * how late lpm_levels gets initialized.
 	 */
 	for_each_possible_cpu(cpu) {
-		cpu_histtimer = &per_cpu(histtimer, cpu);
-		hrtimer_init(cpu_histtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-		cpu_histtimer = &per_cpu(biastimer, cpu);
-		hrtimer_init(cpu_histtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+		hrtimer_setup(&per_cpu(histtimer, cpu), histtimer_fn,
+			      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+		hrtimer_setup(&per_cpu(biastimer, cpu), biastimer_fn,
+			      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	}
 
 	cluster_timer_init(lpm_root_node);
@@ -1809,8 +1800,20 @@ static int lpm_probe(struct platform_device *pdev)
 
 	register_cluster_lpm_stats(lpm_root_node, NULL);
 
+	/*
+	 * The levels of the cluster are chosen here and not by the firmware.
+	 * PSCI starts in platform coordinated mode, in which the firmware
+	 * would never go deeper than the power collapse of a single CPU.
+	 */
+	if (psci_has_osi_support()) {
+		ret = psci_set_osi_mode(true);
+		if (ret)
+			pr_err("No OS initiated mode, cluster levels are off: %d\n",
+			       ret);
+	}
+
 	ret = cluster_cpuidle_register(lpm_root_node);
-	put_online_cpus();
+	cpus_read_unlock();
 	if (ret) {
 		pr_err("Failed to register with cpuidle framework\n");
 		goto failed;
@@ -1822,10 +1825,10 @@ static int lpm_probe(struct platform_device *pdev)
 	if (ret)
 		goto failed;
 
-	ret = cpuhp_setup_state(CPUHP_AP_QCOM_CPU_QOS_ONLINE,
+	ret = cpuhp_setup_state(CPUHP_AP_ONLINE_DYN,
 			"AP_QCOM_CPU_QOS_ONLINE",
 			lpm_online_cpu, lpm_offline_cpu);
-	if (ret)
+	if (ret < 0)
 		goto failed;
 #endif
 	module_kobj = kset_find_obj(module_kset, KBUILD_MODNAME);
