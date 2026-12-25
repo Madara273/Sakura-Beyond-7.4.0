@@ -5349,6 +5349,9 @@ BUILD_TAG = "cld:$(CLD_IDS); cmn:$(CMN_IDS); dev:$(DEVNAME)"
 ccflags-y += -DBUILD_TAG=\"$(BUILD_TAG)\"
 endif
 
+# Not part of the WLAN port, the rest of the kernel is built with it
+KBUILD_CPPFLAGS += -UOPLUS_BUG_STABILITY
+
 ifeq ($(CONFIG_ARCH_PINEAPPLE), y)
 ccflags-y += -gdwarf-4
 endif
