@@ -299,7 +299,7 @@ poll_tx:
 		/*if we got an EOT while we marked NAPI as complete*/
 		if (atomic_read(&sys->xmit_eot_cnt) > 0 &&
 		    !atomic_cmpxchg(&sys->in_napi_context, 0, 1)
-		    && napi_reschedule(napi_tx)) {
+		    && napi_schedule(napi_tx)) {
 		    goto poll_tx;
 		}
 	}
@@ -1265,11 +1265,11 @@ int ipa3_setup_sys_pipe(struct ipa_sys_connect_params *sys_in, u32 *clnt_hdl)
 	if (IPA_CLIENT_IS_PROD(sys_in->client) &&
 		ipa3_ctx->tx_napi_enable) {
 		if (sys_in->client != IPA_CLIENT_APPS_WAN_PROD) {
-			netif_tx_napi_add(&ipa3_ctx->generic_ndev,
+			netif_napi_add_tx_weight(ipa3_ctx->generic_ndev,
 			&ep->sys->napi_tx, ipa3_aux_poll_tx_complete,
 			NAPI_TX_WEIGHT);
 		} else {
-			netif_tx_napi_add((struct net_device *)sys_in->priv,
+			netif_napi_add_tx_weight((struct net_device *)sys_in->priv,
 			&ep->sys->napi_tx, ipa3_aux_poll_tx_complete,
 			NAPI_TX_WEIGHT);
 		}
@@ -1506,8 +1506,10 @@ fail_page_recycle_repl:
 fail_napi:
 	/* Delete NAPI TX object. */
 	if (ipa3_ctx->tx_napi_enable &&
-		(IPA_CLIENT_IS_PROD(sys_in->client)))
+		(IPA_CLIENT_IS_PROD(sys_in->client))) {
+		napi_disable(&ep->sys->napi_tx);
 		netif_napi_del(&ep->sys->napi_tx);
+	}
 fail_gen2:
 	ipa_pm_deregister(ep->sys->pm_hdl);
 fail_pm:
@@ -1582,12 +1584,14 @@ int ipa3_teardown_sys_pipe(u32 clnt_hdl)
 		} while (1);
 
 		delete_avail_tx_wrapper_list(ep);
-		/* Delete NAPI TX object. For WAN_PROD, it is deleted
-		 * in rmnet_ipa driver.
+		/* Stop and delete NAPI TX object. For WAN_PROD, it is
+		 * deleted in rmnet_ipa driver.
 		 */
-		if (ipa3_ctx->tx_napi_enable &&
-			(ep->client != IPA_CLIENT_APPS_WAN_PROD))
-			netif_napi_del(&ep->sys->napi_tx);
+		if (ipa3_ctx->tx_napi_enable) {
+			napi_disable(&ep->sys->napi_tx);
+			if (ep->client != IPA_CLIENT_APPS_WAN_PROD)
+				netif_napi_del(&ep->sys->napi_tx);
+		}
 	}
 
 	/* channel stop might fail on timeout if IPA is busy */
@@ -5490,7 +5494,7 @@ start_poll:
 		napi_complete(ep->sys->napi_obj);
 		ret = ipa3_rx_switch_to_intr_mode(ep->sys);
 		if (ret == -GSI_STATUS_PENDING_IRQ &&
-				napi_reschedule(ep->sys->napi_obj))
+				napi_schedule(ep->sys->napi_obj))
 			goto start_poll;
 
 		IPA_ACTIVE_CLIENTS_DEC_EP_NO_BLOCK(ep->client);
@@ -5593,7 +5597,7 @@ start_poll:
 		IPA_STATS_INC_CNT(ep->sys->napi_comp_cnt);
 		ret = ipa3_rx_switch_to_intr_mode(ep->sys);
 		if (ret == -GSI_STATUS_PENDING_IRQ &&
-				napi_reschedule(ep->sys->napi_obj))
+				napi_schedule(ep->sys->napi_obj))
 			goto start_poll;
 		IPA_ACTIVE_CLIENTS_DEC_EP_NO_BLOCK(ep->client);
 	} else {

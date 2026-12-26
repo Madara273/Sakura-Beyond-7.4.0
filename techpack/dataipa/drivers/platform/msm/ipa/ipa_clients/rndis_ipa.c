@@ -247,7 +247,7 @@ static void rndis_ipa_packet_receive_notify
 	(void *private, enum ipa_dp_evt_type evt, unsigned long data);
 static void rndis_ipa_tx_complete_notify
 	(void *private, enum ipa_dp_evt_type evt, unsigned long data);
-static void rndis_ipa_tx_timeout(struct net_device *net);
+static void rndis_ipa_tx_timeout(struct net_device *net, unsigned int txqueue);
 static int rndis_ipa_stop(struct net_device *net);
 static void rndis_ipa_enable_data_path(struct rndis_ipa_dev *rndis_ipa_ctx);
 static struct sk_buff *rndis_encapsulate_skb(struct sk_buff *skb,
@@ -291,7 +291,7 @@ static int rndis_ipa_ep_registers_cfg
 	bool deaggr_enable,
 	bool is_vlan_mode);
 static int rndis_ipa_set_device_ethernet_addr
-	(u8 *dev_ethaddr,
+	(struct net_device *net,
 	u8 device_ethaddr[]);
 static enum rndis_ipa_state rndis_ipa_next_state
 	(enum rndis_ipa_state current_state,
@@ -590,7 +590,7 @@ int rndis_ipa_init(struct ipa_usb_init_params *params)
 	rndis_ipa_debugfs_init(rndis_ipa_ctx);
 
 	result = rndis_ipa_set_device_ethernet_addr
-		(net->dev_addr, rndis_ipa_ctx->device_ethaddr);
+		(net, rndis_ipa_ctx->device_ethaddr);
 	if (result) {
 		RNDIS_IPA_ERROR("set device MAC failed\n");
 		goto fail_set_device_ethernet;
@@ -639,7 +639,7 @@ int rndis_ipa_init(struct ipa_usb_init_params *params)
 		rndis_ipa_ctx->netif_rx_function = netif_receive_skb;
 		RNDIS_IPA_DEBUG("LAN RX NAPI enabled = True");
 	} else {
-		rndis_ipa_ctx->netif_rx_function = netif_rx_ni;
+		rndis_ipa_ctx->netif_rx_function = netif_rx;
 		RNDIS_IPA_DEBUG("LAN RX NAPI enabled = False");
 	}
 
@@ -1075,7 +1075,7 @@ out:
 	dev_kfree_skb_any(skb);
 }
 
-static void rndis_ipa_tx_timeout(struct net_device *net)
+static void rndis_ipa_tx_timeout(struct net_device *net, unsigned int txqueue)
 {
 	struct rndis_ipa_dev *rndis_ipa_ctx = netdev_priv(net);
 	int outstanding = atomic_read(&rndis_ipa_ctx->outstanding_pkts);
@@ -2020,17 +2020,18 @@ static int rndis_ipa_ep_registers_cfg(
 
 /**
  * rndis_ipa_set_device_ethernet_addr() - set device Ethernet address
- * @dev_ethaddr: device Ethernet address
+ * @net: network device
+ * @device_ethaddr: device Ethernet address
  *
  * Returns 0 for success, negative otherwise
  */
 static int rndis_ipa_set_device_ethernet_addr(
-	u8 *dev_ethaddr,
+	struct net_device *net,
 	u8 device_ethaddr[])
 {
 	if (!is_valid_ether_addr(device_ethaddr))
 		return -EINVAL;
-	memcpy(dev_ethaddr, device_ethaddr, ETH_ALEN);
+	eth_hw_addr_set(net, device_ethaddr);
 
 	return 0;
 }
