@@ -476,6 +476,7 @@ static const struct proc_ops proc_calibrate_fops = {
 	.proc_open  = proc_calibrate_fops_open,
 	.proc_read  = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 
 static int cal_status_read_func(struct seq_file *s, void *v)
@@ -513,6 +514,7 @@ static const struct proc_ops proc_cal_status_fops = {
 	.proc_open  = proc_cal_status_fops_open,
 	.proc_read  = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 
 static ssize_t proc_curved_control_read(struct file *file,
@@ -588,6 +590,7 @@ static const struct proc_ops proc_curved_control_ops = {
 	.proc_read  = proc_curved_control_read,
 	.proc_write = proc_curved_control_write,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 
 static ssize_t proc_corner_control_write(struct file *file,
@@ -638,6 +641,7 @@ static ssize_t proc_corner_control_write(struct file *file,
 static const struct proc_ops proc_corner_control_ops = {
 	.proc_write = proc_corner_control_write,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 
 int sec_create_proc(struct touchpanel_data *ts,
