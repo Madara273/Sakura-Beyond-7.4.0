@@ -61,6 +61,7 @@ struct rpmsg_device {
 
 typedef int (*rpmsg_rx_cb_t)(struct rpmsg_device *, void *, int, void *, u32);
 typedef int (*rpmsg_flowcontrol_cb_t)(struct rpmsg_device *, void *, bool);
+typedef int (*rpmsg_rx_sig_t)(struct rpmsg_device *, void *, u32, u32);
 
 /**
  * struct rpmsg_endpoint - binds a local rpmsg address to its user
@@ -68,6 +69,7 @@ typedef int (*rpmsg_flowcontrol_cb_t)(struct rpmsg_device *, void *, bool);
  * @refcount: when this drops to zero, the ept is deallocated
  * @cb: rx callback handler
  * @flow_cb: remote flow control callback handler
+ * @sig_cb: rx serial signal handler
  * @cb_lock: must be taken before accessing/changing @cb
  * @addr: local rpmsg address
  * @priv: private data for the driver's use
@@ -91,6 +93,7 @@ struct rpmsg_endpoint {
 	struct kref refcount;
 	rpmsg_rx_cb_t cb;
 	rpmsg_flowcontrol_cb_t flow_cb;
+	rpmsg_rx_sig_t sig_cb;
 	struct mutex cb_lock;
 	u32 addr;
 	void *priv;
@@ -106,6 +109,7 @@ struct rpmsg_endpoint {
  * @remove: invoked when the rpmsg channel is removed
  * @callback: invoked when an inbound message is received on the channel
  * @flowcontrol: invoked when remote side flow control request is received
+ * @signals: invoked when a serial signal change is received on the channel
  */
 struct rpmsg_driver {
 	struct device_driver drv;
@@ -114,6 +118,7 @@ struct rpmsg_driver {
 	void (*remove)(struct rpmsg_device *dev);
 	int (*callback)(struct rpmsg_device *, void *, int, void *, u32);
 	int (*flowcontrol)(struct rpmsg_device *, void *, bool);
+	int (*signals)(struct rpmsg_device *rpdev, void *priv, u32 old, u32 new);
 };
 
 static inline u16 rpmsg16_to_cpu(struct rpmsg_device *rpdev, __rpmsg16 val)
@@ -190,6 +195,9 @@ __poll_t rpmsg_poll(struct rpmsg_endpoint *ept, struct file *filp,
 ssize_t rpmsg_get_mtu(struct rpmsg_endpoint *ept);
 
 int rpmsg_set_flow_control(struct rpmsg_endpoint *ept, bool pause, u32 dst);
+
+int rpmsg_get_signals(struct rpmsg_endpoint *ept);
+int rpmsg_set_signals(struct rpmsg_endpoint *ept, u32 set, u32 clear);
 
 #else
 
@@ -291,6 +299,23 @@ static inline __poll_t rpmsg_poll(struct rpmsg_endpoint *ept,
 }
 
 static inline ssize_t rpmsg_get_mtu(struct rpmsg_endpoint *ept)
+{
+	/* This shouldn't be possible */
+	WARN_ON(1);
+
+	return -ENXIO;
+}
+
+static inline int rpmsg_get_signals(struct rpmsg_endpoint *ept)
+{
+	/* This shouldn't be possible */
+	WARN_ON(1);
+
+	return -ENXIO;
+}
+
+static inline int rpmsg_set_signals(struct rpmsg_endpoint *ept,
+				    u32 set, u32 clear)
 {
 	/* This shouldn't be possible */
 	WARN_ON(1);
