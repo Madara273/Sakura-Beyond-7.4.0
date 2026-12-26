@@ -1083,7 +1083,7 @@ device_data_err:
     return rc;
 }
 
-static int anc_remove(anc_device_t *pdev)
+static void anc_remove(anc_device_t *pdev)
 {
 #ifdef ANC_USE_SPI
     struct anc_data *data = spi_get_drvdata(pdev);
@@ -1111,7 +1111,6 @@ static int anc_remove(anc_device_t *pdev)
 #ifdef ANC_USE_SPI
     kfree(spi_buffer);
 #endif
-    return 0;
 }
 
 static struct of_device_id anc_of_match[] = {
