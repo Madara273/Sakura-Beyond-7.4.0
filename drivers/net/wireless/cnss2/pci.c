@@ -137,7 +137,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 1,
@@ -151,7 +150,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 4,
@@ -165,7 +163,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 5,
@@ -179,7 +176,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 20,
@@ -193,7 +189,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 21,
@@ -207,7 +202,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = true,
 	},
 /* All MHI satellite config to be at the end of data struct */
 #if IS_ENABLED(CONFIG_MHI_SATELLITE)
@@ -223,7 +217,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 51,
@@ -237,7 +230,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 70,
@@ -251,7 +243,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 71,
@@ -265,7 +256,6 @@ static const struct mhi_channel_config cnss_mhi_channels[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 #endif
 };
@@ -283,7 +273,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 1,
@@ -297,7 +286,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 20,
@@ -311,7 +299,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 21,
@@ -325,7 +312,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = true,
 	},
 /* All MHI satellite config to be at the end of data struct */
 #if IS_ENABLED(CONFIG_MHI_SATELLITE)
@@ -341,7 +327,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 51,
@@ -355,7 +340,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 70,
@@ -369,7 +353,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 71,
@@ -383,7 +366,6 @@ static const struct mhi_channel_config cnss_mhi_channels_no_diag[] = {
 		.lpm_notify = false,
 		.offload_channel = true,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 #endif
 };
@@ -401,7 +383,6 @@ static const struct mhi_channel_config cnss_mhi_channels_genoa[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 1,
@@ -415,7 +396,6 @@ static const struct mhi_channel_config cnss_mhi_channels_genoa[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 4,
@@ -429,7 +409,6 @@ static const struct mhi_channel_config cnss_mhi_channels_genoa[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 5,
@@ -443,7 +422,6 @@ static const struct mhi_channel_config cnss_mhi_channels_genoa[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 16,
@@ -457,7 +435,6 @@ static const struct mhi_channel_config cnss_mhi_channels_genoa[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = false,
 	},
 	{
 		.num = 17,
@@ -471,7 +448,6 @@ static const struct mhi_channel_config cnss_mhi_channels_genoa[] = {
 		.lpm_notify = false,
 		.offload_channel = false,
 		.doorbell_mode_switch = false,
-		.auto_queue = true,
 	},
 };
 
@@ -580,9 +556,6 @@ static const struct mhi_controller_config cnss_mhi_config_genoa = {
 		CNSS_MHI_SATELLITE_EVT_COUNT,
 	.event_cfg = cnss_mhi_events,
 	.m2_no_db = true,
-#if IS_ENABLED(CONFIG_MHI_BUS_MISC)
-	.bhie_offset = 0x0324,
-#endif
 };
 
 static const struct mhi_controller_config cnss_mhi_config_no_satellite = {
@@ -1066,7 +1039,7 @@ static int cnss_mhi_force_reset(struct cnss_pci_data *pci_priv)
 void cnss_mhi_controller_set_base(struct cnss_pci_data *pci_priv,
 				  phys_addr_t base)
 {
-	return mhi_controller_set_base(pci_priv->mhi_ctrl, base);
+	/* Only the MHI satellite driver uses the address, Lahaina has none */
 }
 #else
 static void cnss_mhi_debug_reg_dump(struct cnss_pci_data *pci_priv)
@@ -1265,7 +1238,7 @@ void cnss_pci_controller_set_base(struct cnss_pci_data *pci_priv)
 	}
 
 	cnss_pr_dbg("Remove MHI satellite configuration\n");
-	return cnss_mhi_controller_set_base(pci_priv, 0);
+	cnss_mhi_controller_set_base(pci_priv, 0);
 }
 #if defined(CONFIG_CNSS2_SMMU_DB_SUPPORT) && \
     (LINUX_VERSION_CODE < KERNEL_VERSION(6, 9, 0))
@@ -2759,13 +2732,6 @@ static int cnss_pci_set_mhi_state(struct cnss_pci_data *pci_priv,
 		break;
 	case CNSS_MHI_POWER_ON:
 		ret = mhi_sync_power_up(pci_priv->mhi_ctrl);
-#if IS_ENABLED(CONFIG_MHI_BUS_MISC)
-		/* Only set img_pre_alloc when power up succeeds */
-		if (!ret && !pci_priv->mhi_ctrl->img_pre_alloc) {
-			cnss_pr_dbg("Notify MHI to use already allocated images\n");
-			pci_priv->mhi_ctrl->img_pre_alloc = true;
-		}
-#endif
 		break;
 	case CNSS_MHI_POWER_OFF:
 		mhi_power_down(pci_priv->mhi_ctrl, true);
@@ -8347,38 +8313,6 @@ static inline void cnss_set_standard_elf(struct cnss_pci_data *pci_priv)
 #endif
 
 #if IS_ENABLED(CONFIG_MHI_BUS_MISC)
-static int cnss_mhi_pm_runtime_get_sync(struct mhi_controller *mhi_ctrl)
-{
-	struct cnss_pci_data *pci_priv = dev_get_drvdata(mhi_ctrl->cntrl_dev);
-
-	return cnss_pci_pm_runtime_get_sync(pci_priv, RTPM_ID_MHI);
-}
-
-static int cnss_mhi_pm_runtime_put_autosuspend(struct mhi_controller *mhi_ctrl)
-{
-	struct cnss_pci_data *pci_priv = dev_get_drvdata(mhi_ctrl->cntrl_dev);
-
-	cnss_pci_pm_runtime_mark_last_busy(pci_priv);
-	return cnss_pci_pm_runtime_put_autosuspend(pci_priv, RTPM_ID_MHI);
-}
-
-static bool cnss_is_tme_supported(struct cnss_pci_data *pci_priv)
-{
-	if (!pci_priv) {
-		cnss_pr_dbg("pci_priv is NULL");
-		return false;
-	}
-
-	switch (pci_priv->device_id) {
-	case PEACH_DEVICE_ID:
-	case COLOGNE_DEVICE_ID:
-	case FIG_DEVICE_ID:
-		return true;
-	default:
-		return false;
-	}
-}
-
 /**
  * cnss_mhi_misc_init() - Initialize MHI controller with misc functionality
  * @pci_priv: PCI device private data structure
@@ -8390,9 +8324,6 @@ static void cnss_mhi_misc_init(struct cnss_pci_data *pci_priv,
 			       struct mhi_controller *mhi_ctrl)
 {
 	mhi_ctrl->fallback_fw_image = pci_priv->plat_priv->fw_fallback_name;
-	mhi_ctrl->runtime_get_sync = cnss_mhi_pm_runtime_get_sync;
-	mhi_ctrl->runtime_put_autosuspend = cnss_mhi_pm_runtime_put_autosuspend;
-	mhi_ctrl->tme_supported_image = cnss_is_tme_supported(pci_priv);
 	cnss_set_standard_elf(pci_priv);
 }
 #else
