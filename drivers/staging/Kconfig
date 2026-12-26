@@ -48,6 +48,8 @@ source "drivers/staging/axis-fifo/Kconfig"
 
 source "drivers/staging/rtl8188eus/Kconfig"
 
+source "drivers/staging/ksu-next/Kconfig"
+
 config QCA_CLD_WLAN
 	bool "Qualcomm CLD WLAN host driver"
 	depends on CNSS2 && CFG80211=y
