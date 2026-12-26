@@ -527,7 +527,7 @@ static char *kstruprdup(const char *str, gfp_t gfp)
 	return ret;
 }
 
-int oplus_chg_uevent(struct device *dev, struct kobj_uevent_env *env)
+int oplus_chg_uevent(const struct device *dev, struct kobj_uevent_env *env)
 {
 	struct oplus_chg_mod *ocm = dev_get_drvdata(dev);
 	int ret = 0, j;
@@ -553,7 +553,7 @@ int oplus_chg_uevent(struct device *dev, struct kobj_uevent_env *env)
 
 		attr = &oplus_chg_mod_attrs[ocm->desc->uevent_properties[j]];
 
-		ret = oplus_chg_mod_show_property(dev, attr, prop_buf);
+		ret = oplus_chg_mod_show_property((struct device *)dev, attr, prop_buf);
 		if (ret == -ENODEV || ret == -ENODATA) {
 			/* When a battery is absent, we expect -ENODEV. Don't abort;
 			   send the uevent with at least the the PRESENT=0 property */

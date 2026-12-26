@@ -42,6 +42,7 @@
 #include <linux/regulator/driver.h>
 #include <linux/regulator/of_regulator.h>
 #include <linux/regulator/machine.h>
+#include <linux/pinctrl/consumer.h>
 #ifdef CONFIG_OPLUS_CHG_OOS
 #include <linux/oem/boot_mode.h>
 #else
