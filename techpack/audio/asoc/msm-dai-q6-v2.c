@@ -6997,8 +6997,9 @@ static int msm_dai_q6_mi2s_platform_data_validation(
 			dai_driver->playback.channels_min = 1;
 			dai_driver->playback.channels_max = ch_cnt << 1;
 		} else {
-			dai_driver->playback.channels_min = 0;
-			dai_driver->playback.channels_max = 0;
+			/* The sound card is refused if a DAI has no channel */
+			dai_driver->playback.channels_min = 1;
+			dai_driver->playback.channels_max = 1;
 		}
 	} else {
 		if (ch_cnt) {
@@ -7008,8 +7009,8 @@ static int msm_dai_q6_mi2s_platform_data_validation(
 			dai_driver->capture.channels_min = 1;
 			dai_driver->capture.channels_max = ch_cnt << 1;
 		} else {
-			dai_driver->capture.channels_min = 0;
-			dai_driver->capture.channels_max = 0;
+			dai_driver->capture.channels_min = 1;
+			dai_driver->capture.channels_max = 1;
 		}
 	}
 	dev_dbg(&pdev->dev, "%s: sdlines 0x%x\n",
