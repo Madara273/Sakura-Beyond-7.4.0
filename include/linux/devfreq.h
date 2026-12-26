@@ -102,6 +102,8 @@ struct devfreq_dev_status {
  * @max_state:		The size of freq_table.
  *
  * @is_cooling_device: A self-explanatory boolean giving the device a
+ * @raw_limits:	The frequencies are bandwidth votes or levels instead of Hz, so
+ *		the limits set by user space must not be rounded to kHz.
  *                     cooling effect property.
  * @dev_groups:		Optional device-specific sysfs attribute groups that to
  *			be attached to the devfreq device.
@@ -121,6 +123,9 @@ struct devfreq_dev_profile {
 	unsigned int max_state;
 
 	bool is_cooling_device;
+#ifdef CONFIG_QCOM_DEVFREQ_ICC
+	bool raw_limits;
+#endif
 
 	const struct attribute_group **dev_groups;
 };
@@ -163,6 +168,9 @@ struct devfreq_stats {
  * @user_max_freq_req:	PM QoS maximum frequency request from user (via sysfs)
  * @scaling_min_freq:	Limit minimum frequency requested by OPP interface
  * @scaling_max_freq:	Limit maximum frequency requested by OPP interface
+ * @min_freq:	Lower limit of user space or the governor, for raw_limits only
+ * @max_freq:	Upper limit of user space or the governor, for raw_limits only
+ * @event_lock:	Serialises the governor events with the sysfs writes
  * @stop_polling:	 devfreq polling status of a device.
  * @suspend_freq:	 frequency of a device set during suspend phase.
  * @resume_freq:	 frequency of a device set in resume phase.
@@ -205,6 +213,11 @@ struct devfreq {
 	struct dev_pm_qos_request user_max_freq_req;
 	unsigned long scaling_min_freq;
 	unsigned long scaling_max_freq;
+#ifdef CONFIG_QCOM_DEVFREQ_ICC
+	unsigned long min_freq;
+	unsigned long max_freq;
+	struct mutex event_lock;
+#endif
 	bool stop_polling;
 
 	unsigned long suspend_freq;

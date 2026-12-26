@@ -22,7 +22,7 @@
 #include <linux/platform_device.h>
 #include <linux/of.h>
 #include <linux/module.h>
-#include "governor.h"
+#include <linux/devfreq-governor.h>
 
 struct cpu_state {
 	unsigned int freq;
@@ -323,7 +323,7 @@ out:
 
 static unsigned int interpolate_freq(struct devfreq *df, unsigned int cpu)
 {
-	unsigned long *freq_table = df->profile->freq_table;
+	unsigned long *freq_table = df->freq_table;
 	unsigned int cpu_min = state[cpu]->min_freq;
 	unsigned int cpu_max = state[cpu]->max_freq;
 	unsigned int cpu_freq = state[cpu]->freq;
@@ -331,7 +331,7 @@ static unsigned int interpolate_freq(struct devfreq *df, unsigned int cpu)
 
 	if (freq_table) {
 		dev_min = freq_table[0];
-		dev_max = freq_table[df->profile->max_state - 1];
+		dev_max = freq_table[df->max_state - 1];
 	} else {
 		if (df->max_freq <= df->min_freq)
 			return 0;

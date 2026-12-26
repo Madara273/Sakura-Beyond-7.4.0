@@ -22,7 +22,7 @@
 #include <linux/of.h>
 #include <linux/devfreq.h>
 #include <trace/events/power.h>
-#include "governor.h"
+#include <linux/devfreq-governor.h>
 #include "governor_bw_hwmon.h"
 
 #define NUM_MBPS_ZONES		10
@@ -888,7 +888,7 @@ static int devfreq_bw_hwmon_ev_handler(struct devfreq *df,
 		dev_dbg(df->dev.parent,
 			"Disabled dev BW HW monitor governor\n");
 		break;
-	case DEVFREQ_GOV_INTERVAL:
+	case DEVFREQ_GOV_UPDATE_INTERVAL:
 		node = df->data;
 		sample_ms = *(unsigned int *)data;
 		if (sample_ms < node->sample_ms) {
@@ -906,7 +906,7 @@ static int devfreq_bw_hwmon_ev_handler(struct devfreq *df,
 		 */
 		hw = node->hw;
 		hw->suspend_hwmon(hw);
-		devfreq_interval_update(df, &sample_ms);
+		devfreq_update_interval(df, &sample_ms);
 		ret = hw->resume_hwmon(hw);
 		if (ret < 0) {
 			dev_err(df->dev.parent,
@@ -948,7 +948,8 @@ out:
 
 static struct devfreq_governor devfreq_gov_bw_hwmon = {
 	.name = "bw_hwmon",
-	.immutable = 1,
+	.attrs = DEVFREQ_GOV_ATTR_POLLING_INTERVAL,
+	.flags = DEVFREQ_GOV_FLAG_IMMUTABLE,
 	.get_target_freq = devfreq_bw_hwmon_get_freq,
 	.event_handler = devfreq_bw_hwmon_ev_handler,
 };
