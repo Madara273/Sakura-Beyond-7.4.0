@@ -65,7 +65,7 @@ static void kgsl_sync_fence_release(struct dma_fence *fence)
 	struct kgsl_sync_fence *kfence = (struct kgsl_sync_fence *)fence;
 
 	kgsl_sync_timeline_put(kfence->parent);
-	kfree(kfence);
+	kfree_rcu(kfence, fence.rcu);
 }
 
 /* Called with ktimeline->lock held */
@@ -244,57 +244,6 @@ out:
 	return ret;
 }
 
-static void kgsl_sync_timeline_value_str(struct dma_fence *fence,
-					char *str, int size)
-{
-	struct kgsl_sync_fence *kfence = (struct kgsl_sync_fence *)fence;
-	struct kgsl_sync_timeline *ktimeline = kfence->parent;
-	struct kgsl_context *context = NULL;
-	unsigned long flags;
-	int ret = 0;
-
-	unsigned int timestamp_retired;
-	unsigned int timestamp_queued;
-
-	if (!kref_get_unless_zero(&ktimeline->kref))
-		return;
-	if (!ktimeline->device)
-		goto put_timeline;
-
-	spin_lock_irqsave(&ktimeline->lock, flags);
-	ret = _kgsl_context_get(ktimeline->context);
-	context = ret ? ktimeline->context : NULL;
-	spin_unlock_irqrestore(&ktimeline->lock, flags);
-
-	/* Get the last signaled timestamp if the context is not valid */
-	timestamp_queued = ktimeline->last_timestamp;
-	timestamp_retired = timestamp_queued;
-	if (context) {
-		kgsl_readtimestamp(ktimeline->device, context,
-			KGSL_TIMESTAMP_RETIRED, &timestamp_retired);
-
-		kgsl_readtimestamp(ktimeline->device, context,
-			KGSL_TIMESTAMP_QUEUED, &timestamp_queued);
-
-		kgsl_context_put(context);
-	}
-
-	snprintf(str, size, "%u queued:%u retired:%u",
-		ktimeline->last_timestamp,
-		timestamp_queued, timestamp_retired);
-
-put_timeline:
-	kgsl_sync_timeline_put(ktimeline);
-}
-
-static void kgsl_sync_fence_value_str(struct dma_fence *fence,
-					char *str, int size)
-{
-	struct kgsl_sync_fence *kfence = (struct kgsl_sync_fence *)fence;
-
-	snprintf(str, size, "%u", kfence->timestamp);
-}
-
 static const char *kgsl_sync_fence_driver_name(struct dma_fence *fence)
 {
 	return "kgsl-timeline";
@@ -388,7 +337,8 @@ static void kgsl_sync_timeline_destroy(struct kref *kref)
 	struct kgsl_sync_timeline *ktimeline =
 		container_of(kref, struct kgsl_sync_timeline, kref);
 
-	kfree(ktimeline);
+	/* The fence core reads the name under RCU */
+	kfree_rcu(ktimeline, rcu);
 }
 
 void kgsl_sync_timeline_put(struct kgsl_sync_timeline *ktimeline)
@@ -404,9 +354,6 @@ static const struct dma_fence_ops kgsl_sync_fence_ops = {
 	.signaled = kgsl_sync_fence_has_signaled,
 	.wait = dma_fence_default_wait,
 	.release = kgsl_sync_fence_release,
-
-	.fence_value_str = kgsl_sync_fence_value_str,
-	.timeline_value_str = kgsl_sync_timeline_value_str,
 };
 
 static void kgsl_sync_fence_callback(struct dma_fence *fence,
@@ -455,18 +402,14 @@ static void kgsl_get_fence_names(struct dma_fence *fence,
 	for (i = 0; i < num_fences; i++) {
 		struct dma_fence *f = fences[i];
 		struct fence_info *fi = &info_ptr->fences[i];
-		int len;
 
-		len =  scnprintf(fi->name, sizeof(fi->name), "%s %s",
-			f->ops->get_driver_name(f),
-			f->ops->get_timeline_name(f));
-
-		if (f->ops->fence_value_str) {
-			len += scnprintf(fi->name + len, sizeof(fi->name) - len,
-				": ");
-			f->ops->fence_value_str(f, fi->name + len,
-				sizeof(fi->name) - len);
-		}
+		/* The names are only valid under RCU */
+		rcu_read_lock();
+		scnprintf(fi->name, sizeof(fi->name), "%s %s: %llu",
+			(const char __force *)dma_fence_driver_name(f),
+			(const char __force *)dma_fence_timeline_name(f),
+			f->seqno);
+		rcu_read_unlock();
 	}
 }
 
@@ -532,6 +475,7 @@ void kgsl_sync_fence_async_cancel(struct kgsl_sync_fence_cb *kcb)
 
 struct kgsl_syncsource {
 	struct kref refcount;
+	struct rcu_head rcu;
 	char name[32];
 	int id;
 	struct kgsl_process_private *private;
@@ -623,7 +567,7 @@ static void kgsl_syncsource_destroy(struct kref *kref)
 	/* Done with process private. Release the refcount */
 	kgsl_process_private_put(private);
 
-	kfree(syncsource);
+	kfree_rcu(syncsource, rcu);
 }
 
 void kgsl_syncsource_put(struct kgsl_syncsource *syncsource)
@@ -814,7 +758,7 @@ static void kgsl_syncsource_fence_release(struct dma_fence *fence)
 	/* Release the refcount on the syncsource */
 	kgsl_syncsource_put(sfence->parent);
 
-	kfree(sfence);
+	kfree_rcu(sfence, fence.rcu);
 }
 
 void kgsl_syncsource_process_release_syncsources(
@@ -862,23 +806,11 @@ static const char *kgsl_syncsource_driver_name(struct dma_fence *fence)
 	return "kgsl-syncsource-timeline";
 }
 
-static void kgsl_syncsource_fence_value_str(struct dma_fence *fence,
-						char *str, int size)
-{
-	/*
-	 * Each fence is independent of the others on the same timeline.
-	 * We use a different context for each of them.
-	 */
-	snprintf(str, size, "%llu", fence->context);
-}
-
 static const struct dma_fence_ops kgsl_syncsource_fence_ops = {
 	.get_driver_name = kgsl_syncsource_driver_name,
 	.get_timeline_name = kgsl_syncsource_get_timeline_name,
 	.enable_signaling = kgsl_syncsource_enable_signaling,
 	.wait = dma_fence_default_wait,
 	.release = kgsl_syncsource_fence_release,
-
-	.fence_value_str = kgsl_syncsource_fence_value_str,
 };
 
