@@ -396,7 +396,7 @@ static int _iommu_map_sg(struct kgsl_pagetable *pt,
 {
 	struct kgsl_device *device = KGSL_MMU_DEVICE(pt->mmu);
 	struct kgsl_iommu_pt *iommu_pt = pt->priv;
-	size_t mapped;
+	ssize_t mapped;
 
 	/* Sign extend TTBR1 addresses all the way to avoid warning */
 	if (addr & (1ULL << 48))
@@ -404,7 +404,7 @@ static int _iommu_map_sg(struct kgsl_pagetable *pt,
 
 	mapped = iommu_map_sg(iommu_pt->domain, addr, sg, nents, flags, GFP_KERNEL);
 
-	if (mapped == 0) {
+	if (mapped <= 0) {
 		dev_err(device->dev, "map sg err: 0x%016llX, %d, %x, %zd\n",
 			addr, nents, flags, mapped);
 		return  -ENODEV;
