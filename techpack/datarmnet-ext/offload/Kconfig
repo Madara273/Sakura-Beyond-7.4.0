@@ -1,10 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
 #
 # RMNET_OFFLOAD driver
 #
 
 menuconfig RMNET_OFFLOAD
-    tristate "Rmnet offload support"
-    default m
-    depends on RMNET_CORE
-    ---help---
-        Offload support for the RmNet driver
+	tristate "Rmnet offload support"
+	depends on RMNET_CORE
+	help
+	  Offload support for the RmNet driver

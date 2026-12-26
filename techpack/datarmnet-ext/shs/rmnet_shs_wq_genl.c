@@ -22,9 +22,9 @@ DATARMNETc252c204a8;
 #define DATARMNETe429c5f3dd	(0xbf7+4364-0x1c04)
 static struct nla_policy DATARMNET23b45455b1[DATARMNETcecb35ee33+
 (0xd26+209-0xdf6)]={[DATARMNET7d289a7bfa]={.type=NLA_S32},[DATARMNET813a742587]=
-{.type=NLA_EXACT_LEN,.len=sizeof(struct DATARMNET6c41b886b2)},[
-DATARMNET50e1cd26c7]={.type=NLA_EXACT_LEN,.len=sizeof(struct DATARMNET837c876a22
-)},[DATARMNETaa0fe5a855]={.type=NLA_NUL_STRING,.len=DATARMNETe429c5f3dd},};
+NLA_POLICY_EXACT_LEN(sizeof(struct DATARMNET6c41b886b2)),[
+DATARMNET50e1cd26c7]=NLA_POLICY_EXACT_LEN(sizeof(struct DATARMNET837c876a22
+)),[DATARMNETaa0fe5a855]={.type=NLA_NUL_STRING,.len=DATARMNETe429c5f3dd},};
 #define DATARMNETcfe22ed4d3(DATARMNET5aeb0ef9bc, DATARMNETbd9859b58e)			\
 	{						\
 		.cmd	= DATARMNET5aeb0ef9bc,				\
@@ -39,7 +39,7 @@ DATARMNETd81d2866ba),DATARMNETcfe22ed4d3(DATARMNET51b1ee5a68,DATARMNETc850634243
 ),};struct genl_family DATARMNETecc643c219={.hdrsize=(0xd2d+202-0xdf7),.name=
 DATARMNET0228d9f101,.version=DATARMNET0fa03ac25b,.maxattr=DATARMNETcecb35ee33,.
 policy=DATARMNET23b45455b1,.ops=DATARMNETf2d168ff8d,.n_ops=ARRAY_SIZE(
-DATARMNETf2d168ff8d),};int DATARMNET5d4ca1da1c(struct genl_info*
+DATARMNETf2d168ff8d),.resv_start_op=DATARMNET51b1ee5a68+1,};int DATARMNET5d4ca1da1c(struct genl_info*
 DATARMNET54338da2ff,int val){struct sk_buff*skb;void*msg_head;int rc;skb=
 genlmsg_new(NLMSG_GOODSIZE,GFP_ATOMIC);if(skb==NULL)goto DATARMNETbf4095f79e;
 msg_head=genlmsg_put(skb,(0xd2d+202-0xdf7),DATARMNET54338da2ff->snd_seq+

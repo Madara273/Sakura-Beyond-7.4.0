@@ -1,10 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
 #
 # RMNET_SHS driver
 #
 
 menuconfig RMNET_SHS
-    tristate "Rmnet SHS driver"
-    default m
-    depends on RMNET_CORE
-    ---help---
-        performance mode of rmnet driver
+	tristate "Rmnet SHS driver"
+	depends on RMNET_CORE && RPS
+	help
+	  Performance mode of the RmNet driver. It spreads the flows of the
+	  modem over the CPUs.
