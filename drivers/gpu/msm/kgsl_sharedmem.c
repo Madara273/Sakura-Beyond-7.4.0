@@ -615,16 +615,17 @@ static void _dma_cache_op(struct device *dev, struct page *page,
 	sg_set_page(&sgl, page, PAGE_SIZE, 0);
 	sg_dma_address(&sgl) = page_to_phys(page);
 
+	/* Only the sync for the CPU invalidates, the one for the device cleans */
 	switch (op) {
 	case KGSL_CACHE_OP_FLUSH:
 		dma_sync_sg_for_device(dev, &sgl, 1, DMA_TO_DEVICE);
-		dma_sync_sg_for_device(dev, &sgl, 1, DMA_FROM_DEVICE);
+		dma_sync_sg_for_cpu(dev, &sgl, 1, DMA_FROM_DEVICE);
 		break;
 	case KGSL_CACHE_OP_CLEAN:
 		dma_sync_sg_for_device(dev, &sgl, 1, DMA_TO_DEVICE);
 		break;
 	case KGSL_CACHE_OP_INV:
-		dma_sync_sg_for_device(dev, &sgl, 1, DMA_FROM_DEVICE);
+		dma_sync_sg_for_cpu(dev, &sgl, 1, DMA_FROM_DEVICE);
 		break;
 	}
 }
