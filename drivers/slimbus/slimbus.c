@@ -67,10 +67,10 @@ const struct slim_device_id *slim_get_device_id(const struct slim_device *sdev)
 }
 EXPORT_SYMBOL(slim_get_device_id);
 
-static int slim_device_match(struct device *dev, struct device_driver *driver)
+static int slim_device_match(struct device *dev, const struct device_driver *driver)
 {
 	struct slim_device *slim_dev;
-	struct slim_driver *drv = to_slim_driver(driver);
+	const struct slim_driver *drv = to_slim_driver(driver);
 
 	if (dev->type == &slim_dev_type)
 		slim_dev = to_slim_device(dev);
@@ -162,6 +162,8 @@ struct bus_type slimbus_type = {
 };
 EXPORT_SYMBOL(slimbus_type);
 
+static bool slimbus_registered;
+
 struct device slimbus_dev = {
 	.init_name = "slimbus",
 };
@@ -182,6 +184,8 @@ static int __init slimbus_init(void)
 
 	if (retval)
 		bus_unregister(&slimbus_type);
+	else
+		slimbus_registered = true;
 
 	return retval;
 }
@@ -471,7 +475,7 @@ static int slim_register_controller(struct slim_controller *ctrl)
 	int ret = 0;
 
 	/* Can't register until after driver model init */
-	if (WARN_ON(!slimbus_type.p)) {
+	if (WARN_ON(!slimbus_registered)) {
 		ret = -EPROBE_DEFER;
 		goto out_list;
 	}
@@ -3468,7 +3472,7 @@ int of_register_slim_devices(struct slim_controller *ctrl)
 			of_node_put(node);
 			goto of_slim_err;
 		}
-		if (of_modalias_node(node, name, SLIMBUS_NAME_SIZE) < 0) {
+		if (of_alias_from_compatible(node, name, SLIMBUS_NAME_SIZE) < 0) {
 			dev_err(&ctrl->dev, "of_slim: modalias failure on %s\n",
 				node->full_name);
 			kfree(name);

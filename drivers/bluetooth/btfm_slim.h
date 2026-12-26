@@ -63,6 +63,7 @@ struct btfmslim {
 	uint32_t num_rx_port;
 	uint32_t num_tx_port;
 	uint32_t sample_rate;
+	uint32_t dai_rate[BTFM_SLIM_NUM_CODEC_DAIS];
 
 	struct btfmslim_ch *rx_chs;
 	struct btfmslim_ch *tx_chs;
