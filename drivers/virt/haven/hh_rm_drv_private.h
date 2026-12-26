@@ -123,7 +123,7 @@ struct hh_vm_console_common_req_payload {
 struct hh_vm_console_write_req_payload {
 	hh_vmid_t vmid;
 	u16 num_bytes;
-	u8 data[0];
+	u8 data[];
 } __packed;
 
 /* Message ID headers */
@@ -205,8 +205,8 @@ struct hh_vm_irq_notify_req_payload {
 		struct __packed {
 			hh_vmid_t vmid;
 			u16 reserved;
-		} vmids[0];
-	} optional[0];
+		} vmids[];
+	} optional[];
 } __packed;
 
 /* Call: MEM_QCOM_LOOKUP_SGL */
@@ -292,4 +292,19 @@ struct hh_vm_get_hyp_res_resp_entry *
 hh_rm_vm_get_hyp_res(hh_vmid_t vmid, u32 *out_n_entries);
 int hh_msgq_populate_cap_info(enum hh_msgq_label label, u64 cap_id,
 					int direction, int irq);
+#if IS_ENABLED(CONFIG_QCOM_HYP_CORE_CTL)
+int hh_vcpu_populate_affinity_info(u32 cpu_index, u64 cap_id);
+int hh_vpm_grp_populate_info(u64 cap_id, int virq_num);
+#else
+static inline int hh_vcpu_populate_affinity_info(u32 cpu_index, u64 cap_id)
+{
+	return 0;
+}
+
+static inline int hh_vpm_grp_populate_info(u64 cap_id, int virq_num)
+{
+	return 0;
+}
+#endif
+
 #endif /* __HH_RM_DRV_PRIVATE_H */

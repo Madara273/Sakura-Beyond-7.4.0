@@ -186,7 +186,7 @@ struct hh_rm_notif_vm_irq_accepted_payload {
 struct hh_rm_notif_vm_console_chars {
 	hh_vmid_t vmid;
 	u16 num_bytes;
-	u8 bytes[0];
+	u8 bytes[];
 } __packed;
 
 struct notifier_block;
