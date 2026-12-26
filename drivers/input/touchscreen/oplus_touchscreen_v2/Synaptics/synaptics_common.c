@@ -558,6 +558,7 @@ static const struct proc_ops tp_RT251_proc_fops = {
 	.proc_open  = RT251_open,
 	.proc_read  = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 #else
 static const struct file_operations tp_RT251_proc_fops = {
@@ -605,6 +606,7 @@ static const struct proc_ops tp_RT76_proc_fops = {
 	.proc_open  = RT76_open,
 	.proc_read  = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 #else
 static const struct file_operations tp_RT76_proc_fops = {
@@ -661,6 +663,7 @@ static const struct proc_ops tp_DRT_proc_fops = {
 	.proc_open  = DRT_open,
 	.proc_read  = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 #else
 static const struct file_operations tp_DRT_proc_fops = {
@@ -732,6 +735,7 @@ static const struct proc_ops touch_filter_proc_fops = {
 	.proc_read  = proc_touchfilter_control_read,
 	.proc_write = proc_touchfilter_control_write,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 #else
 static const struct file_operations touch_filter_proc_fops = {

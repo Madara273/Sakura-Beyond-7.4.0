@@ -6024,6 +6024,7 @@ static const struct proc_ops proc_vibration_style_ops = {
 	.proc_read = proc_vibration_style_read,
 	.proc_write = proc_vibration_style_write,
 	.proc_open =  aw_file_open,
+	.proc_lseek =  default_llseek,
 };
 
 static int init_vibrator_proc(struct aw_haptic *aw_haptic)

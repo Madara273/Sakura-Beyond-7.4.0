@@ -7823,6 +7823,7 @@ static const struct proc_ops proc_vibration_style_ops = {
 	.proc_read = proc_vibration_style_read,
 	.proc_write = proc_vibration_style_write,
 	.proc_open =  aw8697_file_open,
+	.proc_lseek =  default_llseek,
 };
 
 static ssize_t aw8697_file_write(struct file* filp, const char* buff, size_t len, loff_t* off)
