@@ -105,8 +105,7 @@ static void btfm_slim_dai_shutdown(struct snd_pcm_substream *substream,
 	struct btfmslim_ch *ch;
 	uint8_t rxport, grp = false, nchan = 1;
 
-	BTFMSLIM_DBG("dai->name: %s, dai->id: %d, dai->rate: %d", dai->name,
-		dai->id, dai->rate);
+	BTFMSLIM_DBG("dai->name: %s, dai->id: %d", dai->name, dai->id);
 
 	switch (dai->id) {
 	case BTFM_FM_SLIM_TX:
@@ -149,9 +148,14 @@ static int btfm_slim_dai_hw_params(struct snd_pcm_substream *substream,
 			    struct snd_pcm_hw_params *params,
 			    struct snd_soc_dai *dai)
 {
+	struct btfmslim *btfmslim = dai->dev->platform_data;
+
 	BTFMSLIM_DBG("dai->name = %s DAI-ID %x rate %d num_ch %d",
 		dai->name, dai->id, params_rate(params),
 		params_channels(params));
+
+	if (dai->id >= 0 && dai->id < BTFM_SLIM_NUM_CODEC_DAIS)
+		btfmslim->dai_rate[dai->id] = params_rate(params);
 
 	return 0;
 }
@@ -166,11 +170,16 @@ static int btfm_slim_dai_prepare(struct snd_pcm_substream *substream,
 
 	bt_soc_enable_status = 0;
 
-	BTFMSLIM_DBG("dai->name: %s, dai->id: %d, dai->rate: %d", dai->name,
-		dai->id, dai->rate);
+	if (dai->id < 0 || dai->id >= BTFM_SLIM_NUM_CODEC_DAIS) {
+		BTFMSLIM_ERR("dai->id is invalid:%d", dai->id);
+		return ret;
+	}
 
 	/* save sample rate */
-	btfmslim->sample_rate = dai->rate;
+	btfmslim->sample_rate = btfmslim->dai_rate[dai->id];
+
+	BTFMSLIM_DBG("dai->name: %s, dai->id: %d, dai->rate: %d", dai->name,
+		dai->id, btfmslim->sample_rate);
 
 	switch (dai->id) {
 	case BTFM_FM_SLIM_TX:
@@ -205,7 +214,8 @@ static int btfm_slim_dai_prepare(struct snd_pcm_substream *substream,
 		return ret;
 	}
 
-	ret = btfm_slim_enable_ch(btfmslim, ch, rxport, dai->rate, grp, nchan);
+	ret = btfm_slim_enable_ch(btfmslim, ch, rxport,
+				  btfmslim->sample_rate, grp, nchan);
 
 	/* save the enable channel status */
 	if (ret == 0)
@@ -220,8 +230,8 @@ static int btfm_slim_dai_prepare(struct snd_pcm_substream *substream,
 
 /* This function will be called once during boot up */
 static int btfm_slim_dai_set_channel_map(struct snd_soc_dai *dai,
-				unsigned int tx_num, unsigned int *tx_slot,
-				unsigned int rx_num, unsigned int *rx_slot)
+				unsigned int tx_num, const unsigned int *tx_slot,
+				unsigned int rx_num, const unsigned int *rx_slot)
 {
 	int ret = -EINVAL, i;
 	struct btfmslim *btfmslim = dai->dev->platform_data;
@@ -281,7 +291,7 @@ error:
 	return ret;
 }
 
-static int btfm_slim_dai_get_channel_map(struct snd_soc_dai *dai,
+static int btfm_slim_dai_get_channel_map(const struct snd_soc_dai *dai,
 				 unsigned int *tx_num, unsigned int *tx_slot,
 				 unsigned int *rx_num, unsigned int *rx_slot)
 {

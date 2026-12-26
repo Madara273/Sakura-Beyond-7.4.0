@@ -18,6 +18,9 @@ struct slim_device_id {
 
 	/* Data private to the driver */
 	kernel_ulong_t driver_data;
+
+	/* The SLIMbus framework of the vendor kernel matches by name */
+	char name[SLIMBUS_NAME_SIZE];
 };
 
 #endif /* ifndef LINUX_DEVICE_ID_SLIM_H */
