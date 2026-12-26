@@ -377,7 +377,7 @@ static int setup_fifo_params(struct spi_device *spi_slv,
 	}
 
 	if (spi_slv->mode & SPI_CS_HIGH)
-		demux_output_inv |= BIT(spi_slv->chip_select);
+		demux_output_inv |= BIT(spi_get_chipselect(spi_slv, 0));
 
 	if (spi_slv->controller_data) {
 		u32 cs_clk_delay = 0;
@@ -395,7 +395,7 @@ static int setup_fifo_params(struct spi_device *spi_slv,
 		(inter_words_delay | cs_clk_delay);
 	}
 
-	demux_sel = spi_slv->chip_select;
+	demux_sel = spi_get_chipselect(spi_slv, 0);
 	mas->cur_speed_hz = spi_slv->max_speed_hz;
 	mas->cur_word_len = spi_slv->bits_per_word;
 
@@ -873,7 +873,7 @@ static int setup_gsi_xfer(struct spi_transfer *xfer,
 		rx_nent++;
 	}
 
-	cs |= spi_slv->chip_select;
+	cs |= spi_get_chipselect(spi_slv, 0);
 	if (!xfer->cs_change) {
 		if (!list_is_last(&xfer->transfer_list,
 					&spi->cur_msg->transfers))
@@ -2169,7 +2169,7 @@ static int spi_geni_probe(struct platform_device *pdev)
 			 "qcom,slv-ctrl");
 	if (slave_en) {
 		spi->slave = true;
-		spi->slave_abort = spi_slv_abort;
+		spi->target_abort = spi_slv_abort;
 	}
 
 	geni_mas->slave_cross_connected =

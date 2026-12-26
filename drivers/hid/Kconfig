@@ -1541,4 +1541,17 @@ endif # HID
 
 source "drivers/hid/usbhid/Kconfig"
 
+config HID_QVR
+	tristate "QVR support"
+	depends on HID
+	help
+	Say 'Y' or 'M' if you want to connect an external device to
+	stream sensor data for QVR support.
+
+	This module handles sensor data from external device and
+	writes it in to shared memory. Sensor data includes
+	temperature, accelerometer, gyroscope, magnetometer data.
+
+	If unsure, say Y.
+
 endif # HID_SUPPORT
