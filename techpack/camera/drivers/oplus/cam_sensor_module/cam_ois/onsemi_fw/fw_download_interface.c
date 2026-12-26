@@ -265,10 +265,12 @@ static ssize_t ois_write_tele(struct file *p_file,
 static const struct proc_ops proc_file_fops = {
 	.proc_read  = ois_read,
 	.proc_write = ois_write,
+	.proc_lseek = default_llseek,
 };
 static const struct proc_ops proc_file_fops_tele = {
 	.proc_read  = ois_read_tele,
 	.proc_write = ois_write_tele,
+	.proc_lseek = default_llseek,
 };
 
 static int ois_start_read(void *arg, bool start)

@@ -127,6 +127,7 @@ static ssize_t flash_proc_read(struct file *filp, char __user *buff,
 static const struct proc_ops led_fops = {
 	.proc_read		= flash_proc_read,
 	.proc_write		= flash_proc_write,
+	.proc_lseek		= default_llseek,
 };
 
 static int flash_proc_init(struct cam_flash_ctrl *flash_ctl)
