@@ -43,7 +43,7 @@ out:
 
 int dwc3_host_init(struct dwc3 *dwc)
 {
-	struct property_entry	props[8];
+	struct property_entry	props[9];
 	struct platform_device	*xhci;
 	int			ret, irq;
 	struct resource		*res;
@@ -91,6 +91,8 @@ int dwc3_host_init(struct dwc3 *dwc)
 	props[prop_idx++] = PROPERTY_ENTRY_BOOL("xhci-sg-trb-cache-size-quirk");
 
 	props[prop_idx++] = PROPERTY_ENTRY_BOOL("write-64-hi-lo-quirk");
+
+	props[prop_idx++] = PROPERTY_ENTRY_BOOL("xhci-keep-runtime-suspend");
 
 	if (dwc->usb3_lpm_capable)
 		props[prop_idx++] = PROPERTY_ENTRY_BOOL("usb3-lpm-capable");
