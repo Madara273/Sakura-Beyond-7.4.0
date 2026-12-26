@@ -156,6 +156,8 @@ struct kgsl_iommu_pt {
 	u64 ttbr0;
 	u32 contextidr;
 	bool attached;
+	/** @dynamic: The GPU switches to this pagetable by itself */
+	bool dynamic;
 
 	struct rb_root rbtree;
 
