@@ -1909,9 +1909,6 @@ static int msm_routing_get_adm_topology(int fedai_id, int session_type,
 	pr_debug("%s: fedai_id %d, session_type %d, be_id %d\n",
 	       __func__, fedai_id, session_type, be_id);
 
-	if (cal_data == NULL)
-		goto done;
-
 	app_type = fe_dai_app_type_cfg[fedai_id][session_type][be_id].app_type;
 	acdb_dev_id =
 		fe_dai_app_type_cfg[fedai_id][session_type][be_id].acdb_dev_id;
@@ -1934,7 +1931,6 @@ static int msm_routing_get_adm_topology(int fedai_id, int session_type,
 		if (topology < 0)
 			topology = NULL_COPP_TOPOLOGY;
 	}
-done:
 	pr_debug("%s: Using topology %d\n", __func__, topology);
 	return topology;
 }
@@ -3061,7 +3057,7 @@ static int msm_routing_put_audio_mixer(struct snd_kcontrol *kcontrol,
 			struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct snd_soc_dapm_update *update = NULL;
@@ -3102,7 +3098,7 @@ static int msm_routing_put_listen_mixer(struct snd_kcontrol *kcontrol,
 			struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct snd_soc_dapm_update *update = NULL;
@@ -3229,7 +3225,7 @@ static int msm_routing_put_voice_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct snd_soc_dapm_update *update = NULL;
@@ -3272,7 +3268,7 @@ static int msm_routing_put_voice_stub_mixer(struct snd_kcontrol *kcontrol,
 		struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct snd_soc_dapm_update *update = NULL;
@@ -3374,7 +3370,7 @@ static int msm_routing_put_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: FM Switch enable %ld\n", __func__,
@@ -3402,7 +3398,7 @@ static int msm_routing_put_hfp_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: HFP Switch enable %ld\n", __func__,
@@ -3430,7 +3426,7 @@ static int msm_routing_a2dp_switch_mixer_put(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: A2DP Switch enable %ld\n", __func__,
@@ -3458,7 +3454,7 @@ static int msm_routing_sco_switch_mixer_put(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: SCO Switch enable %ld\n", __func__,
@@ -3487,7 +3483,7 @@ static int msm_routing_put_int0_mi2s_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: INT0 MI2S Switch enable %ld\n", __func__,
@@ -3515,7 +3511,7 @@ static int msm_routing_put_int4_mi2s_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: INT4 MI2S Switch enable %ld\n", __func__,
@@ -3543,7 +3539,7 @@ static int msm_routing_put_pri_mi2s_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: PRI MI2S Switch enable %ld\n", __func__,
@@ -3571,7 +3567,7 @@ static int msm_routing_put_sec_mi2s_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: SEC MI2S Switch enable %ld\n", __func__,
@@ -3601,7 +3597,7 @@ static int msm_routing_put_tert_mi2s_switch_mixer(
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: TERT MI2S Switch enable %ld\n", __func__,
@@ -3631,7 +3627,7 @@ static int msm_routing_put_quat_mi2s_switch_mixer(
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: QUAT MI2S Switch enable %ld\n", __func__,
@@ -3661,7 +3657,7 @@ static int msm_routing_put_quin_mi2s_switch_mixer(
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: QUIN MI2S Switch enable %ld\n", __func__,
@@ -3691,7 +3687,7 @@ static int msm_routing_put_sen_mi2s_switch_mixer(
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: SEN MI2S Switch enable %ld\n", __func__,
@@ -3720,7 +3716,7 @@ static int msm_routing_put_usb_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: USB Switch enable %ld\n", __func__,
@@ -3748,7 +3744,7 @@ static int msm_routing_put_fm_pcmrx_switch_mixer(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_dapm_update *update = NULL;
 
 	pr_debug("%s: FM Switch enable %ld\n", __func__,
@@ -6761,13 +6757,13 @@ static int msm_pcm_asm_format_put(struct snd_kcontrol *kcontrol,
 
 		if((fe_id < MSM_FRONTEND_DAI_MULTIMEDIA1) ||
 		   (fe_id >= MSM_FRONTEND_DAI_MAX)) {
-			pr_err("%s: Received invalid fe_id %lu\n", __func__, fe_id);
+			pr_err("%s: Received invalid fe_id %d\n", __func__, fe_id);
 			ret = -EINVAL;
 			goto done;
 		}
 		if((mode < MSM_ASM_PLAYBACK_MODE) ||
 		   (mode >= MSM_ASM_MAX_MODE)) {
-			pr_err("%s: Received invalid mode %lu\n", __func__, mode);
+			pr_err("%s: Received invalid mode %d\n", __func__, mode);
 			ret = -EINVAL;
 			goto done;
 		}
@@ -6788,7 +6784,7 @@ static int msm_pcm_asm_format_put(struct snd_kcontrol *kcontrol,
 					loopback_cfg[fe_id].bit_format = format;
 			}
 		}else {
-			pr_err("%s: Received invalid foramt %lu\n", __func__,
+			pr_err("%s: Received invalid format %d\n", __func__,
 					asm_cfg_params[2]);
 			ret = -EINVAL;
 			goto done;
@@ -6808,7 +6804,7 @@ static int msm_pcm_asm_format_get(struct snd_kcontrol *kcontrol,
 	ucontrol->value.integer.value[3] = 0;
 	mutex_unlock(&routing_lock);
 
-	pr_debug("%s: fe_id:%d, mode:%d, format:%d, set:%d\n",__func__,
+	pr_debug("%s: fe_id:%ld, mode:%ld, format:%ld, set:%ld\n",__func__,
 			ucontrol->value.integer.value[0],
 			ucontrol->value.integer.value[1],
 			ucontrol->value.integer.value[2],
@@ -6915,7 +6911,7 @@ static int msm_routing_ec_ref_rx_put(struct snd_kcontrol *kcontrol,
 {
 	int value = ucontrol->value.integer.value[0];
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	struct snd_soc_dapm_update *update = NULL;
 
@@ -7027,7 +7023,7 @@ static int msm_routing_ext_ec_put(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	int mux = ucontrol->value.enumerated.item[0];
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	int ret = 1;
@@ -42261,7 +42257,8 @@ static const struct snd_soc_dapm_route intercon_mi2s[] = {
 };
 #endif
 
-static int msm_pcm_routing_hw_params(struct snd_pcm_substream *substream,
+static int msm_pcm_routing_hw_params(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream,
 				struct snd_pcm_hw_params *params)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
@@ -42283,7 +42280,8 @@ static int msm_pcm_routing_hw_params(struct snd_pcm_substream *substream,
 	return 0;
 }
 
-static int msm_pcm_routing_close(struct snd_pcm_substream *substream)
+static int msm_pcm_routing_close(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	unsigned int be_id = rtd->dai_link->id;
@@ -42354,7 +42352,8 @@ static int msm_pcm_routing_close(struct snd_pcm_substream *substream)
 	return 0;
 }
 
-static int msm_pcm_routing_prepare(struct snd_pcm_substream *substream)
+static int msm_pcm_routing_prepare(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	unsigned int be_id = rtd->dai_link->id;
@@ -43851,22 +43850,16 @@ static const struct snd_kcontrol_new internal_mclk_control[] = {
 				 msm_internal_mclk_ctl_put),
 };
 
-static const struct snd_pcm_ops msm_routing_pcm_ops = {
-	.hw_params	= msm_pcm_routing_hw_params,
-	.close          = msm_pcm_routing_close,
-	.prepare        = msm_pcm_routing_prepare,
-};
-
 #ifndef CONFIG_TDM_DISABLE
 static void snd_soc_dapm_new_controls_tdm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_new_controls(&component->dapm,
+        snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component),
                                 msm_qdsp6_widgets_tdm,
                                 ARRAY_SIZE(msm_qdsp6_widgets_tdm));
 }
 static void snd_soc_dapm_add_routes_tdm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_add_routes(&component->dapm, intercon_tdm,
+        snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon_tdm,
                 ARRAY_SIZE(intercon_tdm));
 }
 #else
@@ -43885,13 +43878,13 @@ static void snd_soc_dapm_add_routes_tdm(struct snd_soc_component *component)
 #ifndef CONFIG_MI2S_DISABLE
 static void snd_soc_dapm_new_controls_mi2s(struct snd_soc_component *component)
 {
-        snd_soc_dapm_new_controls(&component->dapm,
+        snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component),
                                 msm_qdsp6_widgets_mi2s,
                                 ARRAY_SIZE(msm_qdsp6_widgets_mi2s));
 }
 static void snd_soc_dapm_add_routes_mi2s(struct snd_soc_component *component)
 {
-        snd_soc_dapm_add_routes(&component->dapm, intercon_mi2s,
+        snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon_mi2s,
                 ARRAY_SIZE(intercon_mi2s));
 }
 #else
@@ -43908,13 +43901,13 @@ static void snd_soc_dapm_add_routes_mi2s(struct snd_soc_component *component)
 #ifndef CONFIG_AUXPCM_DISABLE
 static void snd_soc_dapm_new_controls_aux_pcm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_new_controls(&component->dapm,
+        snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component),
                                 msm_qdsp6_widgets_aux_pcm,
                                 ARRAY_SIZE(msm_qdsp6_widgets_aux_pcm));
 }
 static void snd_soc_dapm_add_routes_aux_pcm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_add_routes(&component->dapm, intercon_aux_pcm,
+        snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon_aux_pcm,
                 ARRAY_SIZE(intercon_aux_pcm));
 }
 #else
@@ -43946,22 +43939,22 @@ void msm_routing_add_doa_control(struct snd_soc_component *component)
 /* Not used but frame seems to require it */
 static int msm_routing_probe(struct snd_soc_component *component)
 {
-	snd_soc_dapm_new_controls(&component->dapm, msm_qdsp6_widgets,
+	snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component), msm_qdsp6_widgets,
 			   ARRAY_SIZE(msm_qdsp6_widgets));
 
 	snd_soc_dapm_new_controls_tdm(component);
 	snd_soc_dapm_new_controls_mi2s(component);
 	snd_soc_dapm_new_controls_aux_pcm(component);
 
-	snd_soc_dapm_ignore_suspend(&component->dapm, "BE_OUT");
-	snd_soc_dapm_ignore_suspend(&component->dapm, "BE_IN");
-	snd_soc_dapm_add_routes(&component->dapm, intercon,
+	snd_soc_dapm_ignore_suspend(snd_soc_component_to_dapm(component), "BE_OUT");
+	snd_soc_dapm_ignore_suspend(snd_soc_component_to_dapm(component), "BE_IN");
+	snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon,
 		ARRAY_SIZE(intercon));
 
 	snd_soc_dapm_add_routes_tdm(component);
 	snd_soc_dapm_add_routes_mi2s(component);
 	snd_soc_dapm_add_routes_aux_pcm(component);
-	snd_soc_dapm_new_widgets(component->dapm.card);
+	snd_soc_dapm_new_widgets(component->card);
 
 	snd_soc_add_component_controls(component, lsm_controls,
 				      ARRAY_SIZE(lsm_controls));
@@ -44055,19 +44048,23 @@ static int msm_routing_probe(struct snd_soc_component *component)
 	return 0;
 }
 
-int msm_routing_pcm_new(struct snd_soc_pcm_runtime *runtime)
+int msm_routing_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *runtime)
 {
 	return msm_pcm_routing_hwdep_new(runtime, msm_bedais);
 }
 
-void msm_routing_pcm_free(struct snd_pcm *pcm)
+void msm_routing_pcm_free(struct snd_soc_component *component,
+		struct snd_pcm *pcm)
 {
 	msm_pcm_routing_hwdep_free(pcm);
 }
 
 static struct snd_soc_component_driver msm_soc_routing_component = {
 	.name		= DRV_NAME,
-	.ops		= &msm_routing_pcm_ops,
+	.hw_params	= msm_pcm_routing_hw_params,
+	.close          = msm_pcm_routing_close,
+	.prepare        = msm_pcm_routing_prepare,
 	.probe		= msm_routing_probe,
 	.pcm_new	= msm_routing_pcm_new,
 	.pcm_free	= msm_routing_pcm_free,

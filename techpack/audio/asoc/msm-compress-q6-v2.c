@@ -43,6 +43,14 @@
 
 #define DRV_NAME "msm-compress-q6-v2"
 
+/*
+ * Userspace fills these reserved words of struct snd_codec. The first one was
+ * reserved[0] in Linux 5.4 and is called pcm_format now, the second one was
+ * reserved[1].
+ */
+#define msm_codec_passthr	pcm_format
+#define msm_codec_flags		reserved[0]
+
 #define TIMEOUT_MS			1000
 #define DSP_PP_BUFFERING_IN_MSEC	25
 #define PARTIAL_DRAIN_ACK_EARLY_BY_MSEC	150
@@ -562,8 +570,8 @@ static int msm_compr_read_buffer(struct msm_compr_audio *prtd)
 						prtd->ts_header_offset;
 	param.len = buffer_length;
 	param.uid = buffer_length;
-	/* reserved[1] is for flags */
-	param.flags = prtd->codec_param.codec.reserved[1];
+	/* the second reserved word is for flags */
+	param.flags = prtd->codec_param.codec.msm_codec_flags;
 
 	pr_debug("%s: reading %d bytes from DSP byte_offset = %llu\n",
 			__func__, buffer_length, prtd->bytes_read);
@@ -772,7 +780,7 @@ static void compr_event_handler(uint32_t opcode,
 				prtd->last_buffer = 0;
 			if (atomic_read(&prtd->drain)) {
 				if (bytes_available > 0) {
-					pr_debug("%s: send %d partial bytes at the end",
+					pr_debug("%s: send %llu partial bytes at the end",
 						   __func__, bytes_available);
 					atomic_set(&prtd->xrun, 0);
 					prtd->last_buffer = 1;
@@ -939,7 +947,7 @@ static void compr_event_handler(uint32_t opcode,
 			prtd->sample_rate = sample_rate;
 		}
 	}
-		/* Fallthrough here */
+		fallthrough;
 	case APR_BASIC_RSP_RESULT: {
 		switch (payload[0]) {
 		case ASM_SESSION_CMD_RUN_V2:
@@ -1719,8 +1727,8 @@ static int msm_compr_configure_dsp_for_playback
 	prtd->buffer_size  = runtime->fragments * runtime->fragment_size;
 
 	/* Bit-0 of flags represent timestamp mode */
-	/* reserved[1] is for flags */
-	if (prtd->codec_param.codec.reserved[1] & COMPRESSED_TIMESTAMP_FLAG)
+	/* the second reserved word is for flags */
+	if (prtd->codec_param.codec.msm_codec_flags & COMPRESSED_TIMESTAMP_FLAG)
 		prtd->ts_header_offset = sizeof(struct snd_codec_metadata);
 	else
 		prtd->ts_header_offset = 0;
@@ -1796,8 +1804,8 @@ static int msm_compr_configure_dsp_for_capture(struct snd_compr_stream *cstream)
 			return ret;
 		}
 	} else {
-		/* reserved[1] is for flags */
-		if (prtd->codec_param.codec.reserved[1]
+		/* the second reserved word is for flags */
+		if (prtd->codec_param.codec.msm_codec_flags
 			& COMPRESSED_TIMESTAMP_FLAG)
 			compress_ts = true;
 
@@ -1863,8 +1871,8 @@ static int msm_compr_configure_dsp_for_capture(struct snd_compr_stream *cstream)
 	prtd->buffer_size    = runtime->fragments * runtime->fragment_size;
 
 	/* Bit-0 of flags represent timestamp mode */
-	/* reserved[1] is for flags */
-	if (prtd->codec_param.codec.reserved[1] & COMPRESSED_TIMESTAMP_FLAG)
+	/* the second reserved word is for flags */
+	if (prtd->codec_param.codec.msm_codec_flags & COMPRESSED_TIMESTAMP_FLAG)
 		prtd->ts_header_offset = sizeof(struct snd_codec_metadata);
 	else
 		prtd->ts_header_offset = 0;
@@ -2100,7 +2108,8 @@ static int msm_compr_capture_open(struct snd_compr_stream *cstream)
 	return 0;
 }
 
-static int msm_compr_open(struct snd_compr_stream *cstream)
+static int msm_compr_open(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream)
 {
 	int ret = 0;
 
@@ -2295,7 +2304,8 @@ static int msm_compr_capture_free(struct snd_compr_stream *cstream)
 	return 0;
 }
 
-static int msm_compr_free(struct snd_compr_stream *cstream)
+static int msm_compr_free(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream)
 {
 	int ret = 0;
 
@@ -2318,7 +2328,8 @@ static bool msm_compr_validate_codec_compr(__u32 codec_id)
 }
 
 /* compress stream operations */
-static int msm_compr_set_params(struct snd_compr_stream *cstream,
+static int msm_compr_set_params(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_params *params)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
@@ -2342,12 +2353,12 @@ static int msm_compr_set_params(struct snd_compr_stream *cstream,
 	prtd->sample_rate = prtd->codec_param.codec.sample_rate;
 	pr_debug("%s: sample_rate %d\n", __func__, prtd->sample_rate);
 
-	/* prtd->codec_param.codec.reserved[0] is for compr_passthr */
+	/* the first reserved word is for compr_passthr */
 	if ((prtd->codec_param.
-	    codec.reserved[0] <= COMPRESSED_PASSTHROUGH_DSD) ||
+	    codec.msm_codec_passthr <= COMPRESSED_PASSTHROUGH_DSD) ||
 	    (prtd->codec_param.
-	    codec.reserved[0] == COMPRESSED_PASSTHROUGH_IEC61937))
-		prtd->compr_passthr = prtd->codec_param.codec.reserved[0];
+	    codec.msm_codec_passthr == COMPRESSED_PASSTHROUGH_IEC61937))
+		prtd->compr_passthr = prtd->codec_param.codec.msm_codec_passthr;
 	else
 		prtd->compr_passthr = LEGACY_PCM;
 	pr_debug("%s: compr_passthr = %d", __func__, prtd->compr_passthr);
@@ -2362,8 +2373,8 @@ static int msm_compr_set_params(struct snd_compr_stream *cstream,
 		}
 	}
 
-	/* reserved[1] is for flags */
-	if (params->codec.reserved[1] & COMPRESSED_PERF_MODE_FLAG) {
+	/* the second reserved word is for flags */
+	if (params->codec.msm_codec_flags & COMPRESSED_PERF_MODE_FLAG) {
 		pr_debug("%s: setting perf mode = %d", __func__, LOW_LATENCY_PCM_MODE);
 		prtd->audio_client->perf_mode = LOW_LATENCY_PCM_MODE;
 	}
@@ -2551,12 +2562,12 @@ static int msm_compr_wait_for_stream_avail(struct msm_compr_audio *prtd,
 	return rc;
 }
 
-static int msm_compr_trigger(struct snd_compr_stream *cstream, int cmd)
+static int msm_compr_trigger(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream, int cmd)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
 	struct msm_compr_audio *prtd = runtime->private_data;
 	struct snd_soc_pcm_runtime *rtd = cstream->private_data;
-	struct snd_soc_component *component = NULL;
 	struct msm_compr_pdata *pdata = NULL;
 	uint32_t *volume = NULL;
 	struct audio_client *ac = prtd->audio_client;
@@ -2568,11 +2579,6 @@ static int msm_compr_trigger(struct snd_compr_stream *cstream, int cmd)
 	uint32_t stream_index;
 	uint16_t bits_per_sample = 16;
 
-	component = snd_soc_rtdcom_lookup(rtd, DRV_NAME);
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 	pdata = snd_soc_component_get_drvdata(component);
 	if (!pdata) {
 		pr_err("%s: pdata is NULL\n", __func__);
@@ -2728,6 +2734,7 @@ static int msm_compr_trigger(struct snd_compr_stream *cstream, int cmd)
 #if !IS_ENABLED(CONFIG_AUDIO_QGKI)
 		spin_unlock_irqrestore(&prtd->lock, flags);
 #endif
+		fallthrough;
 	case SND_COMPR_TRIGGER_DRAIN:
 		pr_debug("%s: SNDRV_COMPRESS_DRAIN\n", __func__);
 		/* Make sure all the data is sent to DSP before sending EOS */
@@ -3077,25 +3084,19 @@ static int msm_compr_trigger(struct snd_compr_stream *cstream, int cmd)
 	return rc;
 }
 
-static int msm_compr_pointer(struct snd_compr_stream *cstream,
-					struct snd_compr_tstamp *arg)
+static int msm_compr_pointer(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
+					struct snd_compr_tstamp64 *arg)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
-	struct snd_soc_pcm_runtime *rtd = cstream->private_data;
 	struct msm_compr_audio *prtd = runtime->private_data;
-	struct snd_soc_component *component = NULL;
 	struct msm_compr_pdata *pdata = NULL;
-	struct snd_compr_tstamp tstamp;
+	struct snd_compr_tstamp64 tstamp;
 	uint64_t timestamp = 0;
 	int rc = 0, first_buffer;
 	unsigned long flags;
 	uint32_t gapless_transition;
 
-	component = snd_soc_rtdcom_lookup(rtd, DRV_NAME);
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 	pdata = snd_soc_component_get_drvdata(component);
 	if (!pdata) {
 		pr_err("%s: pdata is NULL\n", __func__);
@@ -3103,7 +3104,7 @@ static int msm_compr_pointer(struct snd_compr_stream *cstream,
 	}
 
 	pr_debug("%s\n", __func__);
-	memset(&tstamp, 0x0, sizeof(struct snd_compr_tstamp));
+	memset(&tstamp, 0x0, sizeof(struct snd_compr_tstamp64));
 
 	spin_lock_irqsave(&prtd->lock, flags);
 	tstamp.sampling_rate = prtd->sample_rate;
@@ -3121,7 +3122,7 @@ static int msm_compr_pointer(struct snd_compr_stream *cstream,
 		pr_err_ratelimited("%s Got RESET EVENTS notification, return error\n",
 				   __func__);
 		tstamp.pcm_io_frames = 0;
-		memcpy(arg, &tstamp, sizeof(struct snd_compr_tstamp));
+		memcpy(arg, &tstamp, sizeof(struct snd_compr_tstamp64));
 		spin_unlock_irqrestore(&prtd->lock, flags);
 		return -ENETRESET;
 	}
@@ -3162,13 +3163,14 @@ static int msm_compr_pointer(struct snd_compr_stream *cstream,
 	/* DSP returns timestamp in usec */
 	pr_debug("%s: timestamp = %lld usec\n", __func__, timestamp);
 	timestamp *= prtd->sample_rate;
-	tstamp.pcm_io_frames = (snd_pcm_uframes_t)div64_u64(timestamp, 1000000);
-	memcpy(arg, &tstamp, sizeof(struct snd_compr_tstamp));
+	tstamp.pcm_io_frames = div64_u64(timestamp, 1000000);
+	memcpy(arg, &tstamp, sizeof(struct snd_compr_tstamp64));
 
 	return 0;
 }
 
-static int msm_compr_ack(struct snd_compr_stream *cstream,
+static int msm_compr_ack(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 			size_t count)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
@@ -3321,7 +3323,8 @@ static int msm_compr_capture_copy(struct snd_compr_stream *cstream,
 	return count;
 }
 
-static int msm_compr_copy(struct snd_compr_stream *cstream,
+static int msm_compr_copy(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				char __user *buf, size_t count)
 {
 	int ret = 0;
@@ -3334,7 +3337,8 @@ static int msm_compr_copy(struct snd_compr_stream *cstream,
 	return ret;
 }
 
-static int msm_compr_get_caps(struct snd_compr_stream *cstream,
+static int msm_compr_get_caps(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_caps *arg)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
@@ -3352,7 +3356,8 @@ static int msm_compr_get_caps(struct snd_compr_stream *cstream,
 	return ret;
 }
 
-static int msm_compr_get_codec_caps(struct snd_compr_stream *cstream,
+static int msm_compr_get_codec_caps(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_codec_caps *codec)
 {
 	pr_debug("%s\n", __func__);
@@ -3406,7 +3411,8 @@ static int msm_compr_get_codec_caps(struct snd_compr_stream *cstream,
 	return 0;
 }
 
-static int msm_compr_set_metadata(struct snd_compr_stream *cstream,
+static int msm_compr_set_metadata(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_metadata *metadata)
 {
 	struct msm_compr_audio *prtd;
@@ -3466,7 +3472,8 @@ static int msm_compr_set_metadata(struct snd_compr_stream *cstream,
 	return 0;
 }
 
-static int msm_compr_get_metadata(struct snd_compr_stream *cstream,
+static int msm_compr_get_metadata(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_metadata *metadata)
 {
 	struct msm_compr_audio *prtd;
@@ -3543,7 +3550,8 @@ static int msm_compr_get_metadata(struct snd_compr_stream *cstream,
 
 
 #if IS_ENABLED(CONFIG_AUDIO_QGKI)
-static int msm_compr_set_next_track_param(struct snd_compr_stream *cstream,
+static int msm_compr_set_next_track_param(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				union snd_codec_options *codec_options)
 {
 	struct msm_compr_audio *prtd;
@@ -5662,7 +5670,7 @@ fail:
 	return ret;
 }
 
-int msm_compr_new(struct snd_soc_pcm_runtime *rtd, int num)
+int msm_compr_new(struct snd_soc_pcm_runtime *rtd)
 {
 	int rc = 0;
 
@@ -5670,7 +5678,7 @@ int msm_compr_new(struct snd_soc_pcm_runtime *rtd, int num)
 		pr_err("%s: RTD is NULL\n", __func__);
 		return 0;
 	}
-	rc = snd_soc_new_compress(rtd, num);
+	rc = snd_soc_new_compress(rtd);
 	if (rc)
 		pr_err("%s: Fail to create pcm for compress\n", __func__);
 
@@ -5728,7 +5736,7 @@ int msm_compr_new(struct snd_soc_pcm_runtime *rtd, int num)
 }
 EXPORT_SYMBOL(msm_compr_new);
 
-static struct snd_compr_ops msm_compr_ops = {
+static const struct snd_compress_ops msm_compr_ops = {
 	.open			= msm_compr_open,
 	.free			= msm_compr_free,
 	.trigger		= msm_compr_trigger,
@@ -5743,12 +5751,16 @@ static struct snd_compr_ops msm_compr_ops = {
 	.copy			= msm_compr_copy,
 	.get_caps		= msm_compr_get_caps,
 	.get_codec_caps		= msm_compr_get_codec_caps,
+#if IS_ENABLED(CONFIG_AUDIO_QGKI)
+	/* the drain triggers wait for the EOS of the DSP */
+	.blocking_drain		= true,
+#endif
 };
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name		= DRV_NAME,
 	.probe		= msm_compr_probe,
-	.compr_ops	= &msm_compr_ops,
+	.compress_ops	= &msm_compr_ops,
 };
 
 static int msm_compr_dev_probe(struct platform_device *pdev)

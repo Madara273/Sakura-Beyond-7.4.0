@@ -15,8 +15,6 @@
 
 #include "msm-compress-q6-v2.h"
 
-static struct snd_soc_dai_ops msm_fe_dai_ops = {};
-
 /* Conventional and unconventional sample rate supported */
 static unsigned int supported_sample_rates[] = {
 	8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000,
@@ -47,7 +45,7 @@ static int fe_dai_probe(struct snd_soc_dai *dai)
 		pr_err("%s invalid params\n", __func__);
 		return -EINVAL;
 	}
-	dapm = snd_soc_component_get_dapm(dai->component);
+	dapm = snd_soc_component_to_dapm(dai->component);
 	memset(&intercon, 0, sizeof(intercon));
 	if (dai->driver->playback.stream_name &&
 		dai->driver->playback.aif_name) {
@@ -74,7 +72,18 @@ static int fe_dai_probe(struct snd_soc_dai *dai)
 	return 0;
 }
 
-static struct snd_soc_dai_ops msm_fe_Multimedia_dai_ops = {
+static const struct snd_soc_dai_ops msm_fe_dai_ops = {
+	.probe		= fe_dai_probe,
+};
+
+static const struct snd_soc_dai_ops msm_fe_Multimedia_dai_ops = {
+	.probe		= fe_dai_probe,
+	.startup	= multimedia_startup,
+};
+
+static const struct snd_soc_dai_ops msm_fe_compress_dai_ops = {
+	.probe		= fe_dai_probe,
+	.compress_new	= msm_compr_new,
 	.startup	= multimedia_startup,
 };
 
@@ -114,7 +123,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia1",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -147,7 +155,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia2",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -174,7 +181,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "VoIP",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -207,7 +213,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia3",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -224,10 +229,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia4",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -260,7 +263,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia5",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -293,7 +295,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia6",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -310,10 +311,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia7",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -346,7 +345,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia8",
-		.probe = fe_dai_probe,
 	},
 	/* FE DAIs created for hostless operation purpose */
 	{
@@ -375,7 +373,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -402,7 +399,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -429,7 +425,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -456,7 +451,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -472,7 +466,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -499,7 +492,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -526,7 +518,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SLIMBUS8_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -568,7 +559,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "CDC_DMA_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -591,7 +581,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TX3_CDC_DMA_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -614,7 +603,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TX4_CDC_DMA_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -639,7 +627,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "INT_FM_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -664,7 +651,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "INT_HFP_BT_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -707,7 +693,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "USBAUDIO_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -723,7 +708,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "HDMI_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -739,7 +723,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "DISPLAY_PORT_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -764,7 +747,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "AUXPCM_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -779,7 +761,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_AUXPCM_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -794,7 +775,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_AUXPCM_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -819,7 +799,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "VOICE_STUB",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -845,7 +824,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "MI2S_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -860,7 +838,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_I2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -876,7 +853,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_MI2S_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -892,7 +868,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_MI2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -908,7 +883,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_MI2S_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -924,7 +898,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_MI2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -940,7 +913,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_MI2S_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -956,7 +928,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_MI2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -972,7 +943,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_MI2S_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -988,7 +958,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_MI2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1004,7 +973,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "INT0_MI2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1020,7 +988,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "INT4_MI2S_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1036,7 +1003,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "INT3_MI2S_TX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	/* TDM Hostless */
 	{
@@ -1053,7 +1019,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1069,7 +1034,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1085,7 +1049,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1101,7 +1064,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1117,7 +1079,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1133,7 +1094,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1149,7 +1109,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1165,7 +1124,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1181,7 +1139,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1197,7 +1154,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1213,7 +1169,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1229,7 +1184,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1245,7 +1199,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1261,7 +1214,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1277,7 +1229,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_TX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1293,7 +1244,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "PRI_TDM_RX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1309,7 +1259,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1325,7 +1274,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1341,7 +1289,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1357,7 +1304,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1373,7 +1319,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1389,7 +1334,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1405,7 +1349,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1421,7 +1364,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1437,7 +1379,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1453,7 +1394,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1469,7 +1409,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1485,7 +1424,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1501,7 +1439,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1517,7 +1454,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1533,7 +1469,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_TX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1549,7 +1484,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "SEC_TDM_RX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1565,7 +1499,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1581,7 +1514,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1597,7 +1529,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1613,7 +1544,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1629,7 +1559,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1645,7 +1574,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1661,7 +1589,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1677,7 +1604,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1693,7 +1619,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1709,7 +1634,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1725,7 +1649,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1741,7 +1664,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1757,7 +1679,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1773,7 +1694,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1789,7 +1709,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_TX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1805,7 +1724,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "TERT_TDM_RX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1821,7 +1739,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1837,7 +1754,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_0_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1853,7 +1769,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1869,7 +1784,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_1_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1885,7 +1799,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1901,7 +1814,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_2_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1917,7 +1829,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1933,7 +1844,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_3_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1949,7 +1859,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1965,7 +1874,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_4_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -1981,7 +1889,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -1997,7 +1904,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_5_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2013,7 +1919,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2029,7 +1934,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_6_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2045,7 +1949,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_TX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2061,7 +1964,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUAT_TDM_RX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2077,7 +1979,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUIN_TDM_TX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2093,7 +1994,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QUIN_TDM_RX_7_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2108,7 +2008,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "DTMF_RX_HOSTLESS",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2122,7 +2021,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min = 8000,
 			.rate_max = 48000,
 		},
-		.ops = &msm_fe_dai_ops,
 		.name = "CPE_LSM_NOHOST",
 	},
 	{
@@ -2148,7 +2046,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "VOLTE_STUB",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2173,7 +2070,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "VOICE2_STUB",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2202,7 +2098,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia9",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2227,7 +2122,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "QCHAT",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2244,7 +2138,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM1",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2261,7 +2154,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM2",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2278,7 +2170,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM3",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2295,7 +2186,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM4",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2312,7 +2202,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM5",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2329,7 +2218,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM6",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2346,7 +2234,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM7",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2363,7 +2250,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "LSM8",
-		.probe = fe_dai_probe,
 	},
 	/* FE DAIs created for multiple instances of offload playback */
 	{
@@ -2396,7 +2282,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia10",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2413,10 +2298,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia11",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2433,10 +2316,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia12",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2453,10 +2334,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia13",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2473,10 +2352,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia14",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2493,10 +2370,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =	8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia15",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2529,7 +2404,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia16",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2554,7 +2428,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "VoiceMMode1",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2579,7 +2452,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_dai_ops,
 		.name = "VoiceMMode2",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2595,10 +2467,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =     8000,
 			.rate_max =     192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia17",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2614,10 +2484,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =     8000,
 			.rate_max =     192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia18",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2633,10 +2501,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =     8000,
 			.rate_max =     192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia19",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2669,7 +2535,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia20",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2702,7 +2567,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia21",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2735,7 +2599,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia22",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2768,7 +2631,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia23",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2801,7 +2663,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia24",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2834,7 +2695,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia25",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2851,10 +2711,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min = 8000,
 			.rate_max = 384000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia26",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2870,10 +2728,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia27",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2889,10 +2745,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		.rate_min =     8000,
 		.rate_max =     192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia28",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2908,10 +2762,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =     8000,
 			.rate_max =     192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia29",
-		.probe = fe_dai_probe,
 	},
 	{
 		.capture = {
@@ -2927,10 +2779,8 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 			.rate_min =     8000,
 			.rate_max =     192000,
 		},
-		.ops = &msm_fe_Multimedia_dai_ops,
-		.compress_new = msm_compr_new,
+		.ops = &msm_fe_compress_dai_ops,
 		.name = "MultiMedia30",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2963,7 +2813,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia31",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -2996,7 +2845,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia32",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -3029,7 +2877,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia33",
-		.probe = fe_dai_probe,
 	},
 	{
 		.playback = {
@@ -3062,7 +2909,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 		},
 		.ops = &msm_fe_Multimedia_dai_ops,
 		.name = "MultiMedia34",
-		.probe = fe_dai_probe,
 	},
 };
 

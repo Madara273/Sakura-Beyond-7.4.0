@@ -92,7 +92,7 @@ static void msm_pcm_route_event_handler(enum msm_pcm_routing_event event,
 		q6asm_cmd(pcm->audio_client, CMD_PAUSE);
 		q6asm_cmd(pcm->audio_client, CMD_FLUSH);
 		q6asm_run(pcm->audio_client, 0, 0, 0);
-		/* fallthrough */
+		fallthrough;
 	default:
 		pr_err("%s: default event 0x%x\n", __func__, event);
 		break;
@@ -293,12 +293,11 @@ exit:
 	return ret;
 }
 
-static int msm_pcm_open(struct snd_pcm_substream *substream)
+static int msm_pcm_open(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct snd_soc_pcm_runtime *rtd = snd_pcm_substream_chip(substream);
-	struct snd_soc_component *component =
-			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 	struct msm_pcm_loopback *pcm = NULL;
 	int ret = 0;
 	uint16_t bits_per_sample = 16;
@@ -307,10 +306,6 @@ static int msm_pcm_open(struct snd_pcm_substream *substream)
 	struct msm_pcm_pdata *pdata;
 	uint16_t format = 0;
 
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 
 	ret =  msm_pcm_loopback_get_session(rtd, &pcm);
 	if (ret)
@@ -443,20 +438,15 @@ static void stop_pcm(struct msm_pcm_loopback *pcm)
 	mutex_unlock(&loopback_session_lock);
 }
 
-static int msm_pcm_close(struct snd_pcm_substream *substream)
+static int msm_pcm_close(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct msm_pcm_loopback *pcm = runtime->private_data;
 	struct snd_soc_pcm_runtime *rtd = snd_pcm_substream_chip(substream);
-	struct snd_soc_component *component =
-			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 	int ret = 0, n;
 	bool found = false;
 
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 
 	mutex_lock(&pcm->lock);
 
@@ -501,21 +491,15 @@ static int msm_pcm_close(struct snd_pcm_substream *substream)
 	return ret;
 }
 
-static int msm_pcm_prepare(struct snd_pcm_substream *substream)
+static int msm_pcm_prepare(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	int ret = 0;
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct msm_pcm_loopback *pcm = runtime->private_data;
-	struct snd_soc_pcm_runtime *rtd = snd_pcm_substream_chip(substream);
-	struct snd_soc_component *component =
-			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 	struct msm_pcm_routing_evt event;
 
 	memset(&event, 0, sizeof(event));
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 
 	mutex_lock(&pcm->lock);
 
@@ -566,18 +550,12 @@ static int msm_pcm_prepare(struct snd_pcm_substream *substream)
 	return ret;
 }
 
-static int msm_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
+static int msm_pcm_trigger(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream, int cmd)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct msm_pcm_loopback *pcm = runtime->private_data;
-	struct snd_soc_pcm_runtime *rtd = snd_pcm_substream_chip(substream);
-	struct snd_soc_component *component =
-			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 
 	switch (cmd) {
 	case SNDRV_PCM_TRIGGER_START:
@@ -605,13 +583,6 @@ static int msm_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
 
 	return 0;
 }
-
-static const struct snd_pcm_ops msm_pcm_ops = {
-	.open           = msm_pcm_open,
-	.close          = msm_pcm_close,
-	.prepare        = msm_pcm_prepare,
-	.trigger        = msm_pcm_trigger,
-};
 
 #if IS_ENABLED(CONFIG_AUDIO_QGKI)
 static int msm_pcm_volume_ctl_put(struct snd_kcontrol *kcontrol,
@@ -919,7 +890,7 @@ static int msm_pcm_channel_mixer_cfg_ctl_put(struct snd_kcontrol *kcontrol,
 	int be_id = 0, i = 0;
 	struct msm_pcm_loopback *prtd = NULL;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct snd_pcm *pcm = NULL;
 	struct snd_pcm_substream *substream = NULL;
@@ -1051,7 +1022,7 @@ static int msm_pcm_channel_mixer_cfg_ctl_get(struct snd_kcontrol *kcontrol,
 	u64 fe_id = kcontrol->private_value & 0xFF;
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1077,7 +1048,7 @@ static int msm_pcm_channel_mixer_output_map_ctl_put(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1103,7 +1074,7 @@ static int msm_pcm_channel_mixer_output_map_ctl_get(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1127,7 +1098,7 @@ static int msm_pcm_channel_mixer_input_map_ctl_put(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1152,7 +1123,7 @@ static int msm_pcm_channel_mixer_input_map_ctl_get(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1177,7 +1148,7 @@ static int msm_pcm_channel_mixer_weight_ctl_put(
 	int channel = (kcontrol->private_value >> 16) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1207,7 +1178,7 @@ static int msm_pcm_channel_mixer_weight_ctl_get(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int channel = (kcontrol->private_value >> 16) & 0xFF;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	int i = 0;
 	struct msm_pcm_channel_mixer *chmixer_pspd;
@@ -2291,7 +2262,8 @@ static int msm_pcm_add_controls(struct snd_soc_pcm_runtime *rtd)
 	return ret;
 }
 
-static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
+static int msm_asoc_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	int ret = 0;
@@ -2307,7 +2279,10 @@ static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name		= DRV_NAME,
-	.ops            = &msm_pcm_ops,
+	.open           = msm_pcm_open,
+	.close          = msm_pcm_close,
+	.prepare        = msm_pcm_prepare,
+	.trigger        = msm_pcm_trigger,
 	.pcm_new        = msm_asoc_pcm_new,
 	.probe          = msm_pcm_loopback_probe,
 };

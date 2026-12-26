@@ -735,7 +735,8 @@ static int msm_pcm_capture_prepare(struct snd_pcm_substream *substream)
 	return ret;
 }
 
-static int msm_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
+static int msm_pcm_trigger(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream, int cmd)
 {
 	int ret = 0;
 	struct snd_pcm_runtime *runtime = substream->runtime;
@@ -765,7 +766,8 @@ static int msm_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
 	return ret;
 }
 
-static int msm_pcm_open(struct snd_pcm_substream *substream)
+static int msm_pcm_open(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct voip_drv_info *prtd = &voip_info;
@@ -802,7 +804,7 @@ err:
 }
 
 static int msm_pcm_playback_copy(struct snd_pcm_substream *substream, int a,
-	unsigned long hwoff, void __user *buf, unsigned long fbytes)
+	unsigned long hwoff, struct iov_iter *buf, unsigned long fbytes)
 {
 	int ret = 0;
 	struct voip_buf_node *buf_node = NULL;
@@ -835,8 +837,8 @@ static int msm_pcm_playback_copy(struct snd_pcm_substream *substream, int a,
 			list_del(&buf_node->list);
 			spin_unlock_irqrestore(&prtd->dsp_lock, dsp_flags);
 			if (prtd->mode == MODE_PCM) {
-				ret = copy_from_user(&buf_node->frame.voc_pkt,
-							buf, fbytes);
+				ret = copy_from_iter(&buf_node->frame.voc_pkt, fbytes, buf) == fbytes ?
+					0 : -EFAULT;
 				if (ret) {
 					pr_err("%s: copy from user failed %d\n",
 					       __func__, ret);
@@ -844,8 +846,8 @@ static int msm_pcm_playback_copy(struct snd_pcm_substream *substream, int a,
 				}
 				buf_node->frame.pktlen = fbytes;
 			} else {
-				ret = copy_from_user(&buf_node->frame,
-							buf, fbytes);
+				ret = copy_from_iter(&buf_node->frame, fbytes, buf) == fbytes ?
+					0 : -EFAULT;
 				if (ret) {
 					pr_err("%s: copy from user failed %d\n",
 					       __func__, ret);
@@ -875,7 +877,7 @@ static int msm_pcm_playback_copy(struct snd_pcm_substream *substream, int a,
 	return  ret;
 }
 static int msm_pcm_capture_copy(struct snd_pcm_substream *substream,
-		int channel, unsigned long hwoff, void __user *buf,
+		int channel, unsigned long hwoff, struct iov_iter *buf,
 						unsigned long fbytes)
 {
 	int ret = 0;
@@ -911,17 +913,15 @@ static int msm_pcm_capture_copy(struct snd_pcm_substream *substream,
 			list_del(&buf_node->list);
 			spin_unlock_irqrestore(&prtd->dsp_ul_lock, dsp_flags);
 			if (prtd->mode == MODE_PCM) {
-				ret = copy_to_user(buf,
-						   &buf_node->frame.voc_pkt,
-						   buf_node->frame.pktlen);
+				ret = copy_to_iter(&buf_node->frame.voc_pkt, buf_node->frame.pktlen, buf) ==
+					buf_node->frame.pktlen ? 0 : -EFAULT;
 			} else {
 				size = sizeof(buf_node->frame.frm_hdr) +
 				       sizeof(buf_node->frame.pktlen) +
 				       buf_node->frame.pktlen;
 
-				ret = copy_to_user(buf,
-						   &buf_node->frame,
-						   size);
+				ret = copy_to_iter(&buf_node->frame, size, buf) ==
+					size ? 0 : -EFAULT;
 			}
 			if (ret) {
 				pr_err("%s: Copy to user returned %d\n",
@@ -948,8 +948,9 @@ static int msm_pcm_capture_copy(struct snd_pcm_substream *substream,
 	}
 	return ret;
 }
-static int msm_pcm_copy(struct snd_pcm_substream *substream, int a,
-	 unsigned long hwoff, void __user *buf, unsigned long fbytes)
+static int msm_pcm_copy(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream, int a,
+	 unsigned long hwoff, struct iov_iter *buf, unsigned long fbytes)
 {
 	int ret = 0;
 
@@ -961,7 +962,8 @@ static int msm_pcm_copy(struct snd_pcm_substream *substream, int a,
 	return ret;
 }
 
-static int msm_pcm_close(struct snd_pcm_substream *substream)
+static int msm_pcm_close(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	int ret = 0;
 	struct list_head *ptr = NULL;
@@ -1194,7 +1196,8 @@ done:
 	return ret;
 }
 
-static int msm_pcm_prepare(struct snd_pcm_substream *substream)
+static int msm_pcm_prepare(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	int ret = 0;
 	struct snd_pcm_runtime *runtime = substream->runtime;
@@ -1262,7 +1265,8 @@ msm_pcm_capture_pointer(struct snd_pcm_substream *substream)
 	return bytes_to_frames(runtime, (prtd->pcm_capture_irq_pos));
 }
 
-static snd_pcm_uframes_t msm_pcm_pointer(struct snd_pcm_substream *substream)
+static snd_pcm_uframes_t msm_pcm_pointer(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream)
 {
 	snd_pcm_uframes_t ret = 0;
 
@@ -1274,7 +1278,8 @@ static snd_pcm_uframes_t msm_pcm_pointer(struct snd_pcm_substream *substream)
 	return ret;
 }
 
-static int msm_pcm_mmap(struct snd_pcm_substream *substream,
+static int msm_pcm_mmap(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream,
 			struct vm_area_struct *vma)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
@@ -1287,7 +1292,8 @@ static int msm_pcm_mmap(struct snd_pcm_substream *substream,
 	return 0;
 }
 
-static int msm_pcm_hw_params(struct snd_pcm_substream *substream,
+static int msm_pcm_hw_params(struct snd_soc_component *component,
+		struct snd_pcm_substream *substream,
 				struct snd_pcm_hw_params *params)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
@@ -1615,18 +1621,8 @@ static int voip_get_media_type(uint32_t mode, uint32_t rate_type,
 }
 
 
-static const struct snd_pcm_ops msm_pcm_ops = {
-	.open           = msm_pcm_open,
-	.copy_user	= msm_pcm_copy,
-	.hw_params	= msm_pcm_hw_params,
-	.close          = msm_pcm_close,
-	.prepare        = msm_pcm_prepare,
-	.trigger        = msm_pcm_trigger,
-	.pointer        = msm_pcm_pointer,
-	.mmap		= msm_pcm_mmap,
-};
-
-static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
+static int msm_asoc_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	int ret = 0;
@@ -1639,7 +1635,14 @@ static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name		= DRV_NAME,
-	.ops		= &msm_pcm_ops,
+	.open           = msm_pcm_open,
+	.copy	= msm_pcm_copy,
+	.hw_params	= msm_pcm_hw_params,
+	.close          = msm_pcm_close,
+	.prepare        = msm_pcm_prepare,
+	.trigger        = msm_pcm_trigger,
+	.pointer        = msm_pcm_pointer,
+	.mmap		= msm_pcm_mmap,
 	.pcm_new	= msm_asoc_pcm_new,
 	.probe		= msm_pcm_voip_probe,
 };

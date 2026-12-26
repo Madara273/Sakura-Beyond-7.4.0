@@ -62,6 +62,17 @@ extern bool g_speaker_resistance_fail;
 #include <soc/oplus/system/oplus_mm_kevent_fb.h>
 #endif
 
+/* The calibration files are in debugfs or, without it, in procfs */
+#ifdef CONFIG_DEBUG_FS
+#define tfa98xx_file_ops	file_operations
+#define TFA98XX_FOP(op)		.op
+#else
+#define tfa98xx_file_ops	proc_ops
+#define proc_llseek		proc_lseek
+#define TFA98XX_FOP(op)		TFA98XX_PROC_FOP(proc_##op)
+#define TFA98XX_PROC_FOP(op)	.op
+#endif
+
 /* Change volume selection behavior:
  * Uncomment following line to generate a profile change when updating
  * a volume control (also changes to the profile of the modified  volume
@@ -194,7 +205,7 @@ static int ftm_spk_rev_get(struct snd_kcontrol *kcontrol,
 	int rev = 0;
 	int ret;
 	int retries = I2C_RETRIES;
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 
 retry:
@@ -247,7 +258,7 @@ static int tfa98xx_spk_mute_ctrl_get(struct snd_kcontrol *kcontrol,
 static int tfa98xx_spk_mute_ctrl_put(struct snd_kcontrol *kcontrol,
 		struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 
 	int val = ucontrol->value.integer.value[0];
@@ -301,7 +312,7 @@ static int tfa98xx_volume_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem
 
 static int tfa98xx_volume_set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	int err = 0;
 
@@ -324,7 +335,7 @@ static int tfa98xx_volume_set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem
 unsigned int g_tfa98xx_ana_vol = 16;
 static int tfa98xx_ana_volume_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	unsigned int tfa98xx_ana_vol;
 
@@ -340,7 +351,7 @@ static int tfa98xx_ana_volume_get(struct snd_kcontrol *kcontrol, struct snd_ctl_
 
 static int tfa98xx_ana_volume_set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	int err = 0;
 
@@ -399,7 +410,7 @@ static int tfadsp_volume_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_
 
 static int tfadsp_volume_set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	uint8_t vol_value = 0;
 
@@ -494,11 +505,11 @@ static ssize_t kernel_debug_write(struct file *f, const char __user *buf,
 	return 0;
 }
 
-static const struct file_operations tfa98xx_debug_ops =
+static const struct tfa98xx_file_ops tfa98xx_debug_ops =
 {
-	.open = kernel_debug_open,
-	.read = kernel_debug_read,
-	.write = kernel_debug_write,
+	TFA98XX_FOP(open) = kernel_debug_open,
+	TFA98XX_FOP(read) = kernel_debug_read,
+	TFA98XX_FOP(write) = kernel_debug_write,
 };
 #endif /* OPLUS_ARCH_EXTENDS */
 
@@ -1778,30 +1789,30 @@ r_c_err:
 DEFINE_SIMPLE_ATTRIBUTE(tfa98xx_dbgfs_calib_otc_fops, tfa98xx_dbgfs_otc_get,
 						tfa98xx_dbgfs_otc_set, "%llu\n");
 #else
-static const struct file_operations tfa98xx_dbgfs_calib_otc_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_otc_get,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_calib_otc_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_otc_get,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 #endif
 #ifndef OPLUS_ARCH_EXTENDS
 DEFINE_SIMPLE_ATTRIBUTE(tfa98xx_dbgfs_calib_mtpex_fops, tfa98xx_dbgfs_mtpex_get,
 						tfa98xx_dbgfs_mtpex_set, "%llu\n");
 #else
-static const struct file_operations tfa98xx_dbgfs_calib_mtpex_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_mtpex_get,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_calib_mtpex_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_mtpex_get,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 #endif /* OPLUS_ARCH_EXTENDS */
 #ifndef OPLUS_ARCH_EXTENDS
 DEFINE_SIMPLE_ATTRIBUTE(tfa98xx_dbgfs_calib_temp_fops, tfa98xx_dbgfs_temp_get,
 						tfa98xx_dbgfs_temp_set, "%llu\n");
 #else
-static const struct file_operations tfa98xx_dbgfs_calib_temp_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_temp_get,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_calib_temp_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_temp_get,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
 #endif
@@ -1809,67 +1820,67 @@ static const struct file_operations tfa98xx_dbgfs_calib_temp_fops = {
 DEFINE_SIMPLE_ATTRIBUTE(tfa98xx_dbgfs_pga_gain_fops, tfa98xx_dbgfs_pga_gain_get,
 						tfa98xx_dbgfs_pga_gain_set, "%llu\n");
 #else
-static const struct file_operations tfa98xx_dbgfs_pga_gain_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_pga_gain_get,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_pga_gain_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_pga_gain_get,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 #endif
 
-static const struct file_operations tfa98xx_dbgfs_calib_start_fops = {
-	.open = simple_open,
-	.write = tfa98xx_dbgfs_start_set,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_calib_start_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(write) = tfa98xx_dbgfs_start_set,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
-static const struct file_operations tfa98xx_dbgfs_r_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_r_read,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_r_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_r_read,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
 #ifdef OPLUS_ARCH_EXTENDS
-static const struct file_operations tfa98xx_dbgfs_range_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_range_read,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_range_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_range_read,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
-static const struct file_operations tfa98xx_dbgfs_r_aging_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_r_aging_read,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_r_aging_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_r_aging_read,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
-static const struct file_operations tfa98xx_dbgfs_r_impedance_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_r_impedance_read,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_r_impedance_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_r_impedance_read,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 #endif /* OPLUS_ARCH_EXTENDS */
 
-static const struct file_operations tfa98xx_dbgfs_version_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_version_read,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_version_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_version_read,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
-static const struct file_operations tfa98xx_dbgfs_dsp_state_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_dsp_state_get,
-	.write = tfa98xx_dbgfs_dsp_state_set,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_dsp_state_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_dsp_state_get,
+	TFA98XX_FOP(write) = tfa98xx_dbgfs_dsp_state_set,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
-static const struct file_operations tfa98xx_dbgfs_fw_state_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_fw_state_get,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_fw_state_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_fw_state_get,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
-static const struct file_operations tfa98xx_dbgfs_rpc_fops = {
-	.open = simple_open,
-	.read = tfa98xx_dbgfs_rpc_read,
-	.write = tfa98xx_dbgfs_rpc_send,
-	.llseek = default_llseek,
+static const struct tfa98xx_file_ops tfa98xx_dbgfs_rpc_fops = {
+	TFA98XX_FOP(open) = simple_open,
+	TFA98XX_FOP(read) = tfa98xx_dbgfs_rpc_read,
+	TFA98XX_FOP(write) = tfa98xx_dbgfs_rpc_send,
+	TFA98XX_FOP(llseek) = default_llseek,
 };
 
 static void tfa98xx_debug_init(struct tfa98xx *tfa98xx, struct i2c_client *i2c)
@@ -2085,7 +2096,7 @@ static struct snd_soc_codec *snd_soc_kcontrol_codec(struct snd_kcontrol *kcontro
 static int tfa98xx_get_vstep(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	int mixer_profile = kcontrol->private_value;
 	int ret = 0;
@@ -2113,7 +2124,7 @@ static int tfa98xx_get_vstep(struct snd_kcontrol *kcontrol,
 static int tfa98xx_set_vstep(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	int mixer_profile = kcontrol->private_value;
 	int profile;
@@ -2191,7 +2202,7 @@ static int tfa98xx_set_vstep(struct snd_kcontrol *kcontrol,
 static int tfa98xx_info_vstep(struct snd_kcontrol *kcontrol,
 		       struct snd_ctl_elem_info *uinfo)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 
 	int mixer_profile = tfa98xx_mixer_profile;
@@ -2225,7 +2236,7 @@ static int tfa98xx_get_profile(struct snd_kcontrol *kcontrol,
 static int tfa98xx_set_profile(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 	int change = 0;
 	int new_profile;
@@ -2958,7 +2969,7 @@ static struct snd_soc_dapm_context *snd_soc_codec_get_dapm(struct snd_soc_codec 
 
 static void tfa98xx_add_widgets(struct tfa98xx *tfa98xx)
 {
-	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(tfa98xx->component);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(tfa98xx->component);
 	struct snd_soc_dapm_widget *widgets;
 	unsigned int num_dapm_widgets = ARRAY_SIZE(tfa98xx_dapm_widgets_common);
 
@@ -3500,7 +3511,7 @@ static int tfa98xx_load_container(struct tfa98xx *tfa98xx)
 {
 	tfa98xx->dsp_fw_state = TFA98XX_DSP_FW_PENDING;
 
-	return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+	return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 	                               fw_name, tfa98xx->dev, GFP_KERNEL,
 	                               tfa98xx, tfa98xx_container_loaded);
 }
@@ -4001,7 +4012,7 @@ static int tfa98xx_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	/* Supported mode: regular I2S, slave, or PDM */
 	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
 	case SND_SOC_DAIFMT_I2S:
-		if ((fmt & SND_SOC_DAIFMT_MASTER_MASK) != SND_SOC_DAIFMT_CBS_CFS) {
+		if ((fmt & SND_SOC_DAIFMT_MASTER_MASK) != SND_SOC_DAIFMT_CBC_CFC) {
 			dev_err(component->dev, "Invalid Codec master mode\n");
 			return -EINVAL;
 		}
@@ -4470,7 +4481,7 @@ static int tfa98xx_parse_dt(struct device *dev, struct tfa98xx *tfa98xx,
 
 
 static ssize_t tfa98xx_reg_write(struct file *filp, struct kobject *kobj,
-				struct bin_attribute *bin_attr,
+				const struct bin_attribute *bin_attr,
 				char *buf, loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -4487,7 +4498,7 @@ static ssize_t tfa98xx_reg_write(struct file *filp, struct kobject *kobj,
 }
 
 static ssize_t tfa98xx_rw_write(struct file *filp, struct kobject *kobj,
-				struct bin_attribute *bin_attr,
+				const struct bin_attribute *bin_attr,
 				char *buf, loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -4523,7 +4534,7 @@ retry:
 }
 
 static ssize_t tfa98xx_rw_read(struct file *filp, struct kobject *kobj,
-				struct bin_attribute *bin_attr,
+				const struct bin_attribute *bin_attr,
 				char *buf, loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -5040,7 +5051,7 @@ static int __init tfa98xx_i2c_init(void)
 				PAGE_SIZE, /* Structure size, we should fit in single page */
 				0, /* Structure alignment */
 				(SLAB_HWCACHE_ALIGN | SLAB_RECLAIM_ACCOUNT |
-				SLAB_MEM_SPREAD), /* Cache property */
+				0), /* Cache property */
 				NULL); /* Object constructor */
 	if (!tfa98xx_cache) {
 		pr_err("tfa98xx can't create memory pool\n");
