@@ -16,9 +16,12 @@
 #include <linux/rpmsg.h>
 #include <linux/sizes.h>
 #include <linux/slab.h>
+#include <linux/termios.h>
 #include <linux/wait.h>
 #include <linux/workqueue.h>
 #include <linux/mailbox_client.h>
+
+#include <soc/qcom/subsystem_notif.h>
 
 #include "rpmsg_internal.h"
 #include "qcom_glink_native.h"
@@ -159,6 +162,8 @@ enum {
  * @intent_req_result: Result of intent request
  * @intent_received: flag indicating that an intent has been received
  * @intent_req_wq: wait queue for intent_req signalling
+ * @lsigs:	local side signals
+ * @rsigs:	remote side signals
  */
 struct glink_channel {
 	struct rpmsg_endpoint ept;
@@ -191,6 +196,9 @@ struct glink_channel {
 	int intent_req_result;
 	bool intent_received;
 	wait_queue_head_t intent_req_wq;
+
+	u32 lsigs;
+	u32 rsigs;
 };
 
 #define to_glink_channel(_ept) container_of(_ept, struct glink_channel, ept)
@@ -219,6 +227,8 @@ static const struct rpmsg_endpoint_ops glink_endpoint_ops;
 #define NATIVE_DSR_SIG			BIT(31)
 #define NATIVE_RTS_SIG			NATIVE_CTS_SIG
 #define NATIVE_CTS_SIG			BIT(30)
+#define NATIVE_CD_SIG			BIT(29)
+#define NATIVE_RI_SIG			BIT(28)
 
 static void qcom_glink_rx_done_work(struct work_struct *work);
 
@@ -1148,6 +1158,7 @@ static void qcom_glink_handle_signals(struct qcom_glink *glink,
 {
 	struct glink_channel *channel;
 	unsigned long flags;
+	u32 old, new;
 	bool enable;
 
 	qcom_glink_rx_advance(glink, ALIGN(sizeof(struct glink_msg), 8));
@@ -1167,6 +1178,62 @@ static void qcom_glink_handle_signals(struct qcom_glink *glink,
 
 	if (channel->ept.flow_cb)
 		channel->ept.flow_cb(channel->ept.rpdev, channel->ept.priv, enable);
+
+	/* convert signals from NATIVE to TIOCM */
+	new = sigs & 0x0fff;
+	if (sigs & NATIVE_DSR_SIG)
+		new |= TIOCM_DSR;
+	if (sigs & NATIVE_CTS_SIG)
+		new |= TIOCM_CTS;
+	if (sigs & NATIVE_CD_SIG)
+		new |= TIOCM_CD;
+	if (sigs & NATIVE_RI_SIG)
+		new |= TIOCM_RI;
+
+	old = channel->rsigs;
+	channel->rsigs = new;
+
+	if (channel->ept.sig_cb)
+		channel->ept.sig_cb(channel->ept.rpdev, channel->ept.priv, old, new);
+}
+
+static int qcom_glink_get_sigs(struct rpmsg_endpoint *ept)
+{
+	struct glink_channel *channel = to_glink_channel(ept);
+
+	return channel->rsigs;
+}
+
+/* Send the modem control signals in the format of the remote side */
+static int qcom_glink_set_sigs(struct rpmsg_endpoint *ept, u32 set, u32 clear)
+{
+	struct glink_channel *channel = to_glink_channel(ept);
+	const u32 mask = TIOCM_DTR | TIOCM_RTS | TIOCM_CD | TIOCM_RI;
+	struct qcom_glink *glink = channel->glink;
+	struct glink_msg msg;
+	u32 sigs;
+
+	sigs = (channel->lsigs | (set & mask)) & ~(clear & mask);
+	channel->lsigs = sigs;
+
+	sigs &= 0x0fff;
+	if (sigs & TIOCM_DTR)
+		sigs |= NATIVE_DTR_SIG;
+	if (sigs & TIOCM_RTS)
+		sigs |= NATIVE_RTS_SIG;
+	if (sigs & TIOCM_CD)
+		sigs |= NATIVE_CD_SIG;
+	if (sigs & TIOCM_RI)
+		sigs |= NATIVE_RI_SIG;
+
+	msg.cmd = cpu_to_le16(GLINK_CMD_SIGNALS);
+	msg.param1 = cpu_to_le16(channel->lcid);
+	msg.param2 = cpu_to_le32(sigs);
+
+	trace_qcom_glink_cmd_signal_tx(glink->label, channel->name,
+				       channel->lcid, channel->rcid, sigs);
+
+	return qcom_glink_tx(glink, &msg, sizeof(msg), NULL, 0, true);
 }
 
 void qcom_glink_native_rx(struct qcom_glink *glink)
@@ -1617,6 +1684,8 @@ static const struct rpmsg_endpoint_ops glink_endpoint_ops = {
 	.trysend = qcom_glink_trysend,
 	.trysendto = qcom_glink_trysendto,
 	.set_flow_control = qcom_glink_set_flow_control,
+	.get_signals = qcom_glink_get_sigs,
+	.set_signals = qcom_glink_set_sigs,
 };
 
 static void qcom_glink_rpdev_release(struct device *dev)
@@ -1885,6 +1954,26 @@ static int qcom_glink_create_chrdev(struct qcom_glink *glink)
 	return rpmsg_ctrldev_register_device(rpdev);
 }
 
+/* Fail all attempts at sending messages, also from the crash interrupt */
+static void qcom_glink_notif_reset(void *data)
+{
+	struct qcom_glink *glink = data;
+	struct glink_channel *channel;
+	unsigned long flags;
+	int cid;
+
+	spin_lock_irqsave(&glink->tx_lock, flags);
+	glink->abort_tx = true;
+	wake_up_all(&glink->tx_avail_notify);
+	spin_unlock_irqrestore(&glink->tx_lock, flags);
+
+	/* Abort any senders waiting for intent requests */
+	spin_lock_irqsave(&glink->idr_lock, flags);
+	idr_for_each_entry(&glink->lcids, channel, cid)
+		qcom_glink_intent_req_abort(channel);
+	spin_unlock_irqrestore(&glink->idr_lock, flags);
+}
+
 struct qcom_glink *qcom_glink_native_probe(struct device *dev,
 					   unsigned long features,
 					   struct qcom_glink_pipe *rx,
@@ -1929,6 +2018,11 @@ struct qcom_glink *qcom_glink_native_probe(struct device *dev,
 	if (ret)
 		return ERR_PTR(ret);
 
+	ret = subsys_register_early_notifier(glink->label, XPORT_LAYER_NOTIF,
+					     qcom_glink_notif_reset, glink);
+	if (ret)
+		dev_err(dev, "failed to register early notif %d\n", ret);
+
 	ret = qcom_glink_create_chrdev(glink);
 	if (ret)
 		dev_err(glink->dev, "failed to register chrdev\n");
@@ -1947,23 +2041,12 @@ static int qcom_glink_remove_device(struct device *dev, void *data)
 void qcom_glink_native_remove(struct qcom_glink *glink)
 {
 	struct glink_channel *channel;
-	unsigned long flags;
 	int cid;
 	int ret;
 
+	subsys_unregister_early_notifier(glink->label, XPORT_LAYER_NOTIF);
 	qcom_glink_cancel_rx_work(glink);
-
-	/* Fail all attempts at sending messages */
-	spin_lock_irqsave(&glink->tx_lock, flags);
-	glink->abort_tx = true;
-	wake_up_all(&glink->tx_avail_notify);
-	spin_unlock_irqrestore(&glink->tx_lock, flags);
-
-	/* Abort any senders waiting for intent requests */
-	spin_lock_irqsave(&glink->idr_lock, flags);
-	idr_for_each_entry(&glink->lcids, channel, cid)
-		qcom_glink_intent_req_abort(channel);
-	spin_unlock_irqrestore(&glink->idr_lock, flags);
+	qcom_glink_notif_reset(glink);
 
 	ret = device_for_each_child(glink->dev, NULL, qcom_glink_remove_device);
 	if (ret)
