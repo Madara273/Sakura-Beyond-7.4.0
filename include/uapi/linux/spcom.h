@@ -83,7 +83,7 @@ struct spcom_send_command {
 	enum spcom_cmd_id cmd_id;
 	__u32 timeout_msec;
 	__u32 buf_size;
-	char buf[0]; /* Variable buffer size - must be last field */
+	char buf[]; /* Variable buffer size - must be last field */
 } __packed;
 
 /* Command structure between userspace spcomlib and spcom driver, on write() */
@@ -124,7 +124,7 @@ struct spcom_user_send_modified_command {
 	struct spcom_ion_info ion_info[SPCOM_MAX_ION_BUF];
 	__u32 timeout_msec;
 	__u32 buf_size;
-	char buf[0]; /* Variable buffer size - must be last field */
+	char buf[]; /* Variable buffer size - must be last field */
 } __packed;
 
 enum {

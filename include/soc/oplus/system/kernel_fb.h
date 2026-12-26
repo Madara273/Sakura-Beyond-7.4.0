@@ -33,7 +33,7 @@ struct kernel_packet_info
     char log_tag[32];	/* logTag */
     char event_id[20];	  /*eventID */
     size_t payload_length;	  /* Length of packet data */
-    unsigned char payload[0];	/* Optional packet data */
+    unsigned char payload[];	/* Optional packet data */
 }__attribute__((packed));
 
 int oplus_kevent_fb(fb_tag tag_id, const char *event_id, unsigned char *payload);

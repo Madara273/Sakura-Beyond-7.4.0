@@ -43,7 +43,7 @@ struct mm_kevent {
 	ktime_t last_upload;
 	struct delayed_work dwork;
 	char *payload;
-	char name[0];
+	char name[];
 };
 
 static unsigned int BKDRHash(char *str, unsigned int len)

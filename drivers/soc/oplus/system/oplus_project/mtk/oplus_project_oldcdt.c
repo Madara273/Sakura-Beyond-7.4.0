@@ -14,6 +14,7 @@
 #include <sec_boot_lib.h>
 #endif
 #include <linux/syscalls.h>
+#include <linux/sakura_compat.h>
 
 
 #include <soc/oplus/system/oplus_project.h>

@@ -37,6 +37,7 @@
 #include <linux/uaccess.h>
 #include <soc/qcom/subsystem_notif.h>
 #include <linux/pinctrl/qcom-pinctrl.h>
+#include <linux/pinctrl/consumer.h>
 
 #include "../pci.h"
 

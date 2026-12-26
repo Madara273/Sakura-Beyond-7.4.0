@@ -28,6 +28,7 @@
 #include <linux/list.h>
 #include <linux/iio/consumer.h>
 #include <linux/of_fdt.h>
+#include <linux/pinctrl/consumer.h>
 
 #define DEVINFO_NAME "devinfo"
 

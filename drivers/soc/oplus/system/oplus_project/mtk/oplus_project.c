@@ -13,6 +13,7 @@
 #include <linux/io.h>
 #include <linux/of.h>
 #include <linux/syscalls.h>
+#include <linux/sakura_compat.h>
 
 #include <soc/oplus/system/oplus_project.h>
 #include <soc/oplus/system/oplus_project_oldcdt.h>
