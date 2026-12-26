@@ -157,9 +157,9 @@ static int a6xx_gmu_wrapper_init(struct adreno_device *adreno_dev)
 	return 0;
 }
 
-static int match_name(struct device *dev, void *data)
+static int match_name(struct device *dev, const void *data)
 {
-	struct device *parent = data;
+	const struct device *parent = data;
 
 	return (!strcmp(dev_name(dev), dev_name(parent)));
 }

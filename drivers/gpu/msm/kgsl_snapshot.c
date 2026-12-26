@@ -965,7 +965,7 @@ static int snapshot_release(struct kgsl_device *device,
 
 /* Dump the sysfs binary data to the user */
 static ssize_t snapshot_show(struct file *filep, struct kobject *kobj,
-	struct bin_attribute *attr, char *buf, loff_t off,
+	const struct bin_attribute *attr, char *buf, loff_t off,
 	size_t count)
 {
 	struct kgsl_device *device = kobj_to_device(kobj);
@@ -1166,7 +1166,7 @@ static ssize_t snapshot_legacy_store(struct kgsl_device *device,
 	return count;
 }
 
-static struct bin_attribute snapshot_attr = {
+static const struct bin_attribute snapshot_attr = {
 	.attr.name = "dump",
 	.attr.mode = 0444,
 	.size = 0,
