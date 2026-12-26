@@ -406,7 +406,13 @@ static int qmi_encode(const struct qmi_elem_info *ei_array, void *out_buf,
 			break;
 
 		case QMI_DATA_LEN:
-			memcpy(&data_len_value, buf_src, sizeof(u32));
+			/*
+			 * The vendor messages have fields of elem_size bytes
+			 * and not always a u32. SM8350 is little endian.
+			 */
+			data_len_value = 0;
+			memcpy(&data_len_value, buf_src,
+			       min_t(size_t, temp_ei->elem_size, sizeof(u32)));
 			data_len_sz = temp_ei->elem_size == sizeof(u8) ?
 					sizeof(u8) : sizeof(u16);
 			/* Check to avoid out of range buffer access */
