@@ -55,10 +55,9 @@
 #endif
 #endif
 
-#ifdef OPLUS_FEATURE_WIFI_MAC
-#include <soc/oplus/system/boot_mode.h>
-#include <soc/oplus/system/oplus_project.h>
-#endif /* OPLUS_FEATURE_WIFI_MAC */
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_MAC)
+#include <soc/oplus/boot_mode.h>
+#endif /* CONFIG_OPLUS_FEATURE_WIFI_MAC */
 
 #define CNSS_DUMP_FORMAT_VER		0x11
 #define CNSS_DUMP_FORMAT_VER_V2		0x22
@@ -1328,7 +1327,6 @@ static int cnss_setup_dms_mac(struct cnss_plat_data *plat_priv)
 {
 	u32 i;
 	int ret = 0;
-	struct cnss_plat_ipc_daemon_config *cfg;
 
 	ret = cnss_qmi_get_dms_mac(plat_priv);
 	if (ret == 0 && plat_priv->dms.mac_valid)
@@ -1337,12 +1335,13 @@ static int cnss_setup_dms_mac(struct cnss_plat_data *plat_priv)
 	/* DTSI property use-nv-mac is used to force DMS MAC address for WLAN.
 	 * Thus assert on failure to get MAC from DMS even after retries
 	 */
-#ifndef OPLUS_FEATURE_WIFI_MAC
-//Add for boot wlan mode not use NV mac
-	if (plat_priv->use_nv_mac) {
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_MAC)
+	/* The WLAN test mode does not use the address of the modem */
+	if (get_boot_mode() != MSM_BOOT_MODE__WLAN && plat_priv->use_nv_mac) {
 #else
-        if ((get_boot_mode() !=  MSM_BOOT_MODE__WLAN) && plat_priv->use_nv_mac) {
-#endif /* OPLUS_FEATURE_WIFI_MAC */
+	if (plat_priv->use_nv_mac) {
+		struct cnss_plat_ipc_daemon_config *cfg;
+
 		/* Check if Daemon says platform support DMS MAC provisioning */
 		cfg = cnss_plat_ipc_qmi_daemon_config();
 		if (cfg) {
@@ -1352,6 +1351,7 @@ static int cnss_setup_dms_mac(struct cnss_plat_data *plat_priv)
 				return -EINVAL;
 			}
 		}
+#endif /* CONFIG_OPLUS_FEATURE_WIFI_MAC */
 		for (i = 0; i < CNSS_DMS_QMI_CONNECTION_WAIT_RETRY; i++) {
 			if (plat_priv->dms.mac_valid)
 				break;
@@ -1363,9 +1363,9 @@ static int cnss_setup_dms_mac(struct cnss_plat_data *plat_priv)
 		}
 		if (!plat_priv->dms.mac_valid) {
 			cnss_pr_err("Unable to get MAC from DMS after retries\n");
-#ifndef OPLUS_FEATURE_WIFI_MAC
+#if !IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_MAC)
 			CNSS_ASSERT(0);
-#endif /* OPLUS_FEATURE_WIFI_MAC */
+#endif /* CONFIG_OPLUS_FEATURE_WIFI_MAC */
 			return -EINVAL;
 		}
 	}
@@ -4744,7 +4744,7 @@ int cnss_do_ramdump(struct cnss_plat_data *plat_priv)
 	segment.v_address = (void __iomem *)ramdump_info->ramdump_va;
 	segment.size = ramdump_info->ramdump_size;
 
-	return qcom_ramdump(ramdump_info->ramdump_dev, &segment, 1);
+	return do_ramdump(ramdump_info->ramdump_dev, &segment, 1);
 }
 
 int cnss_do_elf_ramdump(struct cnss_plat_data *plat_priv)
@@ -4791,8 +4791,8 @@ int cnss_do_elf_ramdump(struct cnss_plat_data *plat_priv)
 	ramdump_segs->v_address = (void __iomem *)(&meta_info);
 	ramdump_segs->size = sizeof(meta_info);
 
-	ret = qcom_elf_ramdump(info_v2->ramdump_dev, ramdump_segs,
-			       dump_data->nentries + 1);
+	ret = do_elf_ramdump(info_v2->ramdump_dev, ramdump_segs,
+			     dump_data->nentries + 1);
 	kfree(ramdump_segs);
 
 	return ret;
