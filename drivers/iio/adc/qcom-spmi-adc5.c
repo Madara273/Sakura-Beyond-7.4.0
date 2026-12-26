@@ -898,6 +898,7 @@ static int adc5_get_fw_data(struct adc5_chip *adc)
 		adc_chan = &adc->data->adc_chans[prop.channel];
 
 		iio_chan->channel = prop.channel;
+		iio_chan->channel2 = prop.sid;
 		iio_chan->datasheet_name = adc_chan->datasheet_name;
 		iio_chan->extend_name = prop.channel_name;
 		iio_chan->info_mask_separate = adc_chan->info_mask;
