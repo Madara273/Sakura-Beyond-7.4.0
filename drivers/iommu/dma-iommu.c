@@ -13,6 +13,7 @@
 #include <linux/crash_dump.h>
 #include <linux/device.h>
 #include <linux/dma-direct.h>
+#include <linux/dma-iommu.h>
 #include <linux/dma-map-ops.h>
 #include <linux/generic_pt/iommu.h>
 #include <linux/gfp.h>
@@ -749,6 +750,17 @@ static int dma_info_to_prot(enum dma_data_direction dir, bool coherent,
 	if (attrs & DMA_ATTR_PRIVILEGED)
 		prot |= IOMMU_PRIV;
 
+	if (IS_ENABLED(CONFIG_QTI_IOMMU_SUPPORT)) {
+		if (!(attrs & DMA_ATTR_EXEC_MAPPING))
+			prot |= IOMMU_NOEXEC;
+
+		if (attrs & DMA_ATTR_IOMMU_USE_UPSTREAM_HINT)
+			prot |= IOMMU_USE_UPSTREAM_HINT;
+
+		if (attrs & DMA_ATTR_IOMMU_USE_LLC_NWA)
+			prot |= IOMMU_USE_LLC_NWA;
+	}
+
 	trace_android_rvh_iommu_dma_info_to_prot(attrs, &prot);
 
 	switch (dir) {
@@ -762,6 +774,59 @@ static int dma_info_to_prot(enum dma_data_direction dir, bool coherent,
 		return 0;
 	}
 }
+
+static bool is_dma_coherent(struct device *dev, unsigned long attrs)
+{
+	if (attrs & DMA_ATTR_FORCE_COHERENT)
+		return true;
+	if (attrs & DMA_ATTR_FORCE_NON_COHERENT)
+		return false;
+	return dev_is_dma_coherent(dev);
+}
+
+static struct iova_domain *iommu_dma_get_iovad(struct device *dev)
+{
+	struct iommu_domain *domain = iommu_get_domain_for_dev(dev);
+
+	if (!domain || domain->cookie_type != IOMMU_COOKIE_DMA_IOVA)
+		return NULL;
+
+	return &domain->iova_cookie->iovad;
+}
+
+/*
+ * Should be called prior to using dma-apis
+ */
+int iommu_dma_reserve_iova(struct device *dev, dma_addr_t base, u64 size)
+{
+	struct iova_domain *iovad = iommu_dma_get_iovad(dev);
+
+	if (!iovad)
+		return -EINVAL;
+
+	/* iova will be freed automatically by put_iova_domain() */
+	if (!reserve_iova(iovad, iova_pfn(iovad, base),
+			  iova_pfn(iovad, base + size - 1)))
+		return -EINVAL;
+
+	return 0;
+}
+EXPORT_SYMBOL(iommu_dma_reserve_iova);
+
+/*
+ * Should be called prior to using dma-apis.
+ */
+int iommu_dma_enable_best_fit_algo(struct device *dev)
+{
+	struct iova_domain *iovad = iommu_dma_get_iovad(dev);
+
+	if (!iovad)
+		return -EINVAL;
+
+	iovad->best_fit = true;
+	return 0;
+}
+EXPORT_SYMBOL(iommu_dma_enable_best_fit_algo);
 
 static dma_addr_t iommu_dma_alloc_iova(struct iommu_domain *domain,
 		size_t size, u64 dma_limit, struct device *dev)
@@ -1226,7 +1291,7 @@ static inline size_t iova_unaligned(struct iova_domain *iovad, phys_addr_t phys,
 dma_addr_t iommu_dma_map_phys(struct device *dev, phys_addr_t phys, size_t size,
 		enum dma_data_direction dir, unsigned long attrs)
 {
-	bool coherent = dev_is_dma_coherent(dev);
+	bool coherent = is_dma_coherent(dev, attrs);
 	int prot = dma_info_to_prot(dir, coherent, attrs);
 	struct iommu_domain *domain = iommu_get_dma_domain(dev);
 	struct iommu_dma_cookie *cookie = domain->iova_cookie;
@@ -1273,7 +1338,7 @@ void iommu_dma_unmap_phys(struct device *dev, dma_addr_t dma_handle,
 	if (WARN_ON(!phys))
 		return;
 
-	if (!(attrs & DMA_ATTR_SKIP_CPU_SYNC) && !dev_is_dma_coherent(dev)) {
+	if (!(attrs & DMA_ATTR_SKIP_CPU_SYNC) && !is_dma_coherent(dev, attrs)) {
 		arch_sync_dma_for_cpu(phys, size, dir);
 		arch_sync_dma_flush();
 	}
@@ -1425,7 +1490,7 @@ int iommu_dma_map_sg(struct device *dev, struct scatterlist *sg, int nents,
 	struct iommu_dma_cookie *cookie = domain->iova_cookie;
 	struct iova_domain *iovad = &cookie->iovad;
 	struct scatterlist *s, *prev = NULL;
-	int prot = dma_info_to_prot(dir, dev_is_dma_coherent(dev), attrs);
+	int prot = dma_info_to_prot(dir, is_dma_coherent(dev, attrs), attrs);
 	struct pci_p2pdma_map_state p2pdma_state = {};
 	dma_addr_t iova;
 	size_t iova_len = 0;
@@ -1442,7 +1507,7 @@ int iommu_dma_map_sg(struct device *dev, struct scatterlist *sg, int nents,
 	if (dev_use_sg_swiotlb(dev, sg, nents, dir))
 		return iommu_dma_map_sg_swiotlb(dev, sg, nents, dir, attrs);
 
-	if (!(attrs & DMA_ATTR_SKIP_CPU_SYNC))
+	if (!(attrs & (DMA_ATTR_SKIP_CPU_SYNC | DMA_ATTR_FORCE_COHERENT)))
 		iommu_dma_sync_sg_for_device(dev, sg, nents, dir);
 
 	/*
@@ -1569,7 +1634,7 @@ void iommu_dma_unmap_sg(struct device *dev, struct scatterlist *sg, int nents,
 		return;
 	}
 
-	if (!(attrs & DMA_ATTR_SKIP_CPU_SYNC))
+	if (!(attrs & (DMA_ATTR_SKIP_CPU_SYNC | DMA_ATTR_FORCE_COHERENT)))
 		iommu_dma_sync_sg_for_cpu(dev, sg, nents, dir);
 
 	/*
