@@ -2202,7 +2202,7 @@ static int rtp_update(struct aw_haptic *aw_haptic)
 {
 	aw_dev_info("%s enter\n", __func__);
 
-	return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+	return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				       aw_rtp_name[aw_haptic->rtp_file_num],
 				       aw_haptic->dev, GFP_KERNEL,
 				       aw_haptic, rtp_loaded);
@@ -2332,39 +2332,39 @@ static int ram_update(struct aw_haptic *aw_haptic)
 	if (aw_haptic->device_id == 832) {
 		aw_dev_info("%s:19065 haptic bin name  %s\n", __func__,
 			    aw_ram_name_19065[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 			aw_ram_name_19065[index], aw_haptic->dev, GFP_KERNEL,
 			aw_haptic, ram_load);
 	} else if (aw_haptic->device_id == 833) {
 		aw_dev_info("%s:19065 haptic bin name  %s\n", __func__,
 			    aw_ram_name_19161[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 			aw_ram_name_19161[index], aw_haptic->dev, GFP_KERNEL,
 			aw_haptic, ram_load);
 	} else if (aw_haptic->device_id == 81538) {
 		if (aw_haptic->vibration_style == AW_HAPTIC_VIBRATION_CRISP_STYLE) {
 			aw_dev_info("%s:150Hz haptic bin name  %s\n", __func__,
 				    aw_ram_name_150[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw_ram_name_150[index], aw_haptic->dev, GFP_KERNEL,
 				aw_haptic, ram_load);
 		} else if (aw_haptic->vibration_style == AW_HAPTIC_VIBRATION_SOFT_STYLE) {
 			aw_dev_info("%s:150Hz haptic bin name  %s\n", __func__,
 				    aw_ram_name_150_soft[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw_ram_name_150_soft[index], aw_haptic->dev, GFP_KERNEL,
 				aw_haptic, ram_load);
 		} else {
 			aw_dev_info("%s:150Hz haptic bin name  %s\n", __func__,
 				    aw_ram_name_150[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw_ram_name_150[index], aw_haptic->dev, GFP_KERNEL,
 				aw_haptic, ram_load);
 		}
 	} else {
 		aw_dev_info("%s:haptic bin name  %s\n", __func__,
 			    aw_ram_name[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 			aw_ram_name[index], aw_haptic->dev, GFP_KERNEL,
 			aw_haptic, ram_load);
 	}
@@ -5902,7 +5902,7 @@ static int aw_file_mmap(struct file *filp, struct vm_area_struct *vma)
 
 #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 7, 0)
 	/* only accept PROT_READ, PROT_WRITE and MAP_SHARED from the API of mmap */
-	vm_flags_t vm_flags = calc_vm_prot_bits(PROT_READ|PROT_WRITE, 0) | calc_vm_flag_bits(MAP_SHARED);
+	vm_flags_t vm_flags = calc_vm_prot_bits(PROT_READ|PROT_WRITE, 0) | calc_vm_flag_bits(vma->vm_file, MAP_SHARED);
 	vm_flags |= current->mm->def_flags | VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC | VM_SHARED | VM_MAYSHARE;
 	if (vma && (pgprot_val(vma->vm_page_prot) != pgprot_val(vm_get_page_prot(vm_flags))))
 		return -EPERM;
