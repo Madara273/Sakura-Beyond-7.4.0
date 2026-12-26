@@ -21,6 +21,15 @@ config MHI_BUS_DEBUG
 	  reading and/or modifying some values within the MHI controller
 	  for debug and test purposes.
 
+config MHI_BUS_MISC
+	bool "Additional features for the Qualcomm WLAN chips"
+	depends on MHI_BUS
+	help
+	  Build the features the CNSS2 platform driver needs on top of the
+	  upstream MHI host: a suspend that hands the PCIe link over to
+	  another subsystem, a wake request for atomic context, bandwidth
+	  scaling of the link and helpers for firmware crashes.
+
 config MHI_BUS_PCI_GENERIC
 	tristate "MHI PCI controller driver"
 	depends on MHI_BUS

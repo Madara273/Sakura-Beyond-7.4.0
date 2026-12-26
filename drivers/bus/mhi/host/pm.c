@@ -300,6 +300,8 @@ int mhi_pm_m0_transition(struct mhi_controller *mhi_cntrl)
 		if (mhi_cmd->ring.rp != mhi_cmd->ring.wp)
 			mhi_ring_cmd_db(mhi_cntrl, mhi_cmd);
 		spin_unlock_irq(&mhi_cmd->lock);
+
+		mhi_misc_m0(mhi_cntrl);
 	}
 
 	/* Ring channel DB registers */
@@ -529,6 +531,7 @@ skip_mhi_reset:
 
 	/* Release lock and wait for all pending threads to complete */
 	mutex_unlock(&mhi_cntrl->pm_mutex);
+	mhi_misc_disable(mhi_cntrl);
 	dev_dbg(dev, "Waiting for all pending threads to complete\n");
 	wake_up_all(&mhi_cntrl->state_event);
 
@@ -686,6 +689,7 @@ static void mhi_pm_sys_error_transition(struct mhi_controller *mhi_cntrl)
 
 	/* Release lock and wait for all pending threads to complete */
 	mutex_unlock(&mhi_cntrl->pm_mutex);
+	mhi_misc_disable(mhi_cntrl);
 	dev_dbg(dev, "Waiting for all pending threads to complete\n");
 	wake_up_all(&mhi_cntrl->state_event);
 
@@ -977,6 +981,9 @@ static int __mhi_pm_resume(struct mhi_controller *mhi_cntrl, bool force)
 
 	if (MHI_PM_IN_ERROR_STATE(mhi_cntrl->pm_state))
 		return -EIO;
+
+	if (mhi_resume_in_rddm(mhi_cntrl))
+		return 0;
 
 	if (!mhi_cntrl->no_m3 &&
 	    mhi_get_mhi_state(mhi_cntrl) != MHI_STATE_M3) {
@@ -1310,7 +1317,12 @@ int mhi_sync_power_up(struct mhi_controller *mhi_cntrl)
 			   msecs_to_jiffies(timeout_ms));
 
 	ret = (MHI_IN_MISSION_MODE(mhi_cntrl->ee)) ? 0 : -ETIMEDOUT;
-	if (ret)
+
+	/*
+	 * The WLAN platform driver collects the crash dump first and powers the
+	 * device down itself.
+	 */
+	if (ret && !(IS_ENABLED(CONFIG_MHI_BUS_MISC) && mhi_cntrl->rddm_image))
 		mhi_power_down(mhi_cntrl, false);
 
 	return ret;

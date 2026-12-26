@@ -23,6 +23,7 @@ struct mhi_event;
 struct mhi_ctxt;
 struct mhi_cmd;
 struct mhi_buf_info;
+struct mhi_misc;
 
 /**
  * enum mhi_callback - MHI callback
@@ -35,6 +36,7 @@ struct mhi_buf_info;
  * @MHI_CB_SYS_ERROR: MHI device entered error state (may recover)
  * @MHI_CB_FATAL_ERROR: MHI device entered fatal error state
  * @MHI_CB_BW_REQ: Received a bandwidth switch request from device
+ * @MHI_CB_FALLBACK_IMG: The firmware has the fallback name
  */
 enum mhi_callback {
 	MHI_CB_IDLE,
@@ -46,6 +48,7 @@ enum mhi_callback {
 	MHI_CB_SYS_ERROR,
 	MHI_CB_FATAL_ERROR,
 	MHI_CB_BW_REQ,
+	MHI_CB_FALLBACK_IMG,
 };
 
 /**
@@ -201,10 +204,12 @@ enum mhi_ch_ee_mask {
  * enum mhi_er_data_type - Event ring data types
  * @MHI_ER_DATA: Only client data over this ring
  * @MHI_ER_CTRL: MHI control data and client data
+ * @MHI_ER_BW_SCALE: Bandwidth requests of the device
  */
 enum mhi_er_data_type {
 	MHI_ER_DATA,
 	MHI_ER_CTRL,
+	MHI_ER_BW_SCALE,
 };
 
 /**
@@ -323,6 +328,7 @@ struct mhi_controller_config {
  * @fw_sz: Firmware image data size for normal booting, used only if fw_image
  *         is NULL and fbc_download is true (optional)
  * @edl_image: Firmware image name for emergency download mode (optional)
+ * @fallback_fw_image: Firmware image name if @fw_image does not exist (optional)
  * @rddm_size: RAM dump size that host should allocate for debugging purpose
  * @sbl_size: SBL image size downloaded through BHIe (optional)
  * @seg_len: BHIe vector size (optional)
@@ -402,6 +408,7 @@ struct mhi_controller {
 	const u8 *fw_data;
 	size_t fw_sz;
 	const char *edl_image;
+	const char *fallback_fw_image;
 	size_t rddm_size;
 	size_t sbl_size;
 	size_t seg_len;
@@ -467,6 +474,7 @@ struct mhi_controller {
 	bool no_m3;
 	unsigned long irq_flags;
 	u32 mru;
+	struct mhi_misc *misc;
 };
 
 /**

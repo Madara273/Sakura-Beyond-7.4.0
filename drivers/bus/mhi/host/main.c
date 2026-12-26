@@ -975,6 +975,43 @@ int mhi_process_ctrl_ev_ring(struct mhi_controller *mhi_cntrl,
 	return count;
 }
 
+int mhi_process_bw_scale_ev_ring(struct mhi_controller *mhi_cntrl,
+				 struct mhi_event *mhi_event, u32 event_quota)
+{
+	struct mhi_ring *ev_ring = &mhi_event->ring;
+	struct mhi_event_ctxt *er_ctxt =
+		&mhi_cntrl->mhi_ctxt->er_ctxt[mhi_event->er_index];
+	dma_addr_t ptr = le64_to_cpu(er_ctxt->rp);
+	struct mhi_ring_element *dev_rp;
+	int count = 0;
+
+	if (unlikely(MHI_EVENT_ACCESS_INVALID(mhi_cntrl->pm_state)))
+		return -EIO;
+
+	if (!is_valid_ring_ptr(ev_ring, ptr)) {
+		dev_err(&mhi_cntrl->mhi_dev->dev,
+			"Event ring rp points outside of the event ring\n");
+		return -EIO;
+	}
+
+	for (dev_rp = mhi_to_virtual(ev_ring, ptr); ev_ring->rp != dev_rp; count++) {
+		if (MHI_TRE_GET_EV_TYPE((struct mhi_ring_element *)ev_ring->rp) ==
+		    MHI_PKT_TYPE_BW_REQ_EVENT)
+			mhi_misc_bw_request(mhi_cntrl, ev_ring->rp);
+
+		mhi_recycle_ev_ring_element(mhi_cntrl, ev_ring);
+	}
+
+	read_lock_bh(&mhi_cntrl->pm_lock);
+
+	/* Ring EV DB only if there is any pending element to process */
+	if (likely(MHI_DB_ACCESS_VALID(mhi_cntrl)) && count)
+		mhi_ring_er_db(mhi_event);
+	read_unlock_bh(&mhi_cntrl->pm_lock);
+
+	return count;
+}
+
 int mhi_process_data_event_ring(struct mhi_controller *mhi_cntrl,
 				struct mhi_event *mhi_event,
 				u32 event_quota)
