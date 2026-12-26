@@ -2120,6 +2120,7 @@ static ssize_t charge_monitor_test_read(struct file *filp,
 static const struct proc_ops charge_monitor_test_fops = {
 	.proc_write = charge_monitor_test_write,
 	.proc_read = charge_monitor_test_read,
+	.proc_lseek = default_llseek,
 };
 
 
