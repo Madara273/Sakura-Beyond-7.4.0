@@ -1711,9 +1711,9 @@ static int oplus_boe_data_dimming_process_unlock(int brightness, int enable)
 		if (iris_is_chip_supported() && iris_is_pt_mode(panel))
 			rc = iris_update_backlight(1, brightness);
 		else
-			rc = mipi_dsi_dcs_set_display_brightness(mipi_device, brightness);
+			rc = mipi_dsi_dcs_set_display_brightness_large(mipi_device, brightness);
 #else
-		rc = mipi_dsi_dcs_set_display_brightness(mipi_device, brightness);
+		rc = mipi_dsi_dcs_set_display_brightness_large(mipi_device, brightness);
 #endif
 		drm_crtc_wait_one_vblank(dsi_connector->state->crtc);
 	}
@@ -2220,7 +2220,7 @@ static ssize_t oplus_display_notify_fp_press(struct kobject *obj,
 	struct drm_connector *dsi_connector = display->drm_conn;
 	struct drm_mode_config *mode_config = &drm_dev->mode_config;
 	struct msm_drm_private *priv = drm_dev->dev_private;
-	struct drm_atomic_state *state;
+	struct drm_atomic_commit *state;
 	struct drm_crtc_state *crtc_state;
 	struct drm_crtc *crtc;
 	static ktime_t on_time;
@@ -2299,7 +2299,7 @@ static ssize_t oplus_display_notify_fp_press(struct kobject *obj,
 
 	drm_modeset_lock_all(drm_dev);
 
-	state = drm_atomic_state_alloc(drm_dev);
+	state = drm_atomic_commit_alloc(drm_dev);
 
 	if (!state) {
 		goto error;
@@ -2318,7 +2318,7 @@ static ssize_t oplus_display_notify_fp_press(struct kobject *obj,
 	}
 
 	err = drm_atomic_commit(state);
-	drm_atomic_state_put(state);
+	drm_atomic_commit_put(state);
 
 error:
 	drm_modeset_unlock_all(drm_dev);

@@ -4,6 +4,8 @@
  * Copyright (c) 2017-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/backlight.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
@@ -3028,7 +3030,7 @@ end:
 }
 
 static int dp_display_validate_link_clock(struct dp_display_private *dp,
-		struct drm_display_mode *mode, struct dp_display_mode dp_mode)
+		const struct drm_display_mode *mode, struct dp_display_mode dp_mode)
 {
 	u32 mode_rate_khz = 0, supported_rate_khz = 0, mode_bpp = 0, lane_count = 0;
 	bool dsc_en;
@@ -3075,7 +3077,7 @@ static int dp_display_validate_pixel_clock(struct dp_display_mode dp_mode,
 }
 
 static int dp_display_validate_topology(struct dp_display_private *dp,
-		struct dp_panel *dp_panel, struct drm_display_mode *mode,
+		struct dp_panel *dp_panel, const struct drm_display_mode *mode,
 		struct dp_display_mode *dp_mode,
 		const struct msm_resource_caps_info *avail_res)
 {
@@ -3132,7 +3134,7 @@ static int dp_display_validate_topology(struct dp_display_private *dp,
 }
 
 static void dp_display_validate_mst_connectors(struct dp_debug *debug,
-		struct dp_panel *dp_panel, struct drm_display_mode *mode,
+		struct dp_panel *dp_panel, const struct drm_display_mode *mode,
 		enum drm_mode_status *mode_status, bool *use_default)
 {
 	struct dp_mst_connector *mst_connector;
@@ -3173,7 +3175,7 @@ static void dp_display_validate_mst_connectors(struct dp_debug *debug,
 
 		_hdis = mode->hdisplay;
 		_vdis = mode->vdisplay;
-		_vref = mode->vrefresh;
+		_vref = drm_mode_vrefresh(mode);
 		_ar = mode->picture_aspect_ratio;
 
 		if (hdis == _hdis && vdis == _vdis && vref == _vref &&
@@ -3199,7 +3201,7 @@ static void dp_display_validate_mst_connectors(struct dp_debug *debug,
 
 static enum drm_mode_status dp_display_validate_mode(
 		struct dp_display *dp_display,
-		void *panel, struct drm_display_mode *mode,
+		void *panel, const struct drm_display_mode *mode,
 		const struct msm_resource_caps_info *avail_res)
 {
 	struct dp_display_private *dp;
@@ -3259,7 +3261,7 @@ static enum drm_mode_status dp_display_validate_mode(
 
 	if (debug->debug_en && (mode->hdisplay != debug->hdisplay ||
 			mode->vdisplay != debug->vdisplay ||
-			mode->vrefresh != debug->vrefresh ||
+			drm_mode_vrefresh(mode) != debug->vrefresh ||
 			mode->picture_aspect_ratio != debug->aspect_ratio))
 		goto end;
 

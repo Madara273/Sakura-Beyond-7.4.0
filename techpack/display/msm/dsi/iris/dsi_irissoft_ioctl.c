@@ -31,7 +31,7 @@ int iris_wait_vsync()
 		return -ENOLINK;
 
 	crtc = drm_enc->crtc;
-	drm_wait_one_vblank(crtc->dev, drm_crtc_index(crtc));
+	drm_crtc_wait_one_vblank(crtc);
 
 	return 0;
 }

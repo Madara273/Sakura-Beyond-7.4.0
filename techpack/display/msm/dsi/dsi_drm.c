@@ -54,7 +54,7 @@ static void convert_to_dsi_mode(const struct drm_display_mode *drm_mode,
 	dsi_mode->timing.v_front_porch = drm_mode->vsync_start -
 					 drm_mode->vdisplay;
 
-	dsi_mode->timing.refresh_rate = drm_mode->vrefresh;
+	dsi_mode->timing.refresh_rate = drm_mode_vrefresh(drm_mode);
 
 	dsi_mode->pixel_clk_khz = drm_mode->clock;
 
@@ -155,25 +155,26 @@ void dsi_convert_to_drm_mode(const struct dsi_display_mode *dsi_mode,
 	/* set mode name */
 	if (oplus_adfr_is_support()) {
 		snprintf(drm_mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%dx%d%sx%d",
-				drm_mode->hdisplay, drm_mode->vdisplay, drm_mode->vrefresh,
+				drm_mode->hdisplay, drm_mode->vdisplay, drm_mode_vrefresh(drm_mode),
 				dsi_mode->vsync_source, video_mode ? "vid" : "cmd",
 				drm_mode->clock);
 	} else {
 		snprintf(drm_mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%dx%d%s",
 			drm_mode->hdisplay, drm_mode->vdisplay,
-			drm_mode->vrefresh, drm_mode->clock,
+			drm_mode_vrefresh(drm_mode), drm_mode->clock,
 			video_mode ? "vid" : "cmd");
 	}
 #else
 	/* set mode name */
 	snprintf(drm_mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%dx%d%s",
 			drm_mode->hdisplay, drm_mode->vdisplay,
-			drm_mode->vrefresh, drm_mode->clock,
+			drm_mode_vrefresh(drm_mode), drm_mode->clock,
 			video_mode ? "vid" : "cmd");
 #endif
 }
 
-static int dsi_bridge_attach(struct drm_bridge *bridge)
+static int dsi_bridge_attach(struct drm_bridge *bridge,
+		struct drm_encoder *encoder, enum drm_bridge_attach_flags flags)
 {
 	struct dsi_bridge *c_bridge = to_dsi_bridge(bridge);
 
@@ -188,7 +189,8 @@ static int dsi_bridge_attach(struct drm_bridge *bridge)
 
 }
 
-static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
+static void dsi_bridge_pre_enable(struct drm_bridge *bridge,
+		struct drm_atomic_commit *commit)
 {
 	int rc = 0;
 	struct dsi_bridge *c_bridge = to_dsi_bridge(bridge);
@@ -247,7 +249,8 @@ static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
 									rc);
 }
 
-static void dsi_bridge_enable(struct drm_bridge *bridge)
+static void dsi_bridge_enable(struct drm_bridge *bridge,
+		struct drm_atomic_commit *commit)
 {
 	int rc = 0;
 	struct dsi_bridge *c_bridge = to_dsi_bridge(bridge);
@@ -282,7 +285,8 @@ static void dsi_bridge_enable(struct drm_bridge *bridge)
 	}
 }
 
-static void dsi_bridge_disable(struct drm_bridge *bridge)
+static void dsi_bridge_disable(struct drm_bridge *bridge,
+		struct drm_atomic_commit *commit)
 {
 	int rc = 0;
 	int private_flags;
@@ -314,7 +318,8 @@ static void dsi_bridge_disable(struct drm_bridge *bridge)
 	}
 }
 
-static void dsi_bridge_post_disable(struct drm_bridge *bridge)
+static void dsi_bridge_post_disable(struct drm_bridge *bridge,
+		struct drm_atomic_commit *commit)
 {
 	int rc = 0;
 	struct dsi_bridge *c_bridge = to_dsi_bridge(bridge);
@@ -538,7 +543,7 @@ u64 dsi_drm_find_bit_clk_rate(void *display,
 		if ((dsi_mode->timing.v_active == drm_mode->vdisplay) &&
 		    (dsi_mode->timing.h_active == drm_mode->hdisplay) &&
 		    (dsi_mode->pixel_clk_khz == drm_mode->clock) &&
-		    (dsi_mode->timing.refresh_rate == drm_mode->vrefresh)) {
+		    (dsi_mode->timing.refresh_rate == drm_mode_vrefresh(drm_mode))) {
 			bit_clk_rate = dsi_mode->timing.clk_rate_hz;
 			break;
 		}
@@ -635,12 +640,15 @@ int dsi_conn_get_mode_info(struct drm_connector *connector,
 }
 
 static const struct drm_bridge_funcs dsi_bridge_ops = {
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.attach       = dsi_bridge_attach,
 	.mode_fixup   = dsi_bridge_mode_fixup,
-	.pre_enable   = dsi_bridge_pre_enable,
-	.enable       = dsi_bridge_enable,
-	.disable      = dsi_bridge_disable,
-	.post_disable = dsi_bridge_post_disable,
+	.atomic_pre_enable = dsi_bridge_pre_enable,
+	.atomic_enable = dsi_bridge_enable,
+	.atomic_disable = dsi_bridge_disable,
+	.atomic_post_disable = dsi_bridge_post_disable,
 	.mode_set     = dsi_bridge_mode_set,
 };
 
@@ -1020,7 +1028,7 @@ end:
 }
 
 enum drm_mode_status dsi_conn_mode_valid(struct drm_connector *connector,
-		struct drm_display_mode *mode,
+		const struct drm_display_mode *mode,
 		void *display, const struct msm_resource_caps_info *avail_res)
 {
 	struct dsi_display_mode dsi_mode;
@@ -1103,7 +1111,7 @@ int dsi_conn_post_kickoff(struct drm_connector *connector,
 		return 0;
 	}
 
-	c_bridge = to_dsi_bridge(encoder->bridge);
+	c_bridge = to_dsi_bridge(msm_encoder_bridge(encoder));
 	adj_mode = c_bridge->dsi_mode;
 	display = c_bridge->display;
 	dyn_clk_caps = &(display->panel->dyn_clk_caps);
@@ -1182,16 +1190,16 @@ struct dsi_bridge *dsi_drm_bridge_init(struct dsi_display *display,
 	}
 
 	bridge->display = display;
-	bridge->base.funcs = &dsi_bridge_ops;
+	msm_drm_bridge_init(&bridge->base, bridge, &dsi_bridge_ops);
 	bridge->base.encoder = encoder;
 
-	rc = drm_bridge_attach(encoder, &bridge->base, NULL);
+	rc = drm_bridge_attach(encoder, &bridge->base, NULL,
+			DRM_BRIDGE_ATTACH_NO_CONNECTOR);
 	if (rc) {
 		DSI_ERR("failed to attach bridge, rc=%d\n", rc);
 		goto error_free_bridge;
 	}
 
-	encoder->bridge = &bridge->base;
 	return bridge;
 error_free_bridge:
 	kfree(bridge);
@@ -1201,9 +1209,6 @@ error:
 
 void dsi_drm_bridge_cleanup(struct dsi_bridge *bridge)
 {
-	if (bridge && bridge->base.encoder)
-		bridge->base.encoder->bridge = NULL;
-
 	kfree(bridge);
 }
 

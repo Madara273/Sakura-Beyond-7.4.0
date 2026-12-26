@@ -1085,7 +1085,7 @@ static int sde_encoder_virt_atomic_check(
 	}
 
 	SDE_EVT32(DRMID(drm_enc), adj_mode->flags, adj_mode->private_flags,
-		 old_top, adj_mode->vrefresh, adj_mode->hdisplay,
+		 old_top, drm_mode_vrefresh(adj_mode), adj_mode->hdisplay,
 		 adj_mode->vdisplay, adj_mode->htotal, adj_mode->vtotal);
 
 	return ret;
@@ -1267,9 +1267,8 @@ static int _sde_encoder_rsc_client_update_vsync_wait(
 	int wait_vblank_crtc_id)
 {
 	int wait_refcount = 0, ret = 0;
-	int pipe = -1;
 	int wait_count = 0;
-	struct drm_crtc *primary_crtc;
+	struct drm_crtc *primary_crtc = NULL;
 	struct drm_crtc *crtc;
 
 	crtc = sde_enc->crtc;
@@ -1289,7 +1288,6 @@ static int _sde_encoder_rsc_client_update_vsync_wait(
 					wait_vblank_crtc_id);
 			return -EINVAL;
 		}
-		pipe = drm_crtc_index(primary_crtc);
 	}
 
 	/**
@@ -1305,7 +1303,7 @@ static int _sde_encoder_rsc_client_update_vsync_wait(
 			ret = sde_encoder_wait_for_event(drm_enc,
 					MSM_ENC_VBLANK);
 		else
-			drm_wait_one_vblank(drm_enc->dev, pipe);
+			drm_crtc_wait_one_vblank(primary_crtc);
 
 		if (ret) {
 			SDE_ERROR_ENC(sde_enc,
@@ -5848,6 +5846,7 @@ static void _sde_encoder_cache_hw_res_cont_splash(
 int sde_encoder_update_caps_for_cont_splash(struct drm_encoder *encoder,
 		struct sde_splash_display *splash_display, bool enable)
 {
+	struct drm_bridge *bridge;
 	struct sde_encoder_virt *sde_enc;
 	struct msm_drm_private *priv;
 	struct sde_kms *sde_kms;
@@ -5956,7 +5955,8 @@ int sde_encoder_update_caps_for_cont_splash(struct drm_encoder *encoder,
 			drm_mode->hdisplay, drm_mode->vdisplay);
 	drm_set_preferred_mode(conn, drm_mode->hdisplay, drm_mode->vdisplay);
 
-	if (encoder->bridge) {
+	bridge = msm_encoder_bridge(encoder);
+	if (bridge) {
 		SDE_DEBUG_ENC(sde_enc, "Bridge mapped to encoder\n");
 		/*
 		 * For cont-splash use case, we update the mode
@@ -5966,10 +5966,9 @@ int sde_encoder_update_caps_for_cont_splash(struct drm_encoder *encoder,
 		 * be updated with the current drm mode by
 		 * calling the bridge mode set ops.
 		 */
-		if (encoder->bridge->funcs) {
+		if (bridge->funcs) {
 			SDE_DEBUG_ENC(sde_enc, "calling mode_set\n");
-			encoder->bridge->funcs->mode_set(encoder->bridge,
-						drm_mode, drm_mode);
+			bridge->funcs->mode_set(bridge, drm_mode, drm_mode);
 		}
 	} else {
 		SDE_ERROR_ENC(sde_enc, "No bridge attached to encoder\n");

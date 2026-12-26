@@ -5,6 +5,7 @@
  *
  * These files contain modifications made by Pixelworks, Inc., in 2019-2020.
  */
+#include <linux/pinctrl/consumer.h>
 #include <linux/gpio.h>
 #include <linux/of_gpio.h>
 #include <linux/debugfs.h>

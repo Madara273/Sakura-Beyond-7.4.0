@@ -611,7 +611,7 @@ int sde_connector_update_hbm(struct drm_connector *connector)
 
 				frame_time_us = mult_frac(1000, 1000, panel->cur_mode->timing.refresh_rate);
 				oplus_panel_process_dimming_v2(panel, panel->bl_config.bl_level, true);
-					mipi_dsi_dcs_set_display_brightness(&panel->mipi_device, panel->bl_config.bl_level);
+					mipi_dsi_dcs_set_display_brightness_large(&panel->mipi_device, panel->bl_config.bl_level);
 				oplus_panel_process_dimming_v2_post(panel, true);
 				usleep_range(frame_time_us, frame_time_us + 100);
 			}

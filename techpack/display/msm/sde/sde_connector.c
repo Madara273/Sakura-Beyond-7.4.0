@@ -2110,6 +2110,18 @@ sde_connector_detect(struct drm_connector *connector, bool force)
 	return status;
 }
 
+static int sde_connector_detect_ctx(struct drm_connector *connector,
+		struct drm_modeset_acquire_ctx *ctx, bool force)
+{
+	struct sde_connector *c_conn = to_sde_connector(connector);
+
+	if (c_conn->ops.detect_ctx)
+		return c_conn->ops.detect_ctx(connector, ctx, force,
+				c_conn->display);
+
+	return sde_connector_detect(connector, force);
+}
+
 int sde_connector_get_dpms(struct drm_connector *connector)
 {
 	struct sde_connector *c_conn;
@@ -2130,7 +2142,7 @@ int sde_connector_get_dpms(struct drm_connector *connector)
 }
 
 int sde_connector_set_property_for_commit(struct drm_connector *connector,
-		struct drm_atomic_state *atomic_state,
+		struct drm_atomic_commit *atomic_state,
 		uint32_t property_idx, uint64_t value)
 {
 	struct drm_connector_state *state;
@@ -2657,7 +2669,8 @@ static void sde_connector_early_unregister(struct drm_connector *connector)
 }
 
 #ifdef OPLUS_BUG_STABILITY
-static int drm_mode_compare_for_adfr(void *priv, struct list_head *lh_a, struct list_head *lh_b)
+static int drm_mode_compare_for_adfr(void *priv,
+		const struct list_head *lh_a, const struct list_head *lh_b)
 {
 	struct drm_display_mode *a = list_entry(lh_a, struct drm_display_mode, head);
 	struct drm_display_mode *b = list_entry(lh_b, struct drm_display_mode, head);
@@ -2671,7 +2684,7 @@ static int drm_mode_compare_for_adfr(void *priv, struct list_head *lh_a, struct 
 	if (diff)
 		return diff;
 
-	diff = a->vrefresh - b->vrefresh;
+	diff = drm_mode_vrefresh(a) - drm_mode_vrefresh(b);
 	if (diff)
 		return diff;
 
@@ -2772,7 +2785,7 @@ static int sde_connector_get_modes(struct drm_connector *connector)
 
 static enum drm_mode_status
 sde_connector_mode_valid(struct drm_connector *connector,
-		struct drm_display_mode *mode)
+		const struct drm_display_mode *mode)
 {
 	struct sde_connector *c_conn;
 	struct msm_resource_caps_info avail_res;
@@ -2815,8 +2828,10 @@ sde_connector_best_encoder(struct drm_connector *connector)
 
 static struct drm_encoder *
 sde_connector_atomic_best_encoder(struct drm_connector *connector,
-		struct drm_connector_state *connector_state)
+		struct drm_atomic_commit *commit)
 {
+	struct drm_connector_state *connector_state =
+			drm_atomic_get_new_connector_state(commit, connector);
 	struct sde_connector *c_conn;
 	struct drm_encoder *encoder = NULL;
 
@@ -2835,7 +2850,7 @@ sde_connector_atomic_best_encoder(struct drm_connector *connector,
 }
 
 static int sde_connector_atomic_check(struct drm_connector *connector,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct sde_connector *c_conn;
 
@@ -2979,6 +2994,7 @@ static const struct drm_connector_helper_funcs sde_connector_helper_ops = {
 };
 
 static const struct drm_connector_helper_funcs sde_connector_helper_ops_v2 = {
+	.detect_ctx =   sde_connector_detect_ctx,
 	.get_modes =    sde_connector_get_modes,
 	.mode_valid =   sde_connector_mode_valid,
 	.best_encoder = sde_connector_best_encoder,
@@ -3440,10 +3456,17 @@ struct drm_connector *sde_connector_init(struct drm_device *dev,
 
 	memset(&display_info, 0, sizeof(display_info));
 
-	rc = drm_connector_init(dev,
-			&c_conn->base,
-			&sde_connector_ops,
-			connector_type);
+	/* the MST core adds the connectors that appear at runtime */
+	if (dev->registered)
+		rc = drm_connector_dynamic_init(dev,
+				&c_conn->base,
+				&sde_connector_ops,
+				connector_type, NULL);
+	else
+		rc = drm_connector_init(dev,
+				&c_conn->base,
+				&sde_connector_ops,
+				connector_type);
 	if (rc)
 		goto error_free_conn;
 

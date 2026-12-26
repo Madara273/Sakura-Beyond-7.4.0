@@ -21,6 +21,8 @@
 #include <linux/notifier.h>
 #endif /* OPLUS_BUG_STABILITY */
 
+#include <drm/display/drm_dp_mst_helper.h>
+
 #include "msm_drv.h"
 #include "msm_gem.h"
 #include "msm_kms.h"
@@ -31,7 +33,7 @@
 
 struct msm_commit {
 	struct drm_device *dev;
-	struct drm_atomic_state *state;
+	struct drm_atomic_commit *state;
 	uint32_t crtc_mask;
 	uint32_t plane_mask;
 	bool nonblock;
@@ -39,7 +41,7 @@ struct msm_commit {
 };
 
 static inline bool _msm_seamless_for_crtc(struct drm_device *dev,
-			struct drm_atomic_state *state,
+			struct drm_atomic_commit *state,
 			struct drm_crtc_state *crtc_state, bool enable)
 {
 	struct drm_connector *connector = NULL;
@@ -138,7 +140,7 @@ static void commit_destroy(struct msm_commit *c)
 
 static void msm_atomic_wait_for_commit_done(
 		struct drm_device *dev,
-		struct drm_atomic_state *old_state)
+		struct drm_atomic_commit *old_state)
 {
 	struct drm_crtc *crtc;
 	struct drm_crtc_state *new_crtc_state;
@@ -155,7 +157,7 @@ static void msm_atomic_wait_for_commit_done(
 }
 
 static void
-msm_disable_outputs(struct drm_device *dev, struct drm_atomic_state *old_state)
+msm_disable_outputs(struct drm_device *dev, struct drm_atomic_commit *old_state)
 {
 	struct drm_connector *connector;
 	struct drm_connector_state *old_conn_state;
@@ -203,7 +205,8 @@ msm_disable_outputs(struct drm_device *dev, struct drm_atomic_state *old_state)
 		 * Each encoder has at most one connector (since we always steal
 		 * it away), so we won't call disable hooks twice.
 		 */
-		drm_bridge_disable(encoder->bridge);
+		drm_atomic_bridge_chain_disable(msm_encoder_bridge(encoder),
+				old_state);
 
 		/* Right function depends upon target state. */
 		if (connector->state->crtc && funcs->prepare)
@@ -213,7 +216,8 @@ msm_disable_outputs(struct drm_device *dev, struct drm_atomic_state *old_state)
 		else
 			funcs->dpms(encoder, DRM_MODE_DPMS_OFF);
 
-		drm_bridge_post_disable(encoder->bridge);
+		drm_atomic_bridge_chain_post_disable(msm_encoder_bridge(encoder),
+				old_state);
 	}
 
 	for_each_old_crtc_in_state(old_state, crtc, old_crtc_state, i) {
@@ -246,7 +250,7 @@ msm_disable_outputs(struct drm_device *dev, struct drm_atomic_state *old_state)
 }
 
 static void
-msm_crtc_set_mode(struct drm_device *dev, struct drm_atomic_state *old_state)
+msm_crtc_set_mode(struct drm_device *dev, struct drm_atomic_commit *old_state)
 {
 	struct drm_crtc *crtc;
 	struct drm_crtc_state *old_crtc_state;
@@ -309,7 +313,8 @@ msm_crtc_set_mode(struct drm_device *dev, struct drm_atomic_state *old_state)
 		if (funcs->mode_set)
 			funcs->mode_set(encoder, mode, adjusted_mode);
 
-		drm_bridge_mode_set(encoder->bridge, mode, adjusted_mode);
+		drm_bridge_chain_mode_set(msm_encoder_bridge(encoder), mode,
+				adjusted_mode);
 		SDE_ATRACE_END("msm_set_mode");
 	}
 }
@@ -328,8 +333,8 @@ msm_crtc_set_mode(struct drm_device *dev, struct drm_atomic_state *old_state)
  * and do the plane commits at the end. This is useful for drivers doing runtime
  * PM since planes updates then only happen when the CRTC is actually enabled.
  */
-void msm_atomic_helper_commit_modeset_disables(struct drm_device *dev,
-		struct drm_atomic_state *old_state)
+static void msm_atomic_helper_commit_modeset_disables(struct drm_device *dev,
+		struct drm_atomic_commit *old_state)
 {
 	msm_disable_outputs(dev, old_state);
 
@@ -353,7 +358,7 @@ void msm_atomic_helper_commit_modeset_disables(struct drm_device *dev,
  * PM since planes updates then only happen when the CRTC is actually enabled.
  */
 static void msm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
-		struct drm_atomic_state *old_state)
+		struct drm_atomic_commit *old_state)
 {
 	struct drm_crtc *crtc;
 	struct drm_crtc_state *old_crtc_state;
@@ -387,7 +392,7 @@ static void msm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
 					 crtc->base.id);
 
 			if (funcs->atomic_enable)
-				funcs->atomic_enable(crtc, old_crtc_state);
+				funcs->atomic_enable(crtc, old_state);
 			else
 				funcs->commit(crtc);
 		}
@@ -427,7 +432,8 @@ static void msm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
 		 * Each encoder has at most one connector (since we always steal
 		 * it away), so we won't call enable hooks twice.
 		 */
-		drm_bridge_pre_enable(encoder->bridge);
+		drm_atomic_bridge_chain_pre_enable(msm_encoder_bridge(encoder),
+				old_state);
 		++bridge_enable_count;
 
 		if (funcs->enable)
@@ -470,9 +476,25 @@ static void msm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
 		DRM_DEBUG_ATOMIC("bridge enable enabling [ENCODER:%d:%s]\n",
 				 encoder->base.id, encoder->name);
 
-		drm_bridge_enable(encoder->bridge);
+		drm_atomic_bridge_chain_enable(msm_encoder_bridge(encoder),
+				old_state);
 	}
 	SDE_ATRACE_END("msm_enable");
+}
+
+/* Wait for the writers of the buffer unless userspace gave a fence */
+static void msm_atomic_set_implicit_fence(struct drm_plane_state *state)
+{
+	struct drm_gem_object *obj = msm_framebuffer_bo(state->fb, 0);
+	struct dma_fence *fence = NULL;
+
+	if (state->fence || IS_ERR_OR_NULL(obj))
+		return;
+
+	if (dma_resv_get_singleton(obj->resv, DMA_RESV_USAGE_WRITE, &fence))
+		return;
+
+	state->fence = fence;
 }
 
 int msm_atomic_prepare_fb(struct drm_plane *plane,
@@ -480,18 +502,11 @@ int msm_atomic_prepare_fb(struct drm_plane *plane,
 {
 	struct msm_drm_private *priv = plane->dev->dev_private;
 	struct msm_kms *kms = priv->kms;
-	struct drm_gem_object *obj;
-	struct msm_gem_object *msm_obj;
-	struct dma_fence *fence;
 
 	if (!new_state->fb)
 		return 0;
 
-	obj = msm_framebuffer_bo(new_state->fb, 0);
-	msm_obj = to_msm_bo(obj);
-	fence = dma_resv_get_excl_rcu(msm_obj->resv);
-
-	drm_atomic_set_fence_for_plane(new_state, fence);
+	msm_atomic_set_implicit_fence(new_state);
 
 	return msm_framebuffer_prepare(new_state->fb, kms->aspace);
 }
@@ -501,7 +516,7 @@ int msm_atomic_prepare_fb(struct drm_plane *plane,
  */
 static void complete_commit(struct msm_commit *c)
 {
-	struct drm_atomic_state *state = c->state;
+	struct drm_atomic_commit *state = c->state;
 	struct drm_device *dev = state->dev;
 	struct msm_drm_private *priv = dev->dev_private;
 	struct msm_kms *kms = priv->kms;
@@ -511,6 +526,11 @@ static void complete_commit(struct msm_commit *c)
 #endif /* OPLUS_BUG_STABILITY */
 
 	drm_atomic_helper_wait_for_fences(dev, state, false);
+
+#ifdef CONFIG_DRM_MSM_DP_MST
+	/* takes over the start slots of the running streams */
+	drm_dp_mst_atomic_wait_for_dependencies(state);
+#endif
 
 	kms->funcs->prepare_commit(kms, state);
 
@@ -543,7 +563,7 @@ static void complete_commit(struct msm_commit *c)
 
 	kms->funcs->complete_commit(kms, state);
 
-	drm_atomic_state_put(state);
+	drm_atomic_commit_put(state);
 
 	commit_destroy(c);
 }
@@ -564,7 +584,7 @@ static void _msm_drm_commit_work_cb(struct kthread_work *work)
 	SDE_ATRACE_END("complete_commit");
 }
 
-static struct msm_commit *commit_init(struct drm_atomic_state *state,
+static struct msm_commit *commit_init(struct drm_atomic_commit *state,
 	bool nonblock)
 {
 	struct msm_commit *c = kzalloc(sizeof(*c), GFP_KERNEL);
@@ -583,7 +603,7 @@ static struct msm_commit *commit_init(struct drm_atomic_state *state,
 
 /* Start display thread function */
 static void msm_atomic_commit_dispatch(struct drm_device *dev,
-		struct drm_atomic_state *state, struct msm_commit *commit)
+		struct drm_atomic_commit *state, struct msm_commit *commit)
 {
 	struct msm_drm_private *priv = dev->dev_private;
 	struct drm_crtc *crtc = NULL;
@@ -628,7 +648,7 @@ static void msm_atomic_commit_dispatch(struct drm_device *dev,
 		if (ret == -EINVAL)
 			DRM_ERROR("failed to dispatch commit to any CRTC\n");
 		else
-			DRM_DEBUG_DRIVER_RATELIMITED("empty crtc state\n");
+			drm_dbg_ratelimited(dev, "empty crtc state\n");
 
 		/**
 		 * this is not expected to happen, but at this point the state
@@ -646,6 +666,19 @@ static void msm_atomic_commit_dispatch(struct drm_device *dev,
 		kfree(commit);
 }
 
+static bool msm_atomic_has_mst_state(struct drm_atomic_commit *state)
+{
+#ifdef CONFIG_DRM_MSM_DP_MST
+	struct drm_dp_mst_topology_mgr *mgr;
+	struct drm_dp_mst_topology_state *mst_state;
+	int i;
+
+	for_each_new_mst_mgr_in_state(state, mgr, mst_state, i)
+		return true;
+#endif
+	return false;
+}
+
 /**
  * drm_atomic_helper_commit - commit validated state object
  * @dev: DRM device
@@ -659,7 +692,7 @@ static void msm_atomic_commit_dispatch(struct drm_device *dev,
  * Zero for success or -errno.
  */
 int msm_atomic_commit(struct drm_device *dev,
-		struct drm_atomic_state *state, bool nonblock)
+		struct drm_atomic_commit *state, bool nonblock)
 {
 	struct msm_drm_private *priv = dev->dev_private;
 	struct msm_commit *c;
@@ -673,6 +706,13 @@ int msm_atomic_commit(struct drm_device *dev,
 		DRM_ERROR("priv is null or shutdwon is in-progress\n");
 		return -EINVAL;
 	}
+
+	/*
+	 * Commits on different CRTCs share the payloads of an MST link. Hold
+	 * the modeset locks until such a commit is done.
+	 */
+	if (msm_atomic_has_mst_state(state))
+		nonblock = false;
 
 	SDE_ATRACE_BEGIN("atomic_commit");
 	ret = drm_atomic_helper_prepare_planes(dev, state);
@@ -700,13 +740,7 @@ int msm_atomic_commit(struct drm_device *dev,
 			new_plane_state, i) {
 		if ((new_plane_state->fb != old_plane_state->fb)
 				&& new_plane_state->fb) {
-			struct drm_gem_object *obj =
-				msm_framebuffer_bo(new_plane_state->fb, 0);
-			struct msm_gem_object *msm_obj = to_msm_bo(obj);
-			struct dma_fence *fence =
-				dma_resv_get_excl_rcu(msm_obj->resv);
-
-			drm_atomic_set_fence_for_plane(new_plane_state, fence);
+			msm_atomic_set_implicit_fence(new_plane_state);
 		}
 		c->plane_mask |= (1 << drm_plane_index(plane));
 	}
@@ -769,7 +803,7 @@ retry:
 	 * current layout
 	 */
 
-	drm_atomic_state_get(state);
+	drm_atomic_commit_get(state);
 	msm_atomic_commit_dispatch(dev, state, c);
 
 	SDE_ATRACE_END("atomic_commit");
@@ -783,11 +817,11 @@ error:
 	return ret;
 }
 
-struct drm_atomic_state *msm_atomic_state_alloc(struct drm_device *dev)
+struct drm_atomic_commit *msm_atomic_state_alloc(struct drm_device *dev)
 {
 	struct msm_kms_state *state = kzalloc(sizeof(*state), GFP_KERNEL);
 
-	if (!state || drm_atomic_state_init(dev, &state->base) < 0) {
+	if (!state || drm_atomic_commit_init(dev, &state->base) < 0) {
 		kfree(state);
 		return NULL;
 	}
@@ -795,23 +829,23 @@ struct drm_atomic_state *msm_atomic_state_alloc(struct drm_device *dev)
 	return &state->base;
 }
 
-void msm_atomic_state_clear(struct drm_atomic_state *s)
+void msm_atomic_state_clear(struct drm_atomic_commit *s)
 {
 	struct msm_kms_state *state = to_kms_state(s);
 
-	drm_atomic_state_default_clear(&state->base);
+	drm_atomic_commit_default_clear(&state->base);
 	kfree(state->state);
 	state->state = NULL;
 }
 
-void msm_atomic_state_free(struct drm_atomic_state *state)
+void msm_atomic_state_free(struct drm_atomic_commit *state)
 {
 	kfree(to_kms_state(state)->state);
-	drm_atomic_state_default_release(state);
+	drm_atomic_commit_default_release(state);
 	kfree(state);
 }
 
-void msm_atomic_commit_tail(struct drm_atomic_state *state)
+void msm_atomic_commit_tail(struct drm_atomic_commit *state)
 {
 	struct drm_device *dev = state->dev;
 	struct msm_drm_private *priv = dev->dev_private;
