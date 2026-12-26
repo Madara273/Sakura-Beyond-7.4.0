@@ -4627,6 +4627,16 @@ static void sde_plane_early_unregister(struct drm_plane *plane)
 	_sde_plane_destroy_debugfs(plane);
 }
 
+/*
+ * Without this callback the DRM core of 7.3 accepts linear frames only. All
+ * others, such as the compressed ones, are limited by the format tables.
+ */
+static bool sde_plane_format_mod_supported(struct drm_plane *plane,
+		uint32_t format, uint64_t modifier)
+{
+	return sde_get_sde_format_ext(format, modifier) != NULL;
+}
+
 static const struct drm_plane_funcs sde_plane_funcs = {
 		.update_plane = drm_atomic_helper_update_plane,
 		.disable_plane = drm_atomic_helper_disable_plane,
@@ -4638,6 +4648,7 @@ static const struct drm_plane_funcs sde_plane_funcs = {
 		.atomic_destroy_state = sde_plane_destroy_state,
 		.late_register = sde_plane_late_register,
 		.early_unregister = sde_plane_early_unregister,
+		.format_mod_supported = sde_plane_format_mod_supported,
 };
 
 static const struct drm_plane_helper_funcs sde_plane_helper_funcs = {
