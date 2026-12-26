@@ -44060,6 +44060,22 @@ void msm_routing_pcm_free(struct snd_soc_component *component,
 	msm_pcm_routing_hwdep_free(pcm);
 }
 
+/*
+ * The front end widgets name register 0, but there is no such register. A
+ * failed read would mark all of them as powered.
+ */
+static unsigned int msm_routing_reg_read(struct snd_soc_component *component,
+					 unsigned int reg)
+{
+	return 0;
+}
+
+static int msm_routing_reg_write(struct snd_soc_component *component,
+				 unsigned int reg, unsigned int val)
+{
+	return 0;
+}
+
 static struct snd_soc_component_driver msm_soc_routing_component = {
 	.name		= DRV_NAME,
 	.hw_params	= msm_pcm_routing_hw_params,
@@ -44068,6 +44084,8 @@ static struct snd_soc_component_driver msm_soc_routing_component = {
 	.probe		= msm_routing_probe,
 	.pcm_new	= msm_routing_pcm_new,
 	.pcm_free	= msm_routing_pcm_free,
+	.read		= msm_routing_reg_read,
+	.write		= msm_routing_reg_write,
 };
 
 static int msm_routing_pcm_probe(struct platform_device *pdev)
