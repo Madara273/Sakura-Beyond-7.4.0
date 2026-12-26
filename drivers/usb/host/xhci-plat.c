@@ -164,6 +164,7 @@ int xhci_plat_probe(struct platform_device *pdev, struct device *sysdev, const s
 	int			irq;
 	struct xhci_plat_priv	*priv = NULL;
 	const struct of_device_id *of_match;
+	bool			keep_runtime_suspend;
 
 	if (usb_disabled())
 		return -ENODEV;
@@ -247,6 +248,18 @@ int xhci_plat_probe(struct platform_device *pdev, struct device *sysdev, const s
 	}
 
 	device_set_wakeup_capable(&pdev->dev, true);
+
+	/*
+	 * The glue driver of the controller switches off power when the host is
+	 * runtime suspended. Leave it so in system suspend.
+	 */
+	keep_runtime_suspend = device_property_read_bool(&pdev->dev,
+						"xhci-keep-runtime-suspend");
+	if (keep_runtime_suspend) {
+		hcd_to_xhci_priv(hcd)->keep_runtime_suspend = 1;
+		if (device_may_wakeup(sysdev))
+			device_wakeup_enable(&pdev->dev);
+	}
 
 	xhci->main_hcd = hcd;
 
@@ -353,6 +366,21 @@ int xhci_plat_probe(struct platform_device *pdev, struct device *sysdev, const s
 	}
 
 	device_enable_async_suspend(&pdev->dev);
+
+	if (keep_runtime_suspend) {
+		/* The root hubs stay suspended only with an equal wakeup setting */
+		if (device_may_wakeup(sysdev)) {
+			if (xhci->shared_hcd)
+				device_wakeup_enable(&xhci->shared_hcd->self.root_hub->dev);
+			device_wakeup_enable(&hcd->self.root_hub->dev);
+		}
+
+		pm_runtime_set_autosuspend_delay(&pdev->dev, 1000);
+		pm_runtime_mark_last_busy(&pdev->dev);
+		pm_runtime_put_autosuspend(&pdev->dev);
+		return 0;
+	}
+
 	pm_runtime_put_noidle(&pdev->dev);
 
 	/*
@@ -416,6 +444,11 @@ static int xhci_generic_plat_probe(struct platform_device *pdev)
 
 	if (!sysdev)
 		sysdev = &pdev->dev;
+
+	/* The IOMMU of dwc3-msm is described in the node of the glue driver */
+	if (sysdev->parent && sysdev->parent->of_node &&
+	    device_property_read_bool(sysdev, "linux,sysdev_is_parent"))
+		sysdev = sysdev->parent;
 
 	if (WARN_ON(!sysdev->dma_mask)) {
 		/* Platform did not initialize dma_mask */
@@ -505,6 +538,9 @@ static int xhci_plat_suspend(struct device *dev)
 		return 0;
 	}
 
+	if (priv->keep_runtime_suspend && pm_runtime_suspended(dev))
+		return 0;
+
 	return xhci_plat_suspend_common(dev);
 }
 
@@ -569,6 +605,9 @@ static int xhci_plat_resume(struct device *dev)
 		dev_dbg(dev, "sideband instance active, skip resume.\n");
 		return 0;
 	}
+
+	if (priv->keep_runtime_suspend && pm_runtime_status_suspended(dev))
+		return pm_runtime_resume(dev);
 
 	return xhci_plat_resume_common(dev, false);
 }
