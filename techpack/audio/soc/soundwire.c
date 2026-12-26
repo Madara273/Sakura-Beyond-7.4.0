@@ -9,6 +9,7 @@
 #include <linux/slab.h>
 #include <linux/init.h>
 #include <linux/types.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/completion.h>
 #include <linux/idr.h>
@@ -25,6 +26,7 @@ static LIST_HEAD(swr_master_list);
 static DEFINE_MUTEX(board_lock);
 static DEFINE_IDR(master_idr);
 static DEFINE_MUTEX(swr_lock);
+static bool soundwire_registered;
 
 static struct device_type swr_dev_type;
 
@@ -126,7 +128,7 @@ struct swr_device *swr_new_device(struct swr_master *master,
 	list_add_tail(&swr->dev_list, &master->devices);
 	mutex_unlock(&master->mlock);
 
-	dev_set_name(&swr->dev, "%s.%lx", swr->name, swr->addr);
+	dev_set_name(&swr->dev, "%s.%llx", swr->name, swr->addr);
 	result = device_register(&swr->dev);
 	if (result) {
 		dev_err(&master->dev, "device [%s] register failed err %d\n",
@@ -138,7 +140,7 @@ struct swr_device *swr_new_device(struct swr_master *master,
 	return swr;
 
 err_out:
-	dev_dbg(&master->dev, "Failed to register swr device %s at 0x%lx %d\n",
+	dev_dbg(&master->dev, "Failed to register swr device %s at 0x%llx %d\n",
 		swr->name, swr->addr, result);
 	swr_master_put(master);
 	kfree(swr);
@@ -168,7 +170,7 @@ int of_register_swr_devices(struct swr_master *master)
 
 		dev_dbg(&master->dev, "of_swr:register %s\n", node->full_name);
 
-		if (of_modalias_node(node, info.name, sizeof(info.name)) < 0) {
+		if (of_alias_from_compatible(node, info.name, sizeof(info.name)) < 0) {
 			dev_err(&master->dev, "of_swr:modalias failure %s\n",
 				node->full_name);
 			continue;
@@ -943,7 +945,7 @@ int swr_register_master(struct swr_master *master)
 
 	master->bus_num = id;
 	/* Can't register until driver model init */
-	if (WARN_ON(!soundwire_type.p)) {
+	if (WARN_ON(!soundwire_registered)) {
 		status = -EAGAIN;
 		goto done;
 	}
@@ -986,10 +988,11 @@ static const struct swr_device_id *swr_match(const struct swr_device_id *id,
 	return NULL;
 }
 
-static int swr_device_match(struct device *dev, struct device_driver *driver)
+static int swr_device_match(struct device *dev,
+			    const struct device_driver *driver)
 {
 	struct swr_device *swr_dev;
-	struct swr_driver *drv = to_swr_driver(driver);
+	const struct swr_driver *drv = to_swr_driver(driver);
 
 	if (!drv)
 		return -EINVAL;
@@ -1107,6 +1110,8 @@ static int __init soundwire_init(void)
 
 	if (retval)
 		bus_unregister(&soundwire_type);
+	else
+		soundwire_registered = true;
 
 	return retval;
 }
