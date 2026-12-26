@@ -3864,6 +3864,10 @@ static int ffs_func_bind(struct usb_configuration *c,
 	if (ret && !--ffs_opts->refcnt)
 		functionfs_unbind(func->ffs);
 
+	/* Disable USB LPM later on bus_suspend for adb */
+	if (!ret && !strcmp(ffs_opts->dev->name, "adb"))
+		usb_gadget_autopm_get_async(c->cdev->gadget);
+
 	return ret;
 }
 
@@ -4223,6 +4227,10 @@ static void ffs_func_unbind(struct usb_configuration *c,
 		ffs_func_eps_disable(func);
 		ffs->func = NULL;
 	}
+
+	/* matching put to allow LPM on disconnect */
+	if (!strcmp(opts->dev->name, "adb"))
+		usb_gadget_autopm_put_async(c->cdev->gadget);
 
 	/* Drain any pending AIO completions */
 	drain_workqueue(ffs->io_completion_wq);
