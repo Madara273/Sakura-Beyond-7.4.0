@@ -17,6 +17,8 @@
 #include <linux/msm-geni-se.h>
 #include <linux/spinlock.h>
 #include <linux/pinctrl/consumer.h>
+#include <linux/msm_rtb.h>
+#include <linux/platform_device.h>
 
 #define GENI_SE_IOMMU_VA_START	(0x40000000)
 #define GENI_SE_IOMMU_VA_SIZE	(0xC0000000)
@@ -1050,7 +1052,7 @@ int geni_se_resources_init(struct se_geni_rsc *rsc,
 		return 0;
 
 	if (IS_ERR_OR_NULL(geni_se_dev->bus_bw)) {
-		geni_se_dev->bus_bw = icc_get(geni_se_dev->dev,
+		geni_se_dev->bus_bw = icc_get_by_id(geni_se_dev->dev,
 					geni_se_dev->vectors[0].src,
 					geni_se_dev->vectors[0].dst);
 		if (IS_ERR_OR_NULL(geni_se_dev->bus_bw)) {
@@ -1067,7 +1069,7 @@ int geni_se_resources_init(struct se_geni_rsc *rsc,
 
 	if (geni_se_dev->num_paths == 2) {
 		if (IS_ERR_OR_NULL(geni_se_dev->bus_bw_noc)) {
-			geni_se_dev->bus_bw_noc = icc_get(geni_se_dev->dev,
+			geni_se_dev->bus_bw_noc = icc_get_by_id(geni_se_dev->dev,
 						geni_se_dev->vectors[1].src,
 						geni_se_dev->vectors[1].dst);
 			if (IS_ERR_OR_NULL(geni_se_dev->bus_bw_noc)) {
@@ -1399,7 +1401,7 @@ int geni_se_iommu_map_buf(struct device *wrapper_dev, dma_addr_t *iova,
 	if (!wrapper_dev || !iova || !buf || !size)
 		return -EINVAL;
 
-	*iova = DMA_ERROR_CODE;
+	*iova = DMA_MAPPING_ERROR;
 	geni_se_dev = dev_get_drvdata(wrapper_dev);
 	if (!geni_se_dev || !geni_se_dev->cb_dev)
 		return -ENODEV;
@@ -1436,7 +1438,7 @@ void *geni_se_iommu_alloc_buf(struct device *wrapper_dev, dma_addr_t *iova,
 	if (!wrapper_dev || !iova || !size)
 		return ERR_PTR(-EINVAL);
 
-	*iova = DMA_ERROR_CODE;
+	*iova = DMA_MAPPING_ERROR;
 	geni_se_dev = dev_get_drvdata(wrapper_dev);
 	if (!geni_se_dev || !geni_se_dev->cb_dev)
 		return ERR_PTR(-ENODEV);
