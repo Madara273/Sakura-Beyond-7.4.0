@@ -1847,6 +1847,8 @@ int iommu_get_fault_ids(struct iommu_domain *domain,
 			struct iommu_fault_ids *f_ids);
 int iommu_attach_dynamic_domain(struct iommu_domain *domain,
 				struct device *dev);
+void iommu_detach_device_blocked(struct iommu_domain *domain,
+				 struct device *dev);
 #else
 static inline int iommu_domain_get_attr(struct iommu_domain *domain,
 					enum iommu_attr attr, void *data)
@@ -1870,6 +1872,12 @@ static inline int iommu_attach_dynamic_domain(struct iommu_domain *domain,
 					      struct device *dev)
 {
 	return -ENODEV;
+}
+
+static inline void iommu_detach_device_blocked(struct iommu_domain *domain,
+					       struct device *dev)
+{
+	iommu_detach_device(domain, dev);
 }
 #endif
 
