@@ -472,7 +472,7 @@ static int device_release(struct inode *inode, struct file *filp)
 	return 0;
 }
 
-static char *device_devnode(struct device *dev, umode_t *mode)
+static char *device_devnode(const struct device *dev, umode_t *mode)
 {
 	if (!mode)
 		return NULL;

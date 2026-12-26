@@ -1201,12 +1201,11 @@ static int tp_alloc_healthinfo_handle(struct monitor_data *monitor_data,
 			       long alloc_size, bool alloc_success)
 {
 	int ret = 0;
-	int deep = 2;
 #if IS_BUILTIN(CONFIG_TOUCHPANEL_OPLUS)
 	char *report = NULL;
 	char *func = NULL;
+	unsigned long caller = 0;
 #endif /*CONFIG_TOUCHPANEL_OPLUS*/
-	struct stackframe frame;
 
 	if (!monitor_data) {
 		return 0;
@@ -1232,42 +1231,24 @@ static int tp_alloc_healthinfo_handle(struct monitor_data *monitor_data,
 		TPD_INFO("alloc_err_size [%ld - %ld].\n", monitor_data->min_alloc_err_size,
 			 monitor_data->max_alloc_err_size);
 
-		frame.fp = (unsigned long)__builtin_frame_address(0);
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 9, 0)
-		frame.sp = current_stack_pointer;
-#endif
-		frame.pc = (unsigned long)tp_alloc_healthinfo_handle;
+#if IS_BUILTIN(CONFIG_TOUCHPANEL_OPLUS)
+		/* Skip this function and the allocation helper that called it */
+		if (!stack_trace_save(&caller, 1, 2))
+			return -EINVAL;
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0)
-                start_backtrace(&frame,
-                                (unsigned long)__builtin_frame_address(0),
-                                (unsigned long)tp_alloc_healthinfo_handle);
-#endif
-		while (deep--) {
-#if IS_BUILTIN(CONFIG_TOUCHPANEL_OPLUS)
-			ret = unwind_frame(current, &frame);
-#else
-			ret = -1;
-#endif
-			if (ret < 0) {
-				return ret;
-			}
-		}
-#if IS_BUILTIN(CONFIG_TOUCHPANEL_OPLUS)
 		report = tp_kzalloc(DEFAULT_REPORT_STR_LEN, GFP_KERNEL);
 
 		if (report) {
-			TPD_INFO("%pS alloc %ld failed\n", (void *)frame.pc, alloc_size);
+			TPD_INFO("%pS alloc %ld failed\n", (void *)caller, alloc_size);
 			snprintf(report, DEFAULT_REPORT_STR_LEN, "AllocErr$$Func@@%pS$$Size@@%ld",
-				 (void *)frame.pc, alloc_size);
+				 (void *)caller, alloc_size);
 			upload_touchpanel_kevent_data(report);
 
 			func = tp_kzalloc(DEFAULT_REPORT_STR_LEN, GFP_KERNEL);
 
 			if (func) {
-				memset(report, 0, DEFAULT_REPORT_STR_LEN);
-				snprintf(report, DEFAULT_REPORT_STR_LEN, "%pS", (void *)frame.pc);
-				strncpy(func, report, strstr(report, "+") - report);
+				/* %ps is the name without the offset */
+				snprintf(func, DEFAULT_REPORT_STR_LEN, "%ps", (void *)caller);
 				update_value_count_list(&monitor_data->alloc_err_funcs_list, func,
 							TYPE_RECORD_STR);
 			}
