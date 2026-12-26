@@ -71,8 +71,8 @@ static bool pool_refill_ok(struct ion_msm_page_pool *pool)
 	for_each_zone_zonelist(zone, z, zonelist, classzone_idx) {
 		mark = high_wmark_pages(zone);
 		mark += 1 << pool->order;
-		if (!zone_watermark_ok_safe(zone, pool->order, mark,
-					    classzone_idx)) {
+		if (!zone_watermark_ok(zone, pool->order, mark,
+				       classzone_idx, 0)) {
 			pool->last_low_watermark_ktime = ktime_get();
 			return false;
 		}
