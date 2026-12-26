@@ -100,8 +100,8 @@
 
 /* UART DMA Rx GP_IRQ_BITS */
 #define UART_DMA_RX_PARITY_ERR	BIT(5)
-#define UART_DMA_RX_ERRS	(GENMASK(5, 6))
-#define UART_DMA_RX_BREAK	(GENMASK(7, 8))
+#define UART_DMA_RX_ERRS	(GENMASK(6, 5))
+#define UART_DMA_RX_BREAK	(GENMASK(8, 7))
 
 #define UART_OVERSAMPLING	(32)
 #define STALE_TIMEOUT		(16)
@@ -509,7 +509,7 @@ static bool check_transfers_inflight(struct uart_port *uport)
 	struct msm_geni_serial_port *port = GET_DEV_PORT(uport);
 	u32 geni_status = geni_read_reg_nolog(uport->membase,
 						SE_GENI_STATUS);
-	struct circ_buf *xmit = &uport->state->xmit;
+	struct tty_port *tport = &uport->state->port;
 
 	/* Possible stop tx is called multiple times. */
 	m_cmd_active = geni_status & M_GENI_CMD_ACTIVE;
@@ -526,7 +526,7 @@ static bool check_transfers_inflight(struct uart_port *uport)
 	tx_active = m_cmd_active || tx_fifo_status;
 	rx_active =  rx_fifo_status ? true : false;
 
-	if (rx_active || tx_active || !uart_circ_empty(xmit))
+	if (rx_active || tx_active || !kfifo_is_empty(&tport->xmit_fifo))
 		xfer_on = true;
 
 	return xfer_on;
@@ -1104,7 +1104,7 @@ static void msm_geni_serial_console_write(struct console *co, const char *s,
 		msm_geni_serial_enable_interrupts(uport);
 
 		/* Enable WM interrupt for every new console write op */
-		if (uart_circ_chars_pending(&uport->state->xmit)) {
+		if (kfifo_len(&uport->state->port.xmit_fifo)) {
 			irq_en = geni_read_reg_nolog(uport->membase,
 						SE_GENI_M_IRQ_EN);
 			geni_write_reg_nolog(irq_en | M_TX_FIFO_WATERMARK_EN,
@@ -1173,27 +1173,26 @@ static int handle_rx_console(struct uart_port *uport,
 static int msm_geni_serial_prep_dma_tx(struct uart_port *uport)
 {
 	struct msm_geni_serial_port *msm_port = GET_DEV_PORT(uport);
-	struct circ_buf *xmit = &uport->state->xmit;
+	struct tty_port *tport = &uport->state->port;
+	unsigned char *tail;
 	unsigned int xmit_size;
 	unsigned int dma_dbg;
 	bool timeout, is_irq_masked;
 	int ret = 0;
 
-	xmit_size = uart_circ_chars_pending(xmit);
-	if (xmit_size < WAKEUP_CHARS)
+	if (kfifo_len(&tport->xmit_fifo) < WAKEUP_CHARS)
 		uart_write_wakeup(uport);
 
-	if (xmit_size > (UART_XMIT_SIZE - xmit->tail))
-		xmit_size = UART_XMIT_SIZE - xmit->tail;
-
+	xmit_size = kfifo_out_linear_ptr(&tport->xmit_fifo, &tail,
+					 UART_XMIT_SIZE);
 	if (!xmit_size)
 		return -EPERM;
 
 	dump_ipc(msm_port->ipc_log_tx, "DMA Tx",
-		 (char *)&xmit->buf[xmit->tail], 0, xmit_size);
+		 (char *)tail, 0, xmit_size);
 	msm_geni_serial_setup_tx(uport, xmit_size);
 	ret = geni_se_tx_dma_prep(msm_port->wrapper_dev, uport->membase,
-			&xmit->buf[xmit->tail], xmit_size, &msm_port->tx_dma);
+			tail, xmit_size, &msm_port->tx_dma);
 
 	if (!ret) {
 		msm_port->xmit_size = xmit_size;
@@ -1794,7 +1793,7 @@ static int msm_geni_serial_handle_tx(struct uart_port *uport, bool done,
 		bool active)
 {
 	struct msm_geni_serial_port *msm_port = GET_DEV_PORT(uport);
-	struct circ_buf *xmit = &uport->state->xmit;
+	struct tty_port *tport = &uport->state->port;
 	int avail_fifo_bytes = 0;
 	unsigned int bytes_remaining = 0;
 	unsigned int pending;
@@ -1803,7 +1802,6 @@ static int msm_geni_serial_handle_tx(struct uart_port *uport, bool done,
 	unsigned int xmit_size;
 	unsigned int fifo_width_bytes =
 		(uart_console(uport) ? 1 : (msm_port->tx_fifo_width >> 3));
-	int temp_tail = 0;
 	int irq_en;
 
 	tx_fifo_status = geni_read_reg_nolog(uport->membase,
@@ -1811,7 +1809,7 @@ static int msm_geni_serial_handle_tx(struct uart_port *uport, bool done,
 
 	/* Complete the current tx command before taking newly added data */
 	pending = active ? msm_port->cur_tx_remaining :
-				uart_circ_chars_pending(xmit);
+				kfifo_len(&tport->xmit_fifo);
 
 	/* All data has been transmitted and acknowledged as received */
 	if (!pending && !tx_fifo_status && done)
@@ -1823,7 +1821,6 @@ static int msm_geni_serial_handle_tx(struct uart_port *uport, bool done,
 	if (avail_fifo_bytes < 0)
 		avail_fifo_bytes = 0;
 
-	temp_tail = xmit->tail;
 	xmit_size = min_t(unsigned int, avail_fifo_bytes, pending);
 	if (!xmit_size)
 		goto exit_handle_tx;
@@ -1842,27 +1839,24 @@ static int msm_geni_serial_handle_tx(struct uart_port *uport, bool done,
 	bytes_remaining = xmit_size;
 	while (i < xmit_size) {
 		unsigned int tx_bytes;
-		unsigned int buf = 0;
-		int c;
+		__le32 buf = 0;
 
 		tx_bytes = ((bytes_remaining < fifo_width_bytes) ?
 					bytes_remaining : fifo_width_bytes);
 
-		for (c = 0; c < tx_bytes ; c++) {
-			buf |= (xmit->buf[temp_tail++] << (c * 8));
-			temp_tail &= UART_XMIT_SIZE - 1;
-		}
+		/* Takes the bytes out and counts them in icount.tx */
+		tx_bytes = uart_fifo_out(uport, (u8 *)&buf, tx_bytes);
+		if (!tx_bytes)
+			break;
 
-		geni_write_reg_nolog(buf, uport->membase, SE_GENI_TX_FIFOn);
+		geni_write_reg_nolog(le32_to_cpu(buf), uport->membase, SE_GENI_TX_FIFOn);
 
 		i += tx_bytes;
 		bytes_remaining -= tx_bytes;
-		uport->icount.tx += tx_bytes;
 		msm_port->cur_tx_remaining -= tx_bytes;
 		/* Ensure FIFO write goes through */
 		wmb();
 	}
-	xmit->tail = temp_tail;
 
 	/*
 	 * The tx fifo watermark is level triggered and latched. Though we had
@@ -1879,7 +1873,7 @@ exit_handle_tx:
 		geni_write_reg_nolog(irq_en & ~M_TX_FIFO_WATERMARK_EN,
 					uport->membase, SE_GENI_M_IRQ_EN);
 
-	if (uart_circ_chars_pending(xmit) < WAKEUP_CHARS)
+	if (kfifo_len(&tport->xmit_fifo) < WAKEUP_CHARS)
 		uart_write_wakeup(uport);
 	return 0;
 }
@@ -1982,16 +1976,16 @@ exit_handle_dma_rx:
 static int msm_geni_serial_handle_dma_tx(struct uart_port *uport)
 {
 	struct msm_geni_serial_port *msm_port = GET_DEV_PORT(uport);
-	struct circ_buf *xmit = &uport->state->xmit;
+	struct tty_port *tport = &uport->state->port;
 
-	xmit->tail = (xmit->tail + msm_port->xmit_size) & (UART_XMIT_SIZE - 1);
+	/* Moves the tail and counts the bytes in icount.tx */
+	uart_xmit_advance(uport, msm_port->xmit_size);
 	geni_se_tx_dma_unprep(msm_port->wrapper_dev, msm_port->tx_dma,
 				msm_port->xmit_size);
-	uport->icount.tx += msm_port->xmit_size;
 	msm_port->tx_dma = (dma_addr_t)NULL;
 	msm_port->xmit_size = 0;
 
-	if (!uart_circ_empty(xmit))
+	if (!kfifo_is_empty(&tport->xmit_fifo))
 		msm_geni_serial_prep_dma_tx(uport);
 	else {
 		/*
@@ -2355,7 +2349,7 @@ static void msm_geni_serial_shutdown(struct uart_port *uport)
 	IPC_LOG_MSG(msm_port->ipc_log_misc, "%s:\n", __func__);
 	/* Stop the console before stopping the current tx */
 	if (uart_console(uport)) {
-		console_stop(uport->cons);
+		console_suspend(uport->cons);
 		disable_irq(uport->irq);
 	} else {
 		msm_geni_serial_power_on(uport);
@@ -2681,7 +2675,7 @@ static void msm_geni_serial_termios_cfg(struct uart_port *uport,
 }
 
 static void msm_geni_serial_set_termios(struct uart_port *uport,
-				struct ktermios *termios, struct ktermios *old)
+				struct ktermios *termios, const struct ktermios *old)
 {
 	unsigned int baud;
 	int clk_div, ret;
