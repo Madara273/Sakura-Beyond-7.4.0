@@ -38,6 +38,7 @@ struct iova_domain {
 
 	struct iova_rcache	*rcaches;
 	struct hlist_node	cpuhp_dead;
+	bool			best_fit;	/* Take the smallest free range */
 };
 
 static inline unsigned long iova_size(struct iova *iova)
