@@ -7740,7 +7740,7 @@ int msm_comm_store_timestamp(struct msm_vidc_inst *inst, s64 timestamp_us,
 
 	/* Maintain a sliding window of size 64 */
 	entry = NULL;
-	if (count >= VIDEO_MAX_FRAME) {
+	if (count >= MSM_VIDC_MAX_FRAME) {
 		entry = list_first_entry(&inst->timestamps.list,
 			struct msm_vidc_timestamps, list);
 		if (!entry->is_valid) {
