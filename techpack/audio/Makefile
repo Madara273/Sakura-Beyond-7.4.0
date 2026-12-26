@@ -92,3 +92,4 @@ subdir-ccflags-y += -Wno-missing-prototypes
 obj-y += soc/
 obj-y += dsp/
 obj-y += ipc/
+obj-y += asoc/

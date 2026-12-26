@@ -489,7 +489,7 @@ static int msm_dai_q6_hdmi_dai_probe(struct snd_soc_dai *dai)
 		return -EINVAL;
 	}
 
-	dapm = snd_soc_component_get_dapm(dai->component);
+	dapm = snd_soc_component_to_dapm(dai->component);
 	memset(&intercon, 0, sizeof(intercon));
 	if (!rc) {
 		if (dai->driver->playback.stream_name &&
@@ -537,6 +537,8 @@ static int msm_dai_q6_hdmi_dai_remove(struct snd_soc_dai *dai)
 }
 
 static struct snd_soc_dai_ops msm_dai_q6_hdmi_ops = {
+	.probe		= msm_dai_q6_hdmi_dai_probe,
+	.remove		= msm_dai_q6_hdmi_dai_remove,
 	.prepare	= msm_dai_q6_hdmi_prepare,
 	.hw_params	= msm_dai_q6_hdmi_hw_params,
 	.shutdown	= msm_dai_q6_hdmi_shutdown,
@@ -560,8 +562,6 @@ static struct snd_soc_dai_driver msm_dai_q6_hdmi_hdmi_rx_dai = {
 	},
 	.ops = &msm_dai_q6_hdmi_ops,
 	.id = HDMI_RX,
-	.probe = msm_dai_q6_hdmi_dai_probe,
-	.remove = msm_dai_q6_hdmi_dai_remove,
 };
 
 static struct snd_soc_dai_driver msm_dai_q6_hdmi_hdmi_ms_rx_dai = {
@@ -582,8 +582,6 @@ static struct snd_soc_dai_driver msm_dai_q6_hdmi_hdmi_ms_rx_dai = {
 	},
 	.ops = &msm_dai_q6_hdmi_ops,
 	.id = HDMI_RX_MS,
-	.probe = msm_dai_q6_hdmi_dai_probe,
-	.remove = msm_dai_q6_hdmi_dai_remove,
 };
 
 static struct snd_soc_dai_driver msm_dai_q6_display_port_rx_dai[] = {
@@ -605,8 +603,6 @@ static struct snd_soc_dai_driver msm_dai_q6_display_port_rx_dai[] = {
 		},
 		.ops = &msm_dai_q6_hdmi_ops,
 		.id = MSM_DISPLAY_PORT,
-		.probe = msm_dai_q6_hdmi_dai_probe,
-		.remove = msm_dai_q6_hdmi_dai_remove,
 	},
 	{
 		.playback = {
@@ -626,8 +622,6 @@ static struct snd_soc_dai_driver msm_dai_q6_display_port_rx_dai[] = {
 		},
 		.ops = &msm_dai_q6_hdmi_ops,
 		.id = MSM_DISPLAY_PORT1,
-		.probe = msm_dai_q6_hdmi_dai_probe,
-		.remove = msm_dai_q6_hdmi_dai_remove,
 	},
 };
 
