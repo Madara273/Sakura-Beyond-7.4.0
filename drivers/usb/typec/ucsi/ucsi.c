@@ -1367,10 +1367,11 @@ static void ucsi_partner_change(struct ucsi_connector *con)
 			typec_partner_set_usb_mode(con->partner, USB_MODE_USB4);
 	}
 
-	if ((!UCSI_CONSTAT(con, PARTNER_FLAG_USB)) &&
-	    ((con->ucsi->quirks & UCSI_USB4_IMPLIES_USB) &&
-	     (!(UCSI_CONSTAT(con, PARTNER_FLAG_USB4_GEN3) ||
-		UCSI_CONSTAT(con, PARTNER_FLAG_USB4_GEN4)))))
+	/* Only notify USB controller if partner supports USB data */
+	if (!UCSI_CONSTAT(con, PARTNER_FLAG_USB) &&
+	    (!(con->ucsi->quirks & UCSI_USB4_IMPLIES_USB) ||
+	     !(UCSI_CONSTAT(con, PARTNER_FLAG_USB4_GEN3) ||
+	       UCSI_CONSTAT(con, PARTNER_FLAG_USB4_GEN4))))
 		u_role = USB_ROLE_NONE;
 
 	ret = usb_role_switch_set_role(con->usb_role_sw, u_role);
@@ -1847,6 +1848,9 @@ static int ucsi_register_port(struct ucsi *ucsi, struct ucsi_connector *con)
 
 	cap->fwnode = ucsi_find_fwnode(con);
 	con->usb_role_sw = fwnode_usb_role_switch_get(cap->fwnode);
+	/* The only port of a device can be described in the node of the PPM */
+	if (!con->usb_role_sw && ucsi->cap.num_connectors == 1)
+		con->usb_role_sw = usb_role_switch_get(ucsi->dev);
 	if (IS_ERR(con->usb_role_sw))
 		return dev_err_probe(ucsi->dev, PTR_ERR(con->usb_role_sw),
 			"con%d: failed to get usb role switch\n", con->num);
