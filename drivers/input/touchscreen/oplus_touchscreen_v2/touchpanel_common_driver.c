@@ -1269,7 +1269,7 @@ exit:
 #ifdef CONFIG_TOUCHIRQ_UPDATE_QOS
 
 	if (PM_QOS_TOUCH_WAKEUP_VALUE == ts->pm_qos_value) {
-		ts->pm_qos_value = PM_QOS_DEFAULT_VALUE;
+		ts->pm_qos_value = PM_QOS_TOUCH_IDLE_VALUE;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,10,0)
 		dev_pm_qos_update_request(&ts->pm_qos_req, ts->pm_qos_value);
 #else
