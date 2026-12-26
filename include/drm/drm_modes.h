@@ -418,6 +418,19 @@ struct drm_display_mode {
 	 */
 	enum hdmi_picture_aspect picture_aspect_ratio;
 
+
+	/**
+	 * @vrefresh: refresh rate given by the driver or userspace. The clock of
+	 * compressed DSI modes does not match their timings, so the rate can't
+	 * be computed for them. Zero if unknown, use drm_mode_vrefresh().
+	 */
+	int vrefresh;
+
+	/** @private: private data of the display driver of Lahaina */
+	int *private;
+
+	/** @private_flags: private flags of the display driver of Lahaina */
+	int private_flags;
 };
 
 /**
