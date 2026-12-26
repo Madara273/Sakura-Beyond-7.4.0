@@ -26,6 +26,7 @@
 #include <linux/usb_usual.h>
 #include <linux/usb/ch9.h>
 #include <linux/configfs.h>
+#include <linux/usb/android_configfs_uevent.h>
 #include <linux/usb/composite.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -303,10 +304,11 @@ static ssize_t audio_source_pcm_show(struct device *dev,
 
 static DEVICE_ATTR(pcm, S_IRUGO, audio_source_pcm_show, NULL);
 
-static struct device_attribute *audio_source_function_attributes[] = {
-	&dev_attr_pcm,
+static struct attribute *audio_source_function_attrs[] = {
+	&dev_attr_pcm.attr,
 	NULL
 };
+ATTRIBUTE_GROUPS(audio_source_function);
 
 /*--------------------------------------------------------------------------*/
 
@@ -777,13 +779,13 @@ static int audio_pcm_hw_params(struct snd_pcm_substream *substream,
 	if (channels != 2)
 		return -EINVAL;
 
-	return snd_pcm_lib_alloc_vmalloc_buffer(substream,
-		params_buffer_bytes(params));
+	/* The core has allocated the buffer already */
+	return 0;
 }
 
 static int audio_pcm_hw_free(struct snd_pcm_substream *substream)
 {
-	return snd_pcm_lib_free_vmalloc_buffer(substream);
+	return 0;
 }
 
 static int audio_pcm_prepare(struct snd_pcm_substream *substream)
@@ -852,7 +854,6 @@ static struct audio_dev _audio_dev = {
 static struct snd_pcm_ops audio_playback_ops = {
 	.open		= audio_pcm_open,
 	.close		= audio_pcm_close,
-	.ioctl		= snd_pcm_lib_ioctl,
 	.hw_params	= audio_pcm_hw_params,
 	.hw_free	= audio_pcm_hw_free,
 	.prepare	= audio_pcm_prepare,
@@ -913,8 +914,7 @@ static int snd_card_setup(struct usb_configuration *c,
 	strscpy(pcm->name, "USB gadget audio", sizeof(pcm->name));
 
 	snd_pcm_set_ops(pcm, SNDRV_PCM_STREAM_PLAYBACK, &audio_playback_ops);
-	snd_pcm_lib_preallocate_pages_for_all(pcm, SNDRV_DMA_TYPE_DEV,
-				NULL, 0, 64 * 1024);
+	snd_pcm_set_managed_buffer_all(pcm, SNDRV_DMA_TYPE_VMALLOC, NULL, 0, 0);
 
 	strscpy(card->driver, "audio_source", sizeof(card->driver));
 	strscpy(card->shortname, card->driver, sizeof(card->shortname));
@@ -932,7 +932,7 @@ static int snd_card_setup(struct usb_configuration *c,
 
 register_fail:
 pcm_fail:
-	snd_card_free(audio->card);
+	snd_card_free(card);
 	return err;
 }
 
@@ -982,8 +982,7 @@ static void audio_source_free_inst(struct usb_function_instance *fi)
 	struct audio_source_instance *fi_audio;
 
 	fi_audio = to_fi_audio_source(fi);
-	device_destroy(fi_audio->audio_device->class,
-			fi_audio->audio_device->devt);
+	android_remove_function_device(fi_audio->audio_device);
 	kfree(fi_audio->name);
 	kfree(fi_audio->config);
 }
@@ -998,16 +997,11 @@ static ssize_t audio_source_pcm_show(struct device *dev,
 	return sprintf(buf, "%d %d\n", config->card, config->device);
 }
 
-struct device *create_function_device(char *name);
-
 static struct usb_function_instance *audio_source_alloc_inst(void)
 {
 	struct audio_source_instance *fi_audio;
-	struct device_attribute **attrs;
-	struct device_attribute *attr;
 	struct device *dev;
 	void *err_ptr;
-	int err = 0;
 
 	fi_audio = kzalloc(sizeof(*fi_audio), GFP_KERNEL);
 	if (!fi_audio)
@@ -1025,34 +1019,20 @@ static struct usb_function_instance *audio_source_alloc_inst(void)
 
 	config_group_init_type_name(&fi_audio->func_inst.group, "",
 						&audio_source_func_type);
-	dev = create_function_device("f_audio_source");
-
+	fi_audio->config->card = -1;
+	fi_audio->config->device = -1;
+	dev = android_create_function_device("f_audio_source", fi_audio,
+					     audio_source_function_groups);
 	if (IS_ERR(dev)) {
 		err_ptr = dev;
 		goto fail_audio_config;
 	}
 
-	fi_audio->config->card = -1;
-	fi_audio->config->device = -1;
 	fi_audio->audio_device = dev;
-
-	attrs = audio_source_function_attributes;
-	if (attrs) {
-		while ((attr = *attrs++) && !err)
-			err = device_create_file(dev, attr);
-		if (err) {
-			err_ptr = ERR_PTR(-EINVAL);
-			goto fail_device;
-		}
-	}
-
-	dev_set_drvdata(dev, fi_audio);
 	_audio_dev.config = fi_audio->config;
 
 	return  &fi_audio->func_inst;
 
-fail_device:
-	device_destroy(dev->class, dev->devt);
 fail_audio_config:
 	kfree(fi_audio->config);
 fail_audio:

@@ -494,7 +494,8 @@ static void acc_complete_send_hid_event(struct usb_ep *ep,
 		return;
 	}
 
-	hid_report_raw_event(hid->hid, HID_INPUT_REPORT, req->buf, length, 1);
+	hid_report_raw_event(hid->hid, HID_INPUT_REPORT, req->buf,
+			     USB_COMP_EP0_BUFSIZ, length, 1);
 }
 
 static int acc_hid_parse(struct hid_device *hid)
@@ -685,9 +686,8 @@ static ssize_t acc_read(struct file *fp, char __user *buf,
 {
 	struct acc_dev *dev = fp->private_data;
 	struct usb_request *req;
-	ssize_t r = count;
+	ssize_t r = count, xfer;
 	ssize_t data_length;
-	unsigned xfer;
 	int ret = 0;
 
 	pr_debug("acc_read(%zu)\n", count);
