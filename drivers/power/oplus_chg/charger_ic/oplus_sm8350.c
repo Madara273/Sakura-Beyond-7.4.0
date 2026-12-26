@@ -81,7 +81,7 @@ __maybe_unused static bool is_comm_ocm_available(struct battery_chg_dev *dev)
 	return !!dev->ocm_list[OCM_TYPE_COMM].ocm;
 }
 
-static int oplus_dev_match_name(struct device *dev, void *name)
+static int oplus_dev_match_name(struct device *dev, const void *name)
 {
 	if (dev->of_node != NULL && !strcmp(dev->of_node->name, name)) {
 		pr_info("dev %s found!!\n", (const char *)name);
@@ -3355,7 +3355,7 @@ static int get_current_time(unsigned long *now_tm_sec)
 			CONFIG_RTC_HCTOSYS_DEVICE, rc);
 		goto close_time;
 	}
-	rtc_tm_to_time(&tm, now_tm_sec);
+	*now_tm_sec = rtc_tm_to_time64(&tm);
 
 close_time:
 	rtc_class_close(rtc);

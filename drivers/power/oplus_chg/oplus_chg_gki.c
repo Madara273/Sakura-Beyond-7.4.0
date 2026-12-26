@@ -337,19 +337,6 @@ static enum power_supply_property usb_props[] = {
 	POWER_SUPPLY_PROP_TEMP,
 };
 
-static enum power_supply_usb_type usb_psy_supported_types[] = {
-	POWER_SUPPLY_USB_TYPE_UNKNOWN,
-	POWER_SUPPLY_USB_TYPE_SDP,
-	POWER_SUPPLY_USB_TYPE_DCP,
-	POWER_SUPPLY_USB_TYPE_CDP,
-	POWER_SUPPLY_USB_TYPE_ACA,
-	POWER_SUPPLY_USB_TYPE_C,
-	POWER_SUPPLY_USB_TYPE_PD,
-	POWER_SUPPLY_USB_TYPE_PD_DRP,
-	POWER_SUPPLY_USB_TYPE_PD_PPS,
-	POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID,
-};
-
 static struct power_supply_desc usb_psy_desc = {
 	.name			= "usb",
 	.type			= POWER_SUPPLY_TYPE_USB,
@@ -357,8 +344,16 @@ static struct power_supply_desc usb_psy_desc = {
 	.num_properties		= ARRAY_SIZE(usb_props),
 	.get_property		= usb_psy_get_prop,
 	.set_property		= usb_psy_set_prop,
-	.usb_types		= usb_psy_supported_types,
-	.num_usb_types		= ARRAY_SIZE(usb_psy_supported_types),
+	.usb_types		= BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN) |
+				  BIT(POWER_SUPPLY_USB_TYPE_SDP) |
+				  BIT(POWER_SUPPLY_USB_TYPE_DCP) |
+				  BIT(POWER_SUPPLY_USB_TYPE_CDP) |
+				  BIT(POWER_SUPPLY_USB_TYPE_ACA) |
+				  BIT(POWER_SUPPLY_USB_TYPE_C) |
+				  BIT(POWER_SUPPLY_USB_TYPE_PD) |
+				  BIT(POWER_SUPPLY_USB_TYPE_PD_DRP) |
+				  BIT(POWER_SUPPLY_USB_TYPE_PD_PPS) |
+				  BIT(POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID),
 	.property_is_writeable	= usb_psy_prop_is_writeable,
 };
 
@@ -509,7 +504,7 @@ static int battery_psy_get_prop(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_TIME_TO_FULL_NOW:
 		rc = oplus_chg_mod_get_property(ogdev->batt_ocm,
-			OPLUS_CHG_PROP_TIME_TO_FULL_AVG,
+			OPLUS_CHG_PROP_TIME_TO_FULL_NOW,
 			(union oplus_chg_mod_propval *)pval);
 		break;
 	case POWER_SUPPLY_PROP_TIME_TO_EMPTY_AVG:
@@ -636,7 +631,7 @@ static int oplus_chg_gki_init_psy(struct oplus_gki_device *dev)
 	int rc;
 
 	psy_cfg.drv_data = dev;
-	psy_cfg.of_node = dev->dev->of_node;
+	psy_cfg.fwnode = dev_fwnode(dev->dev);
 	dev->batt_psy = devm_power_supply_register(dev->dev,
 			&batt_psy_desc, &psy_cfg);
 	if (IS_ERR(dev->batt_psy)) {

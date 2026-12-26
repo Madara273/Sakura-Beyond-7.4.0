@@ -104,18 +104,6 @@ __maybe_unused static int __init oplus_short_c_feature_hw_status_init(char *str)
 }
 __setup("short_c_feature_hw_status=", oplus_short_c_feature_hw_status_init);
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
-ssize_t __attribute__((weak)) vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
-{
-	return -EINVAL;
-}
-
-ssize_t __attribute__((weak)) vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
-{
-	return -EINVAL;
-}
-#endif
-
 int oplus_short_c_batt_err_code_init(void)
 {
 	return short_c_battery_status;
@@ -390,7 +378,6 @@ static bool oplus_short_c_batt_data_is_mounted(void)
 static int oplus_short_c_batt_read_file(struct oplus_chg_chip *chip)
 {
 	struct file *fp;
-	mm_segment_t old_fs;
 	loff_t pos;
 	char *buf;
 	char *p;
@@ -413,12 +400,9 @@ static int oplus_short_c_batt_read_file(struct oplus_chg_chip *chip)
 	}
 	memset(buf, '\0', PAGE_SIZE - 1);
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
 	pos = 0;
-	nread = vfs_read(fp, buf, PAGE_SIZE - 1, &pos);
+	nread = kernel_read(fp, buf, PAGE_SIZE - 1, &pos);
 	filp_close(fp, NULL);
-	set_fs(old_fs);
 	if (nread < 0) {
 		chg_err("read %s file error\n", BAD_CONFIG_FILE);
 		goto err;
@@ -534,7 +518,6 @@ static int oplus_short_c_batt_write_err_code(int err_code,
 		int temp1,int temp2, int vbatt1_mv, int vbatt2_mv, int timer_counts)
 {
 	struct file *fp;
-	mm_segment_t old_fs;
 	loff_t pos;
 	ssize_t len;
 	char buf[256] = {'\0'};
@@ -549,19 +532,17 @@ static int oplus_short_c_batt_write_err_code(int err_code,
 	/*add ",#" and the end of the string for userspace*/
 	sprintf(buf, "err_code%d:%d,%d,%d,%d,%d,#", err_code,
 		temp1, temp2, vbatt1_mv, vbatt2_mv, timer_counts);
-		old_fs = get_fs();
-		set_fs(KERNEL_DS);
-		pos = 0;
-		len = vfs_write(fp, buf, strlen(buf), &pos);
+
+	pos = 0;
+	len = kernel_write(fp, buf, strlen(buf), &pos);
 	if (len < 0) {
 		chg_err("write %s file error\n", ERR_CODE_FILE);
 	}
 	pos = 0;
-	vfs_read(fp, buf_log, sizeof(buf), &pos);
+	kernel_read(fp, buf_log, sizeof(buf_log) - 1, &pos);
 	chg_err("%s\n", buf_log);
 
 	filp_close(fp, NULL);
-	set_fs(old_fs);
 
 	return len;
 }
@@ -583,7 +564,6 @@ static int oplus_short_c_batt_write_exit_code(int exit_code,
 		int temp1, int temp2, int vbatt1, int vbatt2)
 {
 	struct file *fp;
-	mm_segment_t old_fs;
 	loff_t pos;
 	ssize_t len;
 	char buf[256] = {'\0'};
@@ -598,19 +578,16 @@ static int oplus_short_c_batt_write_exit_code(int exit_code,
 	/*add ",#" and the end of the string for userspace*/
 	sprintf(buf, "exit_code%d:%d,%d,%d,%d,#", exit_code, temp1, temp2, vbatt1, vbatt2);
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
 	pos = 0;
-	len = vfs_write(fp, buf, strlen(buf), &pos);
+	len = kernel_write(fp, buf, strlen(buf), &pos);
 	if (len < 0) {
 		chg_err("write %s file error\n", EXIT_CODE_FILE);
 	}
 	pos = 0;
-	vfs_read(fp, buf_log, sizeof(buf), &pos);
+	kernel_read(fp, buf_log, sizeof(buf_log) - 1, &pos);
 	chg_err("%s\n", buf_log);
 
 	filp_close(fp, NULL);
-	set_fs(old_fs);
 
 	return len;
 }
@@ -619,7 +596,6 @@ static int oplus_short_c_batt_write_chg_data(int current_ma, int volt_mv,
 		int lower_count, int low_count, int high_count)
 {
 	struct file *fp;
-	mm_segment_t old_fs;
 	loff_t pos;
 	ssize_t len;
 	char buf[256] = {'\0'};
@@ -638,15 +614,13 @@ static int oplus_short_c_batt_write_chg_data(int current_ma, int volt_mv,
 	sprintf(buf, "chg_data:%d,%d,%d,%d,%d,#", current_ma, volt_mv,
 			lower_count, low_count, high_count);
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
 	pos = 0;
-	len = vfs_write(fp, buf, strlen(buf), &pos);
+	len = kernel_write(fp, buf, strlen(buf), &pos);
 	if (len < 0)
 		chg_err("write %s file error\n", CHG_DATA_FILE);
 
 	pos = 0;
-	vfs_read(fp, buf_log, sizeof(buf), &pos);
+	kernel_read(fp, buf_log, sizeof(buf_log) - 1, &pos);
 	if (pre_lower_count != lower_count || pre_low_count != low_count
 			|| pre_high_count != high_count) {
 		short_debug("%s\n", buf_log);
@@ -656,7 +630,6 @@ static int oplus_short_c_batt_write_chg_data(int current_ma, int volt_mv,
 	}
 
 	filp_close(fp, NULL);
-	set_fs(old_fs);
 
 	return len;
 }

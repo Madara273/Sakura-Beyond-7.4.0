@@ -5,7 +5,7 @@ struct oplus_chg_mod;
 #ifdef CONFIG_SYSFS
 
 extern void oplus_chg_mod_init_attrs(struct device_type *dev_type);
-extern int oplus_chg_uevent(struct device *dev, struct kobj_uevent_env *env);
+extern int oplus_chg_uevent(const struct device *dev, struct kobj_uevent_env *env);
 
 #else
 

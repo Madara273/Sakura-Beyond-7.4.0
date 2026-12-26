@@ -302,10 +302,10 @@ static struct oplus_chg_ic_typec_ops pm8350b_dev_ops = {
 	.typec_get_vbus_status = oplus_get_vbus_status,
 };
 
-static int dev_is_pm8350b(struct device *dev, void *name)
+static int dev_is_pm8350b(struct device *dev, const void *name)
 {
 	if (dev->of_node != NULL && !strcmp(dev->of_node->name, name)) {
-		pr_err("dev %s found!!\n", name);
+		pr_err("dev %s found!!\n", (const char *)name);
 		return 1;
 	}
 

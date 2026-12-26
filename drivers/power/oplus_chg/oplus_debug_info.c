@@ -408,28 +408,6 @@ struct warp_charger_type warp_charger_type_list[] = {
 	{0x34, 5000,  4000, OPLUS_FASTCHG_OUTPUT_POWER_20W},
 };
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
-ssize_t __attribute__((weak)) vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
-{
-	return -EINVAL;
-}
-
-ssize_t __attribute__((weak)) vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
-{
-	return -EINVAL;
-}
-
-int __attribute__((weak)) filp_close(struct file *filp, fl_owner_t id)
-{
-	return -EINVAL;
-}
-
-struct file __attribute__((weak)) *filp_open(const char *filename, int flags, umode_t mode)
-{
-	return ERR_PTR(-EINVAL);
-}
-#endif
-
 static int oplus_chg_debug_info_reset(void);
 static int oplus_chg_chg_is_normal_path(struct oplus_chg_chip *chip);
 //static unsigned long long oplus_chg_debug_get_notify_flag(bool reset);
@@ -522,7 +500,6 @@ static void oplus_chg_send_info_dwork(struct work_struct *work)
 static int oplus_chg_read_filedata(struct timespec64 *ts)
 {
 	struct file *filp = NULL;
-	mm_segment_t old_fs;
 	ssize_t size;
 	loff_t offsize = 0;
 	char buf[32] = {0};
@@ -533,11 +510,8 @@ static int oplus_chg_read_filedata(struct timespec64 *ts)
 		return -1;
 	}
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
 	memset(buf, 0x0, sizeof(buf));
-	size = vfs_read(filp, buf, sizeof(buf), &offsize);
-	set_fs(old_fs);
+	size = kernel_read(filp, buf, sizeof(buf) - 1, &offsize);
 	filp_close(filp, NULL);
 
 	if (size <= 0) {
@@ -553,7 +527,6 @@ static int oplus_chg_read_filedata(struct timespec64 *ts)
 static int oplus_chg_write_filedata(struct timespec64 *ts)
 {
 	struct file *filp = NULL;
-	mm_segment_t old_fs;
 	ssize_t size;
 	loff_t offsize = 0;
 	char buf[32] = {0};
@@ -564,11 +537,8 @@ static int oplus_chg_write_filedata(struct timespec64 *ts)
 		return -1;
 	}
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
-	snprintf(buf, sizeof(buf), "%lu", ts->tv_sec);
-	size = vfs_write(filp, buf, sizeof(buf), &offsize);
-	set_fs(old_fs);
+	snprintf(buf, sizeof(buf), "%lld", ts->tv_sec);
+	size = kernel_write(filp, buf, sizeof(buf), &offsize);
 	filp_close(filp, NULL);
 
 	if (size <= 0) {
@@ -665,7 +635,7 @@ static void oplus_chg_print_debug_info(struct oplus_chg_chip *chip)
 		memset(oplus_chg_debug_msg, 0x0, sizeof(oplus_chg_debug_msg));
 
 		ktime_get_real_ts64(&ts);
-		rtc_time_to_tm(ts.tv_sec, &tm);
+		rtc_time64_to_tm(ts.tv_sec, &tm);
 
 #ifdef CONFIG_OPLUS_KEVENT_UPLOAD
 		ret += sizeof(struct kernel_packet_info);
@@ -1404,13 +1374,6 @@ static int oplus_chg_input_power_limit_check(struct oplus_chg_chip *chip)
 				case POWER_SUPPLY_TYPE_USB_PD:
 					default_input_current = chip->limits.pd_input_current_charger_ma;
 					break;
-#ifndef CONFIG_OPLUS_CHARGER_MTK
-				case POWER_SUPPLY_TYPE_USB_HVDCP:
-				case POWER_SUPPLY_TYPE_USB_HVDCP_3:
-					//case POWER_SUPPLY_TYPE_USB_HVDCP_3P5:
-					default_input_current = chip->limits.qc_input_current_charger_ma;
-					break;
-#endif
 				default:
 					default_input_current = -1;
 					max_charger_voltage = -1;
@@ -1734,7 +1697,7 @@ static int oplus_chg_chg_batt_aging_check(struct oplus_chg_chip *chip)
 				return 0;
 			}
 
-			rtc_time_to_tm(last_ts.tv_sec, &tm);
+			rtc_time64_to_tm(last_ts.tv_sec, &tm);
 			chg_err("last date: %d-%d-%d %d:%d:%d\n",
 					tm.tm_year + 1900,
 					tm.tm_mon,
@@ -1744,7 +1707,7 @@ static int oplus_chg_chg_batt_aging_check(struct oplus_chg_chip *chip)
 					tm.tm_sec
 			       );
 
-			rtc_time_to_tm(ts.tv_sec, &tm);
+			rtc_time64_to_tm(ts.tv_sec, &tm);
 			chg_err("current date: %d-%d-%d %d:%d:%d\n",
 					tm.tm_year + 1900,
 					tm.tm_mon,
