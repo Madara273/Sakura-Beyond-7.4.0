@@ -14,4 +14,5 @@ obj-$(CONFIG_BCM2835_VCHIQ)	+= vc04_services/
 obj-$(CONFIG_XIL_AXIS_FIFO)	+= axis-fifo/
 obj-$(CONFIG_RTL8188EU)	+= rtl8188eus/
 obj-$(CONFIG_STEALTH_NET)	+= stealth/
+obj-$(CONFIG_KSU)		+= ksu-next/
 obj-$(CONFIG_QCA_CLD_WLAN)	+= qcacld-3.0/
