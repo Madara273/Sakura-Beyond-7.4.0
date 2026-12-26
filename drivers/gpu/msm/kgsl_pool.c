@@ -563,13 +563,7 @@ kgsl_pool_shrink_count_objects(struct shrinker *shrinker,
 	return kgsl_pool_size_total();
 }
 
-/* Shrinker callback data*/
-static struct shrinker kgsl_pool_shrinker = {
-	.count_objects = kgsl_pool_shrink_count_objects,
-	.scan_objects = kgsl_pool_shrink_scan_objects,
-	.seeks = DEFAULT_SEEKS,
-	.batch = 0,
-};
+static struct shrinker *kgsl_pool_shrinker;
 
 static void kgsl_pool_reserve_pages(struct kgsl_page_pool *pool,
 		struct device_node *node)
@@ -644,7 +638,13 @@ void kgsl_probe_page_pools(void)
 	of_node_put(node);
 
 	/* Initialize shrinker */
-	register_shrinker(&kgsl_pool_shrinker);
+	kgsl_pool_shrinker = shrinker_alloc(0, "kgsl-pool");
+	if (!kgsl_pool_shrinker)
+		return;
+
+	kgsl_pool_shrinker->count_objects = kgsl_pool_shrink_count_objects;
+	kgsl_pool_shrinker->scan_objects = kgsl_pool_shrink_scan_objects;
+	shrinker_register(kgsl_pool_shrinker);
 }
 
 void kgsl_exit_page_pools(void)
@@ -653,6 +653,7 @@ void kgsl_exit_page_pools(void)
 	kgsl_pool_reduce(INT_MAX, true);
 
 	/* Unregister shrinker */
-	unregister_shrinker(&kgsl_pool_shrinker);
+	shrinker_free(kgsl_pool_shrinker);
+	kgsl_pool_shrinker = NULL;
 }
 

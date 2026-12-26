@@ -308,7 +308,9 @@ static void _detach_pt(struct kgsl_iommu_pt *iommu_pt,
 			  struct kgsl_iommu_context *ctx)
 {
 	if (iommu_pt->attached) {
-		iommu_detach_device(iommu_pt->domain, &ctx->pdev->dev);
+		/* Dynamic domains never own the context bank */
+		if (!iommu_pt->dynamic)
+			iommu_detach_device(iommu_pt->domain, &ctx->pdev->dev);
 		iommu_pt->attached = false;
 	}
 }
@@ -321,7 +323,11 @@ static int _attach_pt(struct kgsl_iommu_pt *iommu_pt,
 	if (iommu_pt->attached)
 		return 0;
 
-	ret = iommu_attach_device(iommu_pt->domain, &ctx->pdev->dev);
+	if (iommu_pt->dynamic)
+		ret = iommu_attach_dynamic_domain(iommu_pt->domain,
+				&ctx->pdev->dev);
+	else
+		ret = iommu_attach_device(iommu_pt->domain, &ctx->pdev->dev);
 
 	if (ret == 0)
 		iommu_pt->attached = true;
@@ -996,10 +1002,12 @@ _alloc_pt(struct device *dev, struct kgsl_mmu *mmu, struct kgsl_pagetable *pt)
 	if (iommu_pt == NULL)
 		return ERR_PTR(-ENOMEM);
 
-	iommu_pt->domain = iommu_domain_alloc(&platform_bus_type);
-	if (iommu_pt->domain == NULL) {
+	iommu_pt->domain = iommu_paging_domain_alloc(dev);
+	if (IS_ERR(iommu_pt->domain)) {
+		int ret = PTR_ERR(iommu_pt->domain);
+
 		kfree(iommu_pt);
-		return ERR_PTR(-ENODEV);
+		return ERR_PTR(ret);
 	}
 
 	pt->pt_ops = &iommu_pt_ops;
@@ -1319,6 +1327,8 @@ static int _init_per_process_pt(struct kgsl_mmu *mmu, struct kgsl_pagetable *pt)
 				"set DOMAIN_ATTR_DYNAMIC failed: %d\n", ret);
 		goto done;
 	}
+
+	iommu_pt->dynamic = true;
 
 	cb_num = (unsigned int) ctx->cb_num;
 
