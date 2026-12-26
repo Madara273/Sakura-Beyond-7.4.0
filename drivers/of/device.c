@@ -148,6 +148,14 @@ skip_map:
 	dev_dbg(dev, "device is%sdma coherent\n",
 		coherent ? " " : " not ");
 
+	if (IS_ENABLED(CONFIG_DMA_COHERENT_HINT_CACHED)) {
+		bool hint_cached = of_dma_is_coherent_hint_cached(np);
+
+		WARN(coherent && hint_cached,
+		     "Should not set both dma-coherent and dma-coherent-hint-cached on the same device");
+		dev_assign_dma_coherent_hint_cached(dev, hint_cached);
+	}
+
 	ret = of_iommu_configure(dev, np, id);
 	if (ret == -EPROBE_DEFER) {
 		/* Don't touch range map if it wasn't set from a valid dma-ranges */

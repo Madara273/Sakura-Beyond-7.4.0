@@ -237,6 +237,12 @@ static inline bool dev_is_dma_coherent(struct device *dev)
 }
 #endif
 
+static inline bool dev_is_dma_coherent_hint_cached(struct device *dev)
+{
+	return IS_ENABLED(CONFIG_DMA_COHERENT_HINT_CACHED) &&
+	       dev_dma_coherent_hint_cached(dev);
+}
+
 static inline void dma_reset_need_sync(struct device *dev)
 {
 #ifdef CONFIG_DMA_NEED_SYNC

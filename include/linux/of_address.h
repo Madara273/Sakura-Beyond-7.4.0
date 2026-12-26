@@ -90,6 +90,15 @@ extern int of_pci_range_to_resource(const struct of_pci_range *range,
 extern int of_range_to_resource(struct device_node *np, int index,
 				struct resource *res);
 extern bool of_dma_is_coherent(struct device_node *np);
+
+#ifdef CONFIG_DMA_COHERENT_HINT_CACHED
+extern bool of_dma_is_coherent_hint_cached(struct device_node *np);
+#else
+static inline bool of_dma_is_coherent_hint_cached(struct device_node *np)
+{
+	return false;
+}
+#endif
 #else /* CONFIG_OF_ADDRESS */
 static inline void __iomem *of_io_request_and_map(struct device_node *device,
 						  int index, const char *name)

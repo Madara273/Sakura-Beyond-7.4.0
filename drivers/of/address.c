@@ -1033,6 +1033,29 @@ bool of_dma_is_coherent(struct device_node *np)
 }
 EXPORT_SYMBOL_GPL(of_dma_is_coherent);
 
+#ifdef CONFIG_DMA_COHERENT_HINT_CACHED
+/**
+ * of_dma_is_coherent_hint_cached - Check if device is coherent hint cached
+ * @np: device node
+ *
+ * It returns true if "dma-coherent-hint-cached" property was found
+ * for this device in DT.
+ */
+bool of_dma_is_coherent_hint_cached(struct device_node *np)
+{
+	struct device_node *node __free(device_node) = of_node_get(np);
+
+	while (node) {
+		if (of_property_read_bool(node, "dma-coherent-hint-cached"))
+			return true;
+
+		node = of_get_next_parent(node);
+	}
+	return false;
+}
+EXPORT_SYMBOL_GPL(of_dma_is_coherent_hint_cached);
+#endif /* CONFIG_DMA_COHERENT_HINT_CACHED */
+
 /**
  * of_mmio_is_nonposted - Check if device uses non-posted MMIO
  * @np:	device node
