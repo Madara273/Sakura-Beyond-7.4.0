@@ -1735,7 +1735,7 @@ static ssize_t app0_get_fac_calib_show(struct kobject *kobj,
 }
 
 static ssize_t app0_tof_output_read(struct file *fp, struct kobject *kobj,
-				    struct bin_attribute *attr, char *buf,
+				    const struct bin_attribute *attr, char *buf,
 				    loff_t off, size_t size)
 {
 //  struct device *dev = kobj_to_dev(kobj);
@@ -1876,7 +1876,7 @@ static struct attribute *tof_app0_attrs[] = {
 	&oplus_attr_app0_get_distance.attr,
 	NULL,
 };
-static struct bin_attribute *tof_app0_bin_attrs[] = {
+static const struct bin_attribute *const tof_app0_bin_attrs[] = {
 	&bin_attr_app0_tof_output,
 	NULL,
 };
@@ -2967,7 +2967,7 @@ static int tof_input_dev_open(struct input_dev *dev)
 	AMS_MUTEX_UNLOCK(&chip->lock);
 	return error;
 }
-int start_poll_thread()
+static int start_poll_thread(void)
 {
 	struct tof_sensor_chip *chip = g_tof_sensor_chip;
 	int error = 0;
@@ -3037,7 +3037,7 @@ static int tof_start_thread(void *tof_chip)
 
 }
 
-int tof_oem_start()
+int tof_oem_start(void)
 {
 	struct tof_sensor_chip *chip = g_tof_sensor_chip;
 	/*** Use Polled I/O instead of interrupt ***/
@@ -3110,7 +3110,7 @@ int tof_oem_start()
 }
 
 
-int  tof_stop()
+int  tof_stop(void)
 {
 	struct tof_sensor_chip *chip = g_tof_sensor_chip;
 
@@ -3138,7 +3138,7 @@ int  tof_stop()
 	return 0;
 }
 
-int wait_for_tof_ready()
+int wait_for_tof_ready(void)
 {
 
 	struct i2c_client *client = tof_pdata.client;

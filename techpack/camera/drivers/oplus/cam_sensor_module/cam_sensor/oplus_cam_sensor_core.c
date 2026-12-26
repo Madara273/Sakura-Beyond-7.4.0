@@ -52,7 +52,7 @@ struct cam_sensor_settings sensor_init_settings = {
 };
 
 #include <linux/firmware.h>
-#include <linux/dma-contiguous.h>
+#include <linux/dma-map-ops.h>
 
 
 #define MAX_LENGTH 128

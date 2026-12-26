@@ -997,6 +997,7 @@ UINT8	WrAfParameter( UINT8 SelectAct )
 // Explanation		: EEPROM Write Hall Linearity data Function
 // History			: First edition 									2017.6.27
 //********************************************************************************
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 UINT8	WrHallLnData(  UINT8 UcMode, mlLinearityValue *linval )
 {
 	UINT32 UlReadVal, UlCnt;
@@ -1243,6 +1244,7 @@ UINT8	WrHallLnData(  UINT8 UcMode, mlLinearityValue *linval )
 	
 	return( 0 );
 }
+#endif
 
 //********************************************************************************
 // Function Name 	: WrMixCalData124
