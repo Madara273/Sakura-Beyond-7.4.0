@@ -4253,16 +4253,6 @@ static int aw8697_container_init(int size)
 static void aw8697_interrupt_clear(struct aw8697 *aw8697);
 static int aw8697_haptic_trig_enable_config(struct aw8697 *aw8697);
 static int aw8697_haptic_juge_RTP_is_going_on(struct aw8697 *aw8697);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0) || LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0))
-__weak  void do_gettimeofday(struct timeval *tv)
-{
-    struct timespec64 now;
-
-     ktime_get_real_ts64(&now);
-     tv->tv_sec = now.tv_sec;
-     tv->tv_usec = now.tv_nsec/1000;
-}
-#endif
  /******************************************************
  *
  * aw8697 i2c write/read
@@ -4424,7 +4414,7 @@ static int aw8697_rtp_update(struct aw8697 *aw8697)
 {
     pr_info("%s enter\n", __func__);
 
-    return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+    return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
                 aw8697_rtp_name[aw8697->rtp_file_num], aw8697->dev, GFP_KERNEL,
                 aw8697, aw8697_rtp_loaded);
 }
@@ -4709,67 +4699,67 @@ static int aw8697_ram_update(struct aw8697 *aw8697)
 
 	if (aw8697->device_id == 832) {
 		pr_info("%s:0832 haptic bin name  %s \n", __func__, aw8697_ram_name_0832[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
                     aw8697_ram_name_0832[index], aw8697->dev, GFP_KERNEL,
                     aw8697, aw8697_ram_loaded);
 	} else if (aw8697->device_id == 833) {
 		pr_info("%s:19065 haptic bin name  %s \n", __func__, aw8697_ram_name_19161[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
                     aw8697_ram_name_19161[index], aw8697->dev, GFP_KERNEL,
 		    aw8697, aw8697_ram_loaded);
 	} else if (aw8697->device_id == 9595) {
 		pr_info("%s:9595 haptic bin name  %s \n", __func__, aw8697_ram_name_9595[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 			    aw8697_ram_name_9595[index], aw8697->dev, GFP_KERNEL,
 			    aw8697, aw8697_ram_loaded);
 #ifdef CONFIG_OPLUS_HAPTIC_OOS
 	} else if (aw8697->device_id == 1815) {
 		pr_info("%s:1815 haptic bin name  %s \n", __func__, aw8697_ram_name_1815[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 			aw8697_ram_name_1815[index], aw8697->dev, GFP_KERNEL,
                     aw8697, aw8697_ram_loaded);
 #endif
 	} else if (aw8697->device_id == 619) {
 		pr_info("%s:0619 haptic bin name  %s \n", __func__, aw8697_ram_name_0619[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
                     aw8697_ram_name_0619[index], aw8697->dev, GFP_KERNEL,
                     aw8697, aw8697_ram_loaded);
 	} else if (aw8697->device_id == 1040) {
 		pr_info("%s:1040 haptic bin name  %s \n", __func__, aw8697_ram_name_1040[index]);
-		return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
                     aw8697_ram_name_1040[index], aw8697->dev, GFP_KERNEL,
                     aw8697, aw8697_ram_loaded);
 	} else if (aw8697->device_id == 81538) {
 		if (aw8697->vibration_style == AW8697_HAPTIC_VIBRATION_CRISP_STYLE) {
 			pr_info("%s:150Hz haptic bin name  %s \n", __func__, aw8697_ram_name_150[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw8697_ram_name_150[index], aw8697->dev, GFP_KERNEL,
 				aw8697, aw8697_ram_loaded);
 		} else if (aw8697->vibration_style == AW8697_HAPTIC_VIBRATION_SOFT_STYLE) {
 			pr_info("%s:150Hz haptic bin name  %s \n", __func__, aw8697_ram_name_150_soft[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw8697_ram_name_150_soft[index], aw8697->dev, GFP_KERNEL,
 				aw8697, aw8697_ram_loaded);
 		} else {
 			pr_info("%s:150Hz haptic bin name  %s \n", __func__, aw8697_ram_name_150[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw8697_ram_name_150[index], aw8697->dev, GFP_KERNEL,
 				aw8697, aw8697_ram_loaded);
 		}
 	} else {
 		if (aw8697->vibration_style == AW8697_HAPTIC_VIBRATION_CRISP_STYLE) {
 			pr_info("%s:crisp haptic bin name  %s \n", __func__, aw8697_ram_name[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw8697_ram_name[index], aw8697->dev, GFP_KERNEL,
 				aw8697, aw8697_ram_loaded);
 		} else if (aw8697->vibration_style == AW8697_HAPTIC_VIBRATION_SOFT_STYLE) {
 			pr_info("%s:soft haptic bin name  %s \n", __func__, aw8697_ram_name_170_soft[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw8697_ram_name_170_soft[index], aw8697->dev, GFP_KERNEL,
 				aw8697, aw8697_ram_loaded);
 		} else {
 			pr_info("%s:haptic bin name  %s \n", __func__, aw8697_ram_name[index]);
-			return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+			return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 				aw8697_ram_name[index], aw8697->dev, GFP_KERNEL,
 				aw8697, aw8697_ram_loaded);
 		}
@@ -7908,7 +7898,7 @@ static int aw8697_file_mmap(struct file *filp, struct vm_area_struct *vma)
     int ret = 0;
 #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 7, 0)
 	/*only accept PROT_READ, PROT_WRITE and MAP_SHARED from the API of mmap*/
-	vm_flags_t vm_flags = calc_vm_prot_bits(PROT_READ|PROT_WRITE, 0) | calc_vm_flag_bits(MAP_SHARED);
+	vm_flags_t vm_flags = calc_vm_prot_bits(PROT_READ|PROT_WRITE, 0) | calc_vm_flag_bits(vma->vm_file, MAP_SHARED);
 	vm_flags |= current->mm->def_flags | VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC| VM_SHARED | VM_MAYSHARE;
 	if (vma && (pgprot_val(vma->vm_page_prot) != pgprot_val(vm_get_page_prot(vm_flags))))
         return -EPERM;
