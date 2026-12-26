@@ -150,6 +150,10 @@ struct snd_card {
 	int sync_irq;			/* assigned irq, used for PCM sync */
 	wait_queue_head_t remove_sleep;
 
+	bool offline;			/* the DSP behind this card is down */
+	unsigned long offline_change;
+	wait_queue_head_t offline_poll_wait;
+
 	size_t total_pcm_alloc_bytes;	/* total amount of allocated buffers */
 	struct mutex memory_mutex;	/* protection for the above */
 #ifdef CONFIG_SND_DEBUG
@@ -339,6 +343,8 @@ static inline void snd_card_unref(struct snd_card *card)
 {
 	put_device(&card->card_dev);
 }
+
+void snd_card_change_online_state(struct snd_card *card, int online);
 
 DEFINE_FREE(snd_card_unref, struct snd_card *, if (_T) snd_card_unref(_T))
 

@@ -342,6 +342,7 @@ static int snd_card_init(struct snd_card *card, struct device *parent,
 	spin_lock_init(&card->files_lock);
 	INIT_LIST_HEAD(&card->files_list);
 	mutex_init(&card->memory_mutex);
+	init_waitqueue_head(&card->offline_poll_wait);
 #ifdef CONFIG_PM
 	init_waitqueue_head(&card->power_sleep);
 	snd_refcount_init(&card->power_ref);
@@ -1169,6 +1170,23 @@ int snd_card_file_remove(struct snd_card *card, struct file *file)
 	return 0;
 }
 EXPORT_SYMBOL(snd_card_file_remove);
+
+/**
+ * snd_card_change_online_state - tell userspace that a card works or not
+ * @card: Card to mark
+ * @online: whether the card is usable
+ *
+ * Wakes up the readers of the "state" file in the card's proc folder.
+ */
+void snd_card_change_online_state(struct snd_card *card, int online)
+{
+	WRITE_ONCE(card->offline, !online);
+	/* The state must be visible before the change is reported */
+	smp_wmb();
+	xchg(&card->offline_change, 1);
+	wake_up_interruptible(&card->offline_poll_wait);
+}
+EXPORT_SYMBOL(snd_card_change_online_state);
 
 #ifdef CONFIG_PM
 /**
