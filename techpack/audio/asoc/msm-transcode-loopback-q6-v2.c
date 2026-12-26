@@ -194,14 +194,14 @@ static void populate_codec_list(struct msm_transcode_loopback *trans,
 	}
 }
 
-static int msm_transcode_loopback_open(struct snd_compr_stream *cstream)
+static int msm_transcode_loopback_open(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream)
 {
 	int ret = 0;
 	struct snd_compr_runtime *runtime;
 	struct snd_soc_pcm_runtime *rtd;
 	struct msm_transcode_loopback *trans = &transcode_info;
 	struct trans_loopback_pdata *pdata;
-	struct snd_soc_component *component;
 
 	if (cstream == NULL) {
 		pr_err("%s: Invalid substream\n", __func__);
@@ -209,11 +209,6 @@ static int msm_transcode_loopback_open(struct snd_compr_stream *cstream)
 	}
 	runtime = cstream->runtime;
 	rtd = snd_pcm_substream_chip(cstream);
-	component = snd_soc_rtdcom_lookup(rtd, DRV_NAME);
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 
 	pdata = snd_soc_component_get_drvdata(component);
 	pdata->cstream[rtd->dai_link->id] = cstream;
@@ -303,20 +298,15 @@ static void stop_transcoding(struct msm_transcode_loopback *trans)
 	}
 }
 
-static int msm_transcode_loopback_free(struct snd_compr_stream *cstream)
+static int msm_transcode_loopback_free(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
 	struct msm_transcode_loopback *trans = runtime->private_data;
 	struct snd_soc_pcm_runtime *rtd = snd_pcm_substream_chip(cstream);
-	struct snd_soc_component *component;
 	struct trans_loopback_pdata *pdata;
 	int ret = 0;
 
-	component = snd_soc_rtdcom_lookup(rtd, DRV_NAME);
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
-		return -EINVAL;
-	}
 
 	pdata = snd_soc_component_get_drvdata(component);
 
@@ -344,7 +334,8 @@ static int msm_transcode_loopback_free(struct snd_compr_stream *cstream)
 	return ret;
 }
 
-static int msm_transcode_loopback_trigger(struct snd_compr_stream *cstream,
+static int msm_transcode_loopback_trigger(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 					  int cmd)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
@@ -411,7 +402,8 @@ exit:
 	return ret;
 }
 
-static int msm_transcode_loopback_set_params(struct snd_compr_stream *cstream,
+static int msm_transcode_loopback_set_params(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_params *codec_param)
 {
 
@@ -420,7 +412,6 @@ static int msm_transcode_loopback_set_params(struct snd_compr_stream *cstream,
 	struct snd_soc_pcm_runtime *soc_pcm_rx;
 	struct snd_soc_pcm_runtime *soc_pcm_tx;
 	struct snd_soc_pcm_runtime *rtd;
-	struct snd_soc_component *component;
 	struct trans_loopback_pdata *pdata;
 	uint32_t bit_width = 16;
 	int ret = 0;
@@ -442,11 +433,6 @@ static int msm_transcode_loopback_set_params(struct snd_compr_stream *cstream,
 	rtd = snd_pcm_substream_chip(cstream);
 	if (!rtd) {
 		pr_err("%s: rtd is NULL\n", __func__);
-		return -EINVAL;
-	}
-	component = snd_soc_rtdcom_lookup(rtd, DRV_NAME);
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
 		return -EINVAL;
 	}
 	pdata = snd_soc_component_get_drvdata(component);
@@ -582,7 +568,8 @@ exit:
 	return ret;
 }
 
-static int msm_transcode_loopback_get_caps(struct snd_compr_stream *cstream,
+static int msm_transcode_loopback_get_caps(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_caps *arg)
 {
 	struct snd_compr_runtime *runtime;
@@ -605,13 +592,13 @@ static int msm_transcode_loopback_get_caps(struct snd_compr_stream *cstream,
 	return 0;
 }
 
-static int msm_transcode_loopback_set_metadata(struct snd_compr_stream *cstream,
+static int msm_transcode_loopback_set_metadata(struct snd_soc_component *component,
+		struct snd_compr_stream *cstream,
 				struct snd_compr_metadata *metadata)
 {
 	struct snd_soc_pcm_runtime *rtd;
 	struct trans_loopback_pdata *pdata;
 	struct msm_transcode_loopback *prtd = NULL;
-	struct snd_soc_component *component;
 	struct audio_client *ac = NULL;
 
 	if (!metadata || !cstream) {
@@ -622,11 +609,6 @@ static int msm_transcode_loopback_set_metadata(struct snd_compr_stream *cstream,
 	rtd = snd_pcm_substream_chip(cstream);
 	if (!rtd) {
 		pr_err("%s: rtd is NULL\n", __func__);
-		return -EINVAL;
-	}
-	component = snd_soc_rtdcom_lookup(rtd, DRV_NAME);
-	if (!component) {
-		pr_err("%s: component is NULL\n", __func__);
 		return -EINVAL;
 	}
 	pdata = snd_soc_component_get_drvdata(component);
@@ -1585,7 +1567,8 @@ static int msm_transcode_add_volume_control(struct snd_soc_pcm_runtime *rtd)
 	return 0;
 }
 
-static int msm_transcode_loopback_new(struct snd_soc_pcm_runtime *rtd)
+static int msm_transcode_loopback_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	int rc;
 
@@ -1626,7 +1609,7 @@ static int msm_transcode_loopback_new(struct snd_soc_pcm_runtime *rtd)
 	return 0;
 }
 
-static struct snd_compr_ops msm_transcode_loopback_ops = {
+static const struct snd_compress_ops msm_transcode_loopback_ops = {
 	.open			= msm_transcode_loopback_open,
 	.free			= msm_transcode_loopback_free,
 	.trigger		= msm_transcode_loopback_trigger,
@@ -1670,7 +1653,7 @@ static void msm_transcode_loopback_remove(struct snd_soc_component *component)
 static struct snd_soc_component_driver msm_soc_component = {
 	.name		= DRV_NAME,
 	.probe		= msm_transcode_loopback_probe,
-	.compr_ops	= &msm_transcode_loopback_ops,
+	.compress_ops	= &msm_transcode_loopback_ops,
 	.pcm_new	= msm_transcode_loopback_new,
 	.remove		= msm_transcode_loopback_remove,
 };

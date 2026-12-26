@@ -1827,7 +1827,7 @@ static int mute_detect_result_set(struct snd_kcontrol *kcontrol,
 						struct snd_ctl_elem_value *ucontrol)
 {
 	//ktv_afe_reverb_half_demping_ctrl = ucontrol->value.integer.value[0];
-	pr_err("%s : enter: %d\n",__func__, ucontrol->value.integer.value[0]);
+	pr_err("%s : enter: %ld\n",__func__, ucontrol->value.integer.value[0]);
 	return 0;
 }
 
@@ -1860,7 +1860,7 @@ static int auddet_ena_set(struct snd_kcontrol *kcontrol,
 	struct msm_pcm_routing_bdai_data msm_bedai;
 
 	ena_val = ucontrol->value.integer.value[0];
-	pr_info("%s : enter: %d\n",__func__, ucontrol->value.integer.value[0]);
+	pr_info("%s : enter: %ld\n",__func__, ucontrol->value.integer.value[0]);
 
 	for (be_idx = 0; be_idx < MSM_BACKEND_DAI_MAX; be_idx++) {
 		msm_pcm_routing_get_bedai_info(be_idx, &msm_bedai);
@@ -1925,7 +1925,7 @@ static int mute_detect_voice_result_set(struct snd_kcontrol *kcontrol,
 						struct snd_ctl_elem_value *ucontrol)
 {
 	//ktv_afe_reverb_half_demping_ctrl = ucontrol->value.integer.value[0];
-	pr_err("%s : enter: %d\n",__func__, ucontrol->value.integer.value[0]);
+	pr_err("%s : enter: %ld\n",__func__, ucontrol->value.integer.value[0]);
 	return 0;
 }
 
