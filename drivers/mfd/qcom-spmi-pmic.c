@@ -250,13 +250,25 @@ static const struct regmap_config spmi_regmap_config = {
 	.fast_io	= true,
 };
 
+/* For the registers behind the ADSP, where an access has to wait */
+static const struct regmap_config spmi_regmap_can_sleep_config = {
+	.reg_bits	= 16,
+	.val_bits	= 8,
+	.max_register	= 0xffff,
+	.fast_io	= false,
+};
+
 static int pmic_spmi_probe(struct spmi_device *sdev)
 {
 	struct regmap *regmap;
 	struct qcom_spmi_dev *ctx;
 	int ret;
 
-	regmap = devm_regmap_init_spmi_ext(sdev, &spmi_regmap_config);
+	if (of_property_read_bool(sdev->dev.of_node, "qcom,can-sleep"))
+		regmap = devm_regmap_init_spmi_ext(sdev,
+						   &spmi_regmap_can_sleep_config);
+	else
+		regmap = devm_regmap_init_spmi_ext(sdev, &spmi_regmap_config);
 	if (IS_ERR(regmap))
 		return PTR_ERR(regmap);
 
