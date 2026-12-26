@@ -17,8 +17,10 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
+#include <linux/soc/qcom/spmi-pmic-arb.h>
 #include <linux/spmi.h>
 
 /* PMIC Arbiter configuration registers */
@@ -185,6 +187,7 @@ struct spmi_pmic_arb_bus {
  *
  * @rd_base:		on v1 "core", on v2 "observer" register base off DT.
  * @wr_base:		on v1 "core", on v2 "chnls"    register base off DT.
+ * @wr_base_phys:	physical address of the write register base
  * @core:		core register base for v2 and above only (see above)
  * @core_size:		core register base size
  * @apid_map:		on v8, APID mapping table register base
@@ -198,6 +201,7 @@ struct spmi_pmic_arb_bus {
 struct spmi_pmic_arb {
 	void __iomem		*rd_base;
 	void __iomem		*wr_base;
+	phys_addr_t		wr_base_phys;
 	void __iomem		*core;
 	resource_size_t		core_size;
 	void __iomem		*apid_map;
@@ -213,6 +217,8 @@ struct spmi_pmic_arb {
  * struct pmic_arb_ver_ops - version dependent functionality.
  *
  * @ver_str:		version string.
+ * @wr_chnl_size:	size of the registers of one write channel, 0 if the
+ *			channel can not be mapped by its physical address
  * @get_core_resources:	initializes the core, observer and channels
  * @get_bus_resources:	requests per-SPMI bus register resources
  * @init_apid:		finds the apid base and count
@@ -236,6 +242,7 @@ struct spmi_pmic_arb {
  */
 struct pmic_arb_ver_ops {
 	const char *ver_str;
+	u32 wr_chnl_size;
 	int (*get_core_resources)(struct platform_device *pdev, void __iomem *core);
 	int (*get_bus_resources)(struct platform_device *pdev,
 				 struct device_node *node,
@@ -1077,8 +1084,11 @@ static int pmic_arb_get_core_resources_v1(struct platform_device *pdev,
 					  void __iomem *core)
 {
 	struct spmi_pmic_arb *pmic_arb = platform_get_drvdata(pdev);
+	struct resource *res;
 
+	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "core");
 	pmic_arb->wr_base = core;
+	pmic_arb->wr_base_phys = res->start;
 	pmic_arb->rd_base = core;
 
 	pmic_arb->max_periphs = PMIC_ARB_MAX_PERIPHS;
@@ -1199,6 +1209,7 @@ static u16 pmic_arb_find_apid(struct spmi_pmic_arb_bus *bus, u16 ppid)
 static int pmic_arb_get_obsrvr_chnls_v2(struct platform_device *pdev)
 {
 	struct spmi_pmic_arb *pmic_arb = platform_get_drvdata(pdev);
+	struct resource *res;
 
 	pmic_arb->rd_base = devm_platform_ioremap_resource_byname(pdev, "obsrvr");
 	if (IS_ERR(pmic_arb->rd_base))
@@ -1207,6 +1218,9 @@ static int pmic_arb_get_obsrvr_chnls_v2(struct platform_device *pdev)
 	pmic_arb->wr_base = devm_platform_ioremap_resource_byname(pdev, "chnls");
 	if (IS_ERR(pmic_arb->wr_base))
 		return PTR_ERR(pmic_arb->wr_base);
+
+	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "chnls");
+	pmic_arb->wr_base_phys = res->start;
 
 	return 0;
 }
@@ -1812,6 +1826,7 @@ pmic_arb_apid_owner_v8(struct spmi_pmic_arb_bus *bus, u16 n)
 
 static const struct pmic_arb_ver_ops pmic_arb_v1 = {
 	.ver_str		= "v1",
+	.wr_chnl_size		= 0x80,
 	.get_core_resources	= pmic_arb_get_core_resources_v1,
 	.init_apid		= pmic_arb_init_apid_v1,
 	.ppid_to_apid		= pmic_arb_ppid_to_apid_v1,
@@ -1829,6 +1844,7 @@ static const struct pmic_arb_ver_ops pmic_arb_v1 = {
 
 static const struct pmic_arb_ver_ops pmic_arb_v2 = {
 	.ver_str		= "v2",
+	.wr_chnl_size		= 0x1000,
 	.get_core_resources	= pmic_arb_get_core_resources_v2,
 	.init_apid		= pmic_arb_init_apid_v1,
 	.ppid_to_apid		= pmic_arb_ppid_to_apid_v2,
@@ -1846,6 +1862,7 @@ static const struct pmic_arb_ver_ops pmic_arb_v2 = {
 
 static const struct pmic_arb_ver_ops pmic_arb_v3 = {
 	.ver_str		= "v3",
+	.wr_chnl_size		= 0x1000,
 	.get_core_resources	= pmic_arb_get_core_resources_v2,
 	.init_apid		= pmic_arb_init_apid_v1,
 	.ppid_to_apid		= pmic_arb_ppid_to_apid_v2,
@@ -1863,6 +1880,7 @@ static const struct pmic_arb_ver_ops pmic_arb_v3 = {
 
 static const struct pmic_arb_ver_ops pmic_arb_v5 = {
 	.ver_str		= "v5",
+	.wr_chnl_size		= 0x10000,
 	.get_core_resources	= pmic_arb_get_core_resources_v2,
 	.init_apid		= pmic_arb_init_apid_v5,
 	.ppid_to_apid		= pmic_arb_ppid_to_apid_v5,
@@ -2075,6 +2093,73 @@ static void spmi_pmic_arb_deregister_buses(struct spmi_pmic_arb *pmic_arb)
 		irq_domain_remove(bus->domain);
 	}
 }
+
+/**
+ * spmi_pmic_arb_map_address() - returns physical addresses of registers used to
+ *		write to the PMIC peripheral at spmi_address
+ * @dev:		Consumer device pointer
+ * @spmi_address:	20-bit SPMI address of the form: 0xSPPPP
+ *			where S = global PMIC SID and
+ *			PPPP = SPMI address within the slave
+ * @res_out:		Resource struct (allocated by the caller) in which
+ *			physical addresses for the range are passed via start
+ *			and end elements
+ *
+ * Returns: 0 on success or an errno on failure.
+ */
+int spmi_pmic_arb_map_address(const struct device *dev, u32 spmi_address,
+			      struct resource *res_out)
+{
+	struct platform_device *ctrl_pdev;
+	struct spmi_pmic_arb *pmic_arb;
+	struct device_node *ctrl_node;
+	u32 size;
+	int rc;
+
+	if (!dev || !dev->of_node || !res_out)
+		return -EINVAL;
+
+	ctrl_node = of_parse_phandle(dev->of_node, "qcom,pmic-arb", 0);
+	if (!ctrl_node) {
+		dev_err(dev, "no PMIC arbiter in the qcom,pmic-arb property\n");
+		return -ENODEV;
+	}
+
+	ctrl_pdev = of_find_device_by_node(ctrl_node);
+	of_node_put(ctrl_node);
+	if (!ctrl_pdev)
+		return -EPROBE_DEFER;
+
+	/* The buses are ready only after the probe of the arbiter */
+	if (!device_is_bound(&ctrl_pdev->dev)) {
+		rc = -EPROBE_DEFER;
+		goto put_ctrl;
+	}
+
+	/* Only the arbiters with one bus are addressed this way */
+	pmic_arb = platform_get_drvdata(ctrl_pdev);
+	size = pmic_arb->ver_ops->wr_chnl_size;
+	if (!size || pmic_arb->buses_available != 1) {
+		rc = -EOPNOTSUPP;
+		goto put_ctrl;
+	}
+
+	rc = pmic_arb->ver_ops->offset(pmic_arb->buses[0],
+				       (spmi_address >> 16) & 0xF,
+				       spmi_address & 0xFFFF,
+				       PMIC_ARB_CHANNEL_RW);
+	if (rc < 0)
+		goto put_ctrl;
+
+	res_out->start = pmic_arb->wr_base_phys + rc;
+	res_out->end = res_out->start + size - 1;
+	rc = 0;
+
+put_ctrl:
+	put_device(&ctrl_pdev->dev);
+	return rc;
+}
+EXPORT_SYMBOL(spmi_pmic_arb_map_address);
 
 static int spmi_pmic_arb_probe(struct platform_device *pdev)
 {
