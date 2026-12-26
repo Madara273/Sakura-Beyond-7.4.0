@@ -127,3 +127,5 @@ obj-y					+= blink/
 
 # Simatic LED drivers
 obj-y					+= simatic/
+obj-$(CONFIG_LEDS_QTI_FLASH)		+= leds-qti-flash.o
+obj-$(CONFIG_LEDS_QTI_TRI_LED)		+= leds-qti-tri-led.o
