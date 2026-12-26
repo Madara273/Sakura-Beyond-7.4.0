@@ -821,12 +821,18 @@ int snd_soc_new_compress(struct snd_soc_pcm_runtime *rtd)
 	}
 
 	for_each_rtd_components(rtd, i, component) {
-		if (!component->driver->compress_ops ||
-		    !component->driver->compress_ops->copy)
+		const struct snd_compress_ops *ops = component->driver->compress_ops;
+
+		if (!ops)
 			continue;
 
-		compr->ops->copy = snd_soc_component_compr_copy;
-		break;
+		if (ops->copy)
+			compr->ops->copy = snd_soc_component_compr_copy;
+		if (ops->set_next_track_param)
+			compr->ops->set_next_track_param =
+				snd_soc_component_compr_set_next_track_param;
+		if (ops->blocking_drain)
+			compr->ops->blocking_drain = true;
 	}
 
 	ret = snd_compress_new(rtd->card->snd_card, rtd->id, direction,

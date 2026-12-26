@@ -34,6 +34,14 @@ config SND_SOC_COMPRESS
 	bool
 	select SND_COMPRESS_OFFLOAD
 
+config AUDIO_QGKI
+	bool "Audio QGKI support"
+	depends on ARCH_LAHAINA
+	help
+	  Build the parts of the Qualcomm audio drivers that need the vendor
+	  extensions of the sound core: headset detection, voice activation
+	  and compressed offload with blocking drain.
+
 config SND_SOC_TOPOLOGY
 	bool
 	select SND_DYNAMIC_MINORS
