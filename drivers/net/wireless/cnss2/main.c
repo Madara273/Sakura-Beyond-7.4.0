@@ -3444,20 +3444,26 @@ static int cnss_subsys_shutdown(const struct subsys_desc *subsys_desc,
 	return cnss_bus_dev_shutdown(plat_priv);
 }
 
-void cnss_device_crashed(struct device *dev)
+/* The subsystem restart driver shuts the device down, dumps and starts it */
+void cnss_recovery_handler(struct cnss_plat_data *plat_priv)
 {
-	struct cnss_plat_data *plat_priv = cnss_bus_dev_to_plat_priv(dev);
-	struct cnss_subsys_info *subsys_info;
+	struct cnss_subsys_info *subsys_info = &plat_priv->subsys_info;
 
-	if (!plat_priv)
-		return;
-
-	subsys_info = &plat_priv->subsys_info;
 	if (subsys_info->subsys_device) {
 		set_bit(CNSS_DRIVER_RECOVERY, &plat_priv->driver_state);
 		subsys_set_crash_status(subsys_info->subsys_device, true);
 		subsystem_restart_dev(subsys_info->subsys_device);
 	}
+}
+
+void cnss_device_crashed(struct device *dev)
+{
+	struct cnss_plat_data *plat_priv = cnss_bus_dev_to_plat_priv(dev);
+
+	if (!plat_priv)
+		return;
+
+	cnss_recovery_handler(plat_priv);
 }
 EXPORT_SYMBOL(cnss_device_crashed);
 
