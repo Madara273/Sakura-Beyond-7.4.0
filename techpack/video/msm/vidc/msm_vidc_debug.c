@@ -207,7 +207,6 @@ static const struct file_operations debug_level_fops = {
 
 struct dentry *msm_vidc_debugfs_init_drv(void)
 {
-	bool ok = false;
 	struct dentry *dir = NULL;
 
 	msm_vidc_vpp_delay = 0;
@@ -218,37 +217,25 @@ struct dentry *msm_vidc_debugfs_init_drv(void)
 		goto failed_create_dir;
 	}
 
-#define __debugfs_create(__type, __name, __value) ({                          \
-	struct dentry *f = debugfs_create_##__type(__name, 0644,	\
-		dir, __value);                                                \
-	if (IS_ERR_OR_NULL(f)) {                                              \
-		d_vpr_e("Failed creating debugfs file '%pd/%s'\n",  \
-			dir, __name);                                         \
-		f = NULL;                                                     \
-	}                                                                     \
-	f;                                                                    \
-})
+#define __debugfs_create(__type, __name, __value) \
+	debugfs_create_##__type(__name, 0644, dir, __value)
 
-	ok =
-	__debugfs_create(u32, "fw_debug_mode", &msm_vidc_fw_debug_mode) &&
-	__debugfs_create(bool, "fw_coverage", &msm_vidc_fw_coverage) &&
+	__debugfs_create(u32, "fw_debug_mode", &msm_vidc_fw_debug_mode);
+	__debugfs_create(bool, "fw_coverage", &msm_vidc_fw_coverage);
 	__debugfs_create(bool, "disable_thermal_mitigation",
-			&msm_vidc_thermal_mitigation_disabled) &&
+			&msm_vidc_thermal_mitigation_disabled);
 	__debugfs_create(u32, "core_clock_voting",
-			&msm_vidc_clock_voting) &&
+			&msm_vidc_clock_voting);
 	__debugfs_create(bool, "disable_video_syscache",
-			&msm_vidc_syscache_disable) &&
-	__debugfs_create(bool, "cvp_usage", &msm_vidc_cvp_usage) &&
+			&msm_vidc_syscache_disable);
+	__debugfs_create(bool, "cvp_usage", &msm_vidc_cvp_usage);
 	__debugfs_create(bool, "lossless_encoding",
-			&msm_vidc_lossless_encode) &&
+			&msm_vidc_lossless_encode);
 	__debugfs_create(u32, "disable_err_recovery",
-			&msm_vidc_err_recovery_disable) &&
+			&msm_vidc_err_recovery_disable);
 	__debugfs_create(u32, "vpp_delay", &msm_vidc_vpp_delay);
 
 #undef __debugfs_create
-
-	if (!ok)
-		goto failed_create_dir;
 
 	return dir;
 
@@ -426,7 +413,8 @@ static ssize_t inst_info_read(struct file *file, char __user *buf,
 		}
 
 		cur += write_str(cur, end - cur, "count: %u\n",
-				inst->bufq[i].vb2_bufq.num_buffers);
+				vb2_get_num_buffers(
+					&inst->bufq[i].vb2_bufq));
 
 		for (j = 0; j < f->fmt.pix_mp.num_planes; j++)
 			cur += write_str(cur, end - cur,
@@ -685,10 +673,6 @@ inline void update_log_ctxt(u32 sid, u32 session_type, u32 fourcc)
 }
 
 /* Mock all the missing parts for successful compilation starts here */
-void do_gettimeofday(struct timeval *__ddl_tv)
-{
-}
-
 #ifndef CONFIG_VIDEOBUF2_CORE
 void vb2_queue_release(struct vb2_queue *q)
 {
