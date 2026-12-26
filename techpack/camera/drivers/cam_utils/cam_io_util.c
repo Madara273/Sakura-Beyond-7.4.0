@@ -7,6 +7,7 @@
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/err.h>
+#include <linux/msm_rtb.h>
 #include "cam_io_util.h"
 #include "cam_debug_util.h"
 

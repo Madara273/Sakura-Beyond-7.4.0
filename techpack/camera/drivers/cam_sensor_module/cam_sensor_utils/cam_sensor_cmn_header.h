@@ -15,6 +15,7 @@
 #include <linux/list.h>
 #include <media/cam_sensor.h>
 #include <media/cam_req_mgr.h>
+#include "cam_gpio.h"
 
 #define MAX_POWER_CONFIG    12
 
