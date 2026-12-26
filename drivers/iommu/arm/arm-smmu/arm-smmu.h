@@ -26,6 +26,7 @@
 /* Configuration registers */
 #define ARM_SMMU_GR0_sCR0		0x0
 #define ARM_SMMU_sCR0_VMID16EN		BIT(31)
+#define ARM_SMMU_sCR0_SHCFG		GENMASK(23, 22)
 #define ARM_SMMU_sCR0_BSU		GENMASK(15, 14)
 #define ARM_SMMU_sCR0_FB		BIT(13)
 #define ARM_SMMU_sCR0_PTM		BIT(12)
@@ -104,6 +105,7 @@
 
 #define ARM_SMMU_GR0_S2CR(n)		(0xc00 + ((n) << 2))
 #define ARM_SMMU_S2CR_PRIVCFG		GENMASK(25, 24)
+#define ARM_SMMU_S2CR_SHCFG		GENMASK(9, 8)
 enum arm_smmu_s2cr_privcfg {
 	S2CR_PRIVCFG_DEFAULT,
 	S2CR_PRIVCFG_DIPAN,
@@ -143,6 +145,16 @@ enum arm_smmu_cbar_type {
 #define ARM_SMMU_CBA2R_VA64		BIT(0)
 
 #define ARM_SMMU_CB_SCTLR		0x0
+#define ARM_SMMU_SCTLR_WACFG		GENMASK(27, 26)
+#define ARM_SMMU_SCTLR_WACFG_WA		0x2
+#define ARM_SMMU_SCTLR_RACFG		GENMASK(25, 24)
+#define ARM_SMMU_SCTLR_RACFG_RA		0x2
+#define ARM_SMMU_SCTLR_SHCFG		GENMASK(23, 22)
+#define ARM_SMMU_SCTLR_SHCFG_OSH	0x1
+#define ARM_SMMU_SCTLR_SHCFG_NSH	0x3
+#define ARM_SMMU_SCTLR_MTCFG		BIT(20)
+#define ARM_SMMU_SCTLR_MEM_ATTR		GENMASK(19, 16)
+#define ARM_SMMU_SCTLR_MEM_ATTR_OISH_WB_CACHE	0xf
 #define ARM_SMMU_SCTLR_S1_ASIDPNE	BIT(12)
 #define ARM_SMMU_SCTLR_CFCFG		BIT(7)
 #define ARM_SMMU_SCTLR_HUPCF		BIT(8)
@@ -277,6 +289,8 @@ struct arm_smmu_s2cr {
 	enum arm_smmu_s2cr_type		type;
 	enum arm_smmu_s2cr_privcfg	privcfg;
 	u8				cbndx;
+	/* Set up by the firmware, not claimed by a device yet */
+	bool				cb_handoff;
 };
 
 struct arm_smmu_smr {
@@ -308,6 +322,14 @@ struct arm_smmu_device {
 #define ARM_SMMU_FEAT_FMT_AARCH32_S	(1 << 11)
 #define ARM_SMMU_FEAT_EXIDS		(1 << 12)
 	u32				features;
+
+#define ARM_SMMU_OPT_SKIP_INIT		(1 << 0)
+#define ARM_SMMU_OPT_3LVL_TABLES	(1 << 1)
+#define ARM_SMMU_OPT_SPLIT_TABLES	(1 << 2)
+	u32				options;
+
+	/* Only set if the SMMU has to be powered on for register accesses */
+	struct arm_smmu_power_resources	*pwr;
 
 	enum arm_smmu_arch_version	version;
 	enum arm_smmu_implementation	model;
@@ -375,6 +397,18 @@ enum arm_smmu_domain_stage {
 	ARM_SMMU_DOMAIN_NESTED,
 };
 
+/* State of the vendor interfaces, see drivers/iommu/arm-smmu-qcom.c */
+struct arm_smmu_qti_domain {
+	DECLARE_BITMAP(attributes, DOMAIN_ATTR_EXTENDED_MAX);
+	const struct iommu_flush_ops	*flush_ops;
+	struct io_pgtable_ops		*ttbr1_ops;
+	u64				ttbr0;
+	u32				procid;
+	int				secure_vmid; /* 0 is unused */
+	bool				coherent_walk;
+	bool				coherent_dev;
+};
+
 struct arm_smmu_domain {
 	struct arm_smmu_device		*smmu;
 	struct io_pgtable_ops		*pgtbl_ops;
@@ -384,6 +418,7 @@ struct arm_smmu_domain {
 	enum arm_smmu_domain_stage	stage;
 	struct mutex			init_mutex; /* Protects smmu pointer */
 	spinlock_t			cb_lock; /* Serialises ATS1* ops and TLB syncs */
+	struct arm_smmu_qti_domain	qti;
 	struct iommu_domain		domain;
 };
 
@@ -455,6 +490,13 @@ struct arm_smmu_impl {
 	void (*write_s2cr)(struct arm_smmu_device *smmu, int idx);
 	void (*write_sctlr)(struct arm_smmu_device *smmu, int idx, u32 reg);
 	void (*probe_finalize)(struct arm_smmu_device *smmu, struct device *dev);
+	/* Called before the registers of the context bank are written */
+	int (*init_context_bank)(struct arm_smmu_domain *smmu_domain,
+				 struct io_pgtable_cfg *cfg, struct device *dev);
+	/* Returns true if the domain had no context bank of its own */
+	bool (*free_context)(struct arm_smmu_domain *smmu_domain);
+	/* Returns NULL if the group is up to the core driver */
+	struct iommu_group *(*device_group)(struct device *dev);
 };
 
 #define INVALID_SMENDX			-1
@@ -540,12 +582,40 @@ struct arm_smmu_device *arm_smmu_impl_init(struct arm_smmu_device *smmu);
 struct arm_smmu_device *nvidia_smmu_impl_init(struct arm_smmu_device *smmu);
 struct arm_smmu_device *qcom_smmu_impl_init(struct arm_smmu_device *smmu);
 
+#ifdef CONFIG_QTI_IOMMU_SUPPORT
+struct arm_smmu_device *qsmmuv500_impl_init(struct arm_smmu_device *smmu);
+int arm_smmu_power_on(struct arm_smmu_device *smmu);
+void arm_smmu_power_off(struct arm_smmu_device *smmu);
+/* Drops the vote that is held while the SMMU is probed */
+void arm_smmu_probe_power_off(struct arm_smmu_device *smmu);
+#else
+static inline struct arm_smmu_device *
+qsmmuv500_impl_init(struct arm_smmu_device *smmu)
+{
+	return smmu;
+}
+
+static inline int arm_smmu_power_on(struct arm_smmu_device *smmu)
+{
+	return 0;
+}
+
+static inline void arm_smmu_power_off(struct arm_smmu_device *smmu)
+{
+}
+
+static inline void arm_smmu_probe_power_off(struct arm_smmu_device *smmu)
+{
+}
+#endif
+
 int __init arm_smmu_impl_module_init(void);
 void __exit arm_smmu_impl_module_exit(void);
 int __init qcom_smmu_module_init(void);
 void __exit qcom_smmu_module_exit(void);
 
 void arm_smmu_write_context_bank(struct arm_smmu_device *smmu, int idx);
+irqreturn_t arm_smmu_global_fault(int irq, void *dev);
 int arm_mmu500_reset(struct arm_smmu_device *smmu);
 
 struct arm_smmu_context_fault_info {

@@ -71,6 +71,9 @@ static bool using_legacy_binding, using_generic_binding;
 
 static inline int arm_smmu_rpm_get(struct arm_smmu_device *smmu)
 {
+	if (smmu->pwr)
+		return arm_smmu_power_on(smmu);
+
 	if (pm_runtime_enabled(smmu->dev))
 		return pm_runtime_resume_and_get(smmu->dev);
 
@@ -79,6 +82,11 @@ static inline int arm_smmu_rpm_get(struct arm_smmu_device *smmu)
 
 static inline void arm_smmu_rpm_put(struct arm_smmu_device *smmu)
 {
+	if (smmu->pwr) {
+		arm_smmu_power_off(smmu);
+		return;
+	}
+
 	if (pm_runtime_enabled(smmu->dev)) {
 		pm_runtime_mark_last_busy(smmu->dev);
 		__pm_runtime_put_autosuspend(smmu->dev);
@@ -297,7 +305,8 @@ static void arm_smmu_tlb_inv_range_s1(unsigned long iova, size_t size,
 			iova += granule;
 		} while (size -= granule);
 	} else {
-		iova >>= 12;
+		/* A sign-extended address must not get into the ASID */
+		iova = FIELD_GET(GENMASK_ULL(55, 12), iova);
 		iova |= (u64)cfg->asid << 48;
 		do {
 			arm_smmu_cb_writeq(smmu, idx, reg, iova);
@@ -483,7 +492,7 @@ static irqreturn_t arm_smmu_context_fault(int irq, void *dev)
 	return IRQ_HANDLED;
 }
 
-static irqreturn_t arm_smmu_global_fault(int irq, void *dev)
+irqreturn_t arm_smmu_global_fault(int irq, void *dev)
 {
 	u32 gfsr, gfsynr0, gfsynr1, gfsynr2;
 	struct arm_smmu_device *smmu = dev;
@@ -842,6 +851,14 @@ static int arm_smmu_init_domain_context(struct arm_smmu_domain *smmu_domain,
 
 	/* Initialise the context bank with our page table cfg */
 	arm_smmu_init_context_bank(smmu_domain, &pgtbl_cfg);
+	if (smmu->impl && smmu->impl->init_context_bank) {
+		ret = smmu->impl->init_context_bank(smmu_domain, &pgtbl_cfg, dev);
+		if (ret) {
+			smmu->cbs[cfg->cbndx].cfg = NULL;
+			free_io_pgtable_ops(pgtbl_ops);
+			goto out_clear_smmu;
+		}
+	}
 	arm_smmu_write_context_bank(smmu, cfg->cbndx);
 
 	/*
@@ -891,6 +908,10 @@ static void arm_smmu_destroy_domain_context(struct arm_smmu_domain *smmu_domain)
 	if (!smmu)
 		return;
 
+	if (smmu->impl && smmu->impl->free_context &&
+	    smmu->impl->free_context(smmu_domain))
+		return;
+
 	ret = arm_smmu_rpm_get(smmu);
 	if (ret < 0)
 		return;
@@ -907,6 +928,7 @@ static void arm_smmu_destroy_domain_context(struct arm_smmu_domain *smmu_domain)
 		devm_free_irq(smmu->dev, irq, smmu_domain);
 	}
 
+	free_io_pgtable_ops(smmu_domain->qti.ttbr1_ops);
 	free_io_pgtable_ops(smmu_domain->pgtbl_ops);
 	__arm_smmu_free_bitmap(smmu->context_map, cfg->cbndx);
 
@@ -1263,16 +1285,33 @@ static struct iommu_domain arm_smmu_blocked_domain = {
 	.ops = &arm_smmu_blocked_ops,
 };
 
+/* The upper half of the address space can have a page table of its own */
+static struct io_pgtable_ops *arm_smmu_iova_to_ops(struct iommu_domain *domain,
+						   unsigned long iova)
+{
+	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
+
+	if (smmu_domain->qti.ttbr1_ops && (long)iova < 0)
+		return smmu_domain->qti.ttbr1_ops;
+
+	return smmu_domain->pgtbl_ops;
+}
+
 static int arm_smmu_map_pages(struct iommu_domain *domain, unsigned long iova,
 			      phys_addr_t paddr, size_t pgsize, size_t pgcount,
 			      int prot, gfp_t gfp, size_t *mapped)
 {
-	struct io_pgtable_ops *ops = to_smmu_domain(domain)->pgtbl_ops;
+	struct io_pgtable_ops *ops = arm_smmu_iova_to_ops(domain, iova);
 	struct arm_smmu_device *smmu = to_smmu_domain(domain)->smmu;
 	int ret;
 
 	if (!ops)
 		return -ENODEV;
+
+	/* A TLB flush, the only register access, takes care of its power */
+	if (smmu->pwr)
+		return ops->map_pages(ops, iova, paddr, pgsize, pgcount, prot,
+				      gfp, mapped);
 
 	arm_smmu_rpm_get(smmu);
 	ret = ops->map_pages(ops, iova, paddr, pgsize, pgcount, prot, gfp, mapped);
@@ -1285,7 +1324,7 @@ static size_t arm_smmu_unmap_pages(struct iommu_domain *domain, unsigned long io
 				   size_t pgsize, size_t pgcount,
 				   struct iommu_iotlb_gather *iotlb_gather)
 {
-	struct io_pgtable_ops *ops = to_smmu_domain(domain)->pgtbl_ops;
+	struct io_pgtable_ops *ops = arm_smmu_iova_to_ops(domain, iova);
 	struct arm_smmu_device *smmu = to_smmu_domain(domain)->smmu;
 	size_t ret;
 
@@ -1294,6 +1333,9 @@ static size_t arm_smmu_unmap_pages(struct iommu_domain *domain, unsigned long io
 
 	arm_smmu_rpm_get(smmu);
 	ret = ops->unmap_pages(ops, iova, pgsize, pgcount, iotlb_gather);
+	/* Finish the invalidation before the power goes away */
+	if (smmu->pwr)
+		arm_smmu_tlb_sync_context(to_smmu_domain(domain));
 	arm_smmu_rpm_put(smmu);
 
 	return ret;
@@ -1317,7 +1359,8 @@ static void arm_smmu_iotlb_sync(struct iommu_domain *domain,
 	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
 	struct arm_smmu_device *smmu = smmu_domain->smmu;
 
-	if (!smmu)
+	/* With pwr the unmap has done it already */
+	if (!smmu || smmu->pwr)
 		return;
 
 	arm_smmu_rpm_get(smmu);
@@ -1385,7 +1428,7 @@ static phys_addr_t arm_smmu_iova_to_phys(struct iommu_domain *domain,
 					dma_addr_t iova)
 {
 	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
-	struct io_pgtable_ops *ops = smmu_domain->pgtbl_ops;
+	struct io_pgtable_ops *ops = arm_smmu_iova_to_ops(domain, iova);
 
 	if (!ops)
 		return 0;
@@ -1552,7 +1595,12 @@ static struct iommu_group *arm_smmu_device_group(struct device *dev)
 		return iommu_group_ref_get(group);
 	}
 
-	if (dev_is_pci(dev))
+	if (smmu->impl && smmu->impl->device_group)
+		group = smmu->impl->device_group(dev);
+
+	if (group)
+		;
+	else if (dev_is_pci(dev))
 		group = pci_device_group(dev);
 	else if (dev_is_fsl_mc(dev))
 		group = fsl_mc_device_group(dev);
@@ -1668,6 +1716,9 @@ static void arm_smmu_device_reset(struct arm_smmu_device *smmu)
 	 * Reset stream mapping groups: Initial values mark all SMRn as
 	 * invalid and all S2CRn as bypass unless overridden.
 	 */
+	if (smmu->options & ARM_SMMU_OPT_SKIP_INIT)
+		goto skip_init;
+
 	for (i = 0; i < smmu->num_mapping_groups; ++i)
 		arm_smmu_write_sme(smmu, i);
 
@@ -1677,6 +1728,7 @@ static void arm_smmu_device_reset(struct arm_smmu_device *smmu)
 		arm_smmu_cb_write(smmu, i, ARM_SMMU_CB_FSR, ARM_SMMU_CB_FSR_FAULT);
 	}
 
+skip_init:
 	/* Invalidate the TLB, just in case */
 	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_TLBIALLH, QCOM_DUMMY_VAL);
 	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_TLBIALLNSNH, QCOM_DUMMY_VAL);
@@ -1702,6 +1754,10 @@ static void arm_smmu_device_reset(struct arm_smmu_device *smmu)
 
 	/* Don't upgrade barriers */
 	reg &= ~(ARM_SMMU_sCR0_BSU);
+
+	/* Force bypass transaction to be Non-Shareable & not io-coherent */
+	if (smmu->options & ARM_SMMU_OPT_SKIP_INIT)
+		reg |= ARM_SMMU_sCR0_SHCFG;
 
 	if (smmu->features & ARM_SMMU_FEAT_VMID16)
 		reg |= ARM_SMMU_sCR0_VMID16EN;
@@ -1960,6 +2016,7 @@ static const struct of_device_id arm_smmu_of_match[] = {
 	{ .compatible = "cavium,smmu-v2", .data = &cavium_smmuv2 },
 	{ .compatible = "nvidia,smmu-500", .data = &arm_mmu500 },
 	{ .compatible = "qcom,smmu-v2", .data = &qcom_smmuv2 },
+	{ .compatible = "qcom,qsmmu-v500", .data = &arm_mmu500 },
 	{ },
 };
 MODULE_DEVICE_TABLE(of, arm_smmu_of_match);
@@ -2175,7 +2232,8 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
 		smmu->irqs[i] = irq;
 	}
 
-	err = devm_clk_bulk_get_all(dev, &smmu->clks);
+	/* The vendor code looks after the clocks itself */
+	err = smmu->pwr ? 0 : devm_clk_bulk_get_all(dev, &smmu->clks);
 	if (err < 0) {
 		dev_err(dev, "failed to get clocks %d\n", err);
 		return err;
@@ -2213,16 +2271,27 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
 		if (irq < 0)
 			return irq;
 
-		err = devm_request_irq(dev, irq, global_fault, IRQF_SHARED,
-				       "arm-smmu global fault", smmu);
+		if (smmu->pwr)
+			err = devm_request_threaded_irq(dev, irq, NULL,
+							global_fault,
+							IRQF_ONESHOT | IRQF_SHARED,
+							"arm-smmu global fault",
+							smmu);
+		else
+			err = devm_request_irq(dev, irq, global_fault, IRQF_SHARED,
+					       "arm-smmu global fault", smmu);
 		if (err)
 			return err;
 	}
 
 	platform_set_drvdata(pdev, smmu);
 
-	/* Check for RMRs and install bypass SMRs if any */
-	arm_smmu_rmr_install_bypass_smr(smmu);
+	/*
+	 * Check for RMRs and install bypass SMRs if any. This would turn off
+	 * the translations that the firmware has set up.
+	 */
+	if (!(smmu->options & ARM_SMMU_OPT_SKIP_INIT))
+		arm_smmu_rmr_install_bypass_smr(smmu);
 
 	arm_smmu_device_reset(smmu);
 	arm_smmu_test_smr_masks(smmu);
@@ -2251,12 +2320,22 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
 		arm_smmu_rpm_use_autosuspend(smmu);
 	}
 
+	if (smmu->pwr)
+		arm_smmu_probe_power_off(smmu);
+
 	return 0;
 }
 
 static void arm_smmu_device_shutdown(struct platform_device *pdev)
 {
 	struct arm_smmu_device *smmu = platform_get_drvdata(pdev);
+
+	/*
+	 * Remote processors use this SMMU until the very end. With clients
+	 * disabled their IOVAs would go out as physical addresses.
+	 */
+	if (smmu->options & ARM_SMMU_OPT_SKIP_INIT)
+		return;
 
 	if (!bitmap_empty(smmu->context_map, ARM_SMMU_MAX_CBS))
 		dev_notice(&pdev->dev, "disabling translation\n");
@@ -2293,7 +2372,16 @@ static int __maybe_unused arm_smmu_runtime_resume(struct device *dev)
 	if (ret)
 		return ret;
 
+	if (smmu->pwr) {
+		ret = arm_smmu_power_on(smmu);
+		if (ret)
+			return ret;
+	}
+
 	arm_smmu_device_reset(smmu);
+
+	if (smmu->pwr)
+		arm_smmu_power_off(smmu);
 
 	return 0;
 }
