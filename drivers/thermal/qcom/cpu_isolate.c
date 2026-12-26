@@ -10,6 +10,7 @@
 #include <linux/cpu.h>
 #include <linux/of_device.h>
 #include <linux/suspend.h>
+#include <linux/platform_device.h>
 
 #define CPU_ISOLATE_LEVEL 1
 

@@ -8,6 +8,7 @@
 #include <linux/slab.h>
 #include <linux/cpu.h>
 #include <linux/of_device.h>
+#include <linux/platform_device.h>
 
 #define CPU_HOTPLUG_LEVEL 1
 

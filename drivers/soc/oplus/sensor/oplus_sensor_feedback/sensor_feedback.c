@@ -217,7 +217,7 @@ static int find_event_id(int16_t event_id)
 	return ret;
 }
 
-static struct timespec oplus_current_kernel_time(void) {
+static struct timespec64 oplus_current_kernel_time(void) {
 	struct timespec64 ts64;
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0))
         ts64 = current_kernel_time64();
@@ -295,7 +295,7 @@ static void subsystem_desc_init(struct subsystem_desc *subsystem_desc) {
 static void read_subsystem_sleep_time(struct subsystem_desc *subsystem_desc, int status) {
 	int index = 0;
 	int ret = 0;
-	struct timespec now_time;
+	struct timespec64 now_time;
 	if (status == 1) {
 		for (index = 0; index < SUBSYS_COUNTS; index++) {
 			ret = oplus_subsystem_sleeptime(subsystem_desc[index].subsys_name,
@@ -838,7 +838,7 @@ static int sensor_fb_notifier(struct notifier_block *nb,
 	int blank;
 	struct fb_event *evdata = data;
 	struct sensor_fb_cxt *sns_cxt = container_of(nb, struct sensor_fb_cxt, fb_notif);
-	struct timespec now_time;
+	struct timespec64 now_time;
 
 	if (evdata && evdata->data) {
 		//if(event == FB_EARLY_EVENT_BLANK || event == FB_EVENT_BLANK)

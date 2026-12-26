@@ -27,6 +27,8 @@
 #include <linux/delay.h>
 #include <linux/workqueue.h>
 #include <linux/jiffies.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/oem_qmi_client.h>
 
 
 #define GPIO_DEVICE_NAME "oplus-gpio"

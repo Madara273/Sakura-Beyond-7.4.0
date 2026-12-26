@@ -44,6 +44,7 @@
 #include <net/genetlink.h>
 #include <linux/time64.h>
 #include <linux/random.h>
+#include <linux/sakura_compat.h>
 
 #include "oplus_fb_guard_netlink.h"
 

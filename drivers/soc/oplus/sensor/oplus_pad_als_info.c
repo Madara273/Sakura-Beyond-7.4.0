@@ -16,6 +16,7 @@
 #include <linux/syscalls.h>
 #include <linux/unistd.h>
 #include <linux/version.h>
+#include <linux/sakura_compat.h>
 
 #define PAD_ALS_NODE_LEN 32
 

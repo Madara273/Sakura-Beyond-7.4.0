@@ -49,6 +49,7 @@
 #include <linux/regulator/driver.h>
 #include <linux/regulator/machine.h>
 #include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 #include "cs_press_f61.h"
 
 #define CS_LOG(a, arg...)  pr_err("[cs_press]: " a, ##arg)

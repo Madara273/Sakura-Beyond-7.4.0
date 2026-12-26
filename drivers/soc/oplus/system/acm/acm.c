@@ -1080,8 +1080,8 @@ int acm_search(struct dentry *dentry, int file_type, int op)
 	char *pkgname = NULL;
 	uid_t taskuid = 0;
 	/*
-	struct timespec __maybe_unused start;
-	struct timespec __maybe_unused end;
+	struct timespec64 __maybe_unused start;
+	struct timespec64 __maybe_unused end;
 
 	getrawmonotonic(&start);
 	*/
@@ -1162,8 +1162,8 @@ static int acm_search2(struct dentry *dentry, struct dentry *dentry2,
 	char *pkgname = NULL;
 	uid_t taskuid = 0;
 	/*
-	struct timespec __maybe_unused start;
-	struct timespec __maybe_unused end;
+	struct timespec64 __maybe_unused start;
+	struct timespec64 __maybe_unused end;
 
 	getrawmonotonic(&start);
 	*/
@@ -1519,8 +1519,8 @@ static int acm_logging_loop(void *data)
 {
 	struct list_head list = LIST_HEAD_INIT(list);
 	/*
-	struct timespec __maybe_unused start;
-	struct timespec __maybe_unused end;
+	struct timespec64 __maybe_unused start;
+	struct timespec64 __maybe_unused end;
 	*/
 
 	while (!kthread_should_stop()) {
@@ -1589,8 +1589,8 @@ static void upload_data_to_fwk(void)
 	int err = 0;
 	struct acm_lnode *node = NULL;
 	/*
-	struct timespec __maybe_unused start;
-	struct timespec __maybe_unused end;
+	struct timespec64 __maybe_unused start;
+	struct timespec64 __maybe_unused end;
 	*/
 
 	while (1) {

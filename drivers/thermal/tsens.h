@@ -235,7 +235,7 @@ struct tsens_device {
 	struct work_struct		therm_fwk_notify;
 	bool				tsens_reinit_wa;
 	int                             tsens_reinit_cnt;
-	struct tsens_sensor             sensor[0];
+	struct tsens_sensor             sensor[];
 };
 
 extern const struct tsens_data data_tsens2xxx, data_tsens23xx, data_tsens24xx,
