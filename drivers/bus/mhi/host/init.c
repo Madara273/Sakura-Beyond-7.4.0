@@ -602,6 +602,8 @@ int mhi_init_mmio(struct mhi_controller *mhi_cntrl)
 		return ret;
 	}
 
+	mhi_misc_init_mmio(mhi_cntrl);
+
 	return 0;
 }
 
@@ -745,6 +747,9 @@ static int parse_ev_cfg(struct mhi_controller *mhi_cntrl,
 			break;
 		case MHI_ER_CTRL:
 			mhi_event->process_event = mhi_process_ctrl_ev_ring;
+			break;
+		case MHI_ER_BW_SCALE:
+			mhi_event->process_event = mhi_process_bw_scale_ev_ring;
 			break;
 		default:
 			dev_err(dev, "Event Ring type not supported\n");
@@ -1002,9 +1007,13 @@ int mhi_register_controller(struct mhi_controller *mhi_cntrl,
 		goto err_destroy_wq;
 	}
 
-	ret = mhi_init_irq_setup(mhi_cntrl);
+	ret = mhi_misc_register(mhi_cntrl);
 	if (ret)
 		goto err_ida_free;
+
+	ret = mhi_init_irq_setup(mhi_cntrl);
+	if (ret)
+		goto err_misc_unregister;
 
 	/* Register controller with MHI bus */
 	mhi_dev = mhi_alloc_device(mhi_cntrl);
@@ -1044,6 +1053,8 @@ err_release_dev:
 	put_device(&mhi_dev->dev);
 error_setup_irq:
 	mhi_deinit_free_irq(mhi_cntrl);
+err_misc_unregister:
+	mhi_misc_unregister(mhi_cntrl);
 err_ida_free:
 	ida_free(&mhi_controller_ida, mhi_cntrl->index);
 err_destroy_wq:
@@ -1071,6 +1082,7 @@ void mhi_unregister_controller(struct mhi_controller *mhi_cntrl)
 		sysfs_remove_file(&mhi_dev->dev.kobj, &dev_attr_trigger_edl.attr);
 
 	destroy_workqueue(mhi_cntrl->hiprio_wq);
+	mhi_misc_unregister(mhi_cntrl);
 	kfree(mhi_cntrl->mhi_cmd);
 	kfree(mhi_cntrl->mhi_event);
 

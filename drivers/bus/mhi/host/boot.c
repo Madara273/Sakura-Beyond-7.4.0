@@ -522,6 +522,11 @@ void mhi_fw_load_handler(struct mhi_controller *mhi_cntrl)
 	}
 
 	ret = request_firmware(&firmware, fw_name, dev);
+	if (ret && mhi_cntrl->ee != MHI_EE_EDL && mhi_cntrl->fallback_fw_image) {
+		ret = request_firmware(&firmware, mhi_cntrl->fallback_fw_image, dev);
+		if (!ret)
+			mhi_cntrl->status_cb(mhi_cntrl, MHI_CB_FALLBACK_IMG);
+	}
 	if (ret) {
 		dev_err(dev, "Error loading firmware: %d\n", ret);
 		goto error_fw_load;

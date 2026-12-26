@@ -420,4 +420,33 @@ void mhi_unmap_single_no_bb(struct mhi_controller *mhi_cntrl,
 void mhi_unmap_single_use_bb(struct mhi_controller *mhi_cntrl,
 			     struct mhi_buf_info *buf_info);
 
+/* Features of misc.c */
+int mhi_process_bw_scale_ev_ring(struct mhi_controller *mhi_cntrl,
+				 struct mhi_event *mhi_event, u32 event_quota);
+#ifdef CONFIG_MHI_BUS_MISC
+int mhi_misc_register(struct mhi_controller *mhi_cntrl);
+void mhi_misc_unregister(struct mhi_controller *mhi_cntrl);
+void mhi_misc_init_mmio(struct mhi_controller *mhi_cntrl);
+void mhi_misc_m0(struct mhi_controller *mhi_cntrl);
+void mhi_misc_disable(struct mhi_controller *mhi_cntrl);
+void mhi_misc_bw_request(struct mhi_controller *mhi_cntrl,
+			 struct mhi_ring_element *tre);
+bool mhi_resume_in_rddm(struct mhi_controller *mhi_cntrl);
+#else
+static inline int mhi_misc_register(struct mhi_controller *mhi_cntrl)
+{
+	return 0;
+}
+static inline void mhi_misc_unregister(struct mhi_controller *mhi_cntrl) { }
+static inline void mhi_misc_init_mmio(struct mhi_controller *mhi_cntrl) { }
+static inline void mhi_misc_m0(struct mhi_controller *mhi_cntrl) { }
+static inline void mhi_misc_disable(struct mhi_controller *mhi_cntrl) { }
+static inline void mhi_misc_bw_request(struct mhi_controller *mhi_cntrl,
+				       struct mhi_ring_element *tre) { }
+static inline bool mhi_resume_in_rddm(struct mhi_controller *mhi_cntrl)
+{
+	return false;
+}
+#endif
+
 #endif /* _MHI_INT_H */
