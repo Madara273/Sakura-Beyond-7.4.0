@@ -993,6 +993,18 @@ static int snd_compress_wait_for_drain(struct snd_compr_stream *stream)
 	return ret;
 }
 
+/* Pause, resume and stop must be able to interrupt the drain */
+static int snd_compr_blocking_drain(struct snd_compr_stream *stream, int cmd)
+{
+	int retval;
+
+	mutex_unlock(&stream->device->lock);
+	retval = stream->ops->trigger(stream, cmd);
+	mutex_lock(&stream->device->lock);
+
+	return retval;
+}
+
 static int snd_compr_drain(struct snd_compr_stream *stream)
 {
 	snd_pcm_state_t state;
@@ -1008,6 +1020,14 @@ static int snd_compr_drain(struct snd_compr_stream *stream)
 		return -EPIPE;
 	default:
 		break;
+	}
+
+	if (stream->ops->blocking_drain) {
+		retval = snd_compr_blocking_drain(stream, SND_COMPR_TRIGGER_DRAIN);
+		if (!retval)
+			stream->runtime->state = SNDRV_PCM_STATE_DRAINING;
+		wake_up(&stream->runtime->sleep);
+		return retval;
 	}
 
 	/*
@@ -1057,6 +1077,26 @@ static int snd_compr_next_track(struct snd_compr_stream *stream)
 	return 0;
 }
 
+static int snd_compr_set_next_track_param(struct snd_compr_stream *stream,
+					  unsigned long arg)
+{
+	union snd_codec_options codec_options;
+
+	if (!stream->ops->set_next_track_param)
+		return -ENOTTY;
+
+	/* set next track params when stream is running or has been setup */
+	if (stream->runtime->state != SNDRV_PCM_STATE_SETUP &&
+	    stream->runtime->state != SNDRV_PCM_STATE_RUNNING)
+		return -EPERM;
+
+	if (copy_from_user(&codec_options, (void __user *)arg,
+			   sizeof(codec_options)))
+		return -EFAULT;
+
+	return stream->ops->set_next_track_param(stream, &codec_options);
+}
+
 static int snd_compr_partial_drain(struct snd_compr_stream *stream)
 {
 	snd_pcm_state_t state;
@@ -1081,6 +1121,14 @@ static int snd_compr_partial_drain(struct snd_compr_stream *stream)
 	/* stream can be drained only when next track has been signalled */
 	if (stream->next_track == false)
 		return -EPERM;
+
+	if (stream->ops->blocking_drain) {
+		retval = snd_compr_blocking_drain(stream,
+					SND_COMPR_TRIGGER_PARTIAL_DRAIN);
+		wake_up(&stream->runtime->sleep);
+		stream->next_track = false;
+		return retval;
+	}
 
 	stream->partial_drain = true;
 
@@ -1450,6 +1498,8 @@ static long snd_compr_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
 		return snd_compr_partial_drain(stream);
 	case SNDRV_COMPRESS_NEXT_TRACK:
 		return snd_compr_next_track(stream);
+	case SNDRV_COMPRESS_SET_NEXT_TRACK_PARAM:
+		return snd_compr_set_next_track_param(stream, arg);
 	}
 
 	return -ENOTTY;

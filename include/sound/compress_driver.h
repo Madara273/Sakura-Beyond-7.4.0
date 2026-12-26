@@ -143,6 +143,10 @@ struct snd_compr_stream {
  * Not valid if copy is implemented
  * @get_caps: Retrieve DSP capabilities, mandatory
  * @get_codec_caps: Retrieve capabilities for a specific codec, mandatory
+ * @set_next_track_param: send codec specific data of subsequent track
+ * in gapless
+ * @blocking_drain: the drain triggers return after the data was played, so
+ * they are called without the device lock
  * @task_create: Create a set of input/output buffers for accel operations
  * @task_start: Start (queue) a task for accel operations
  * @task_stop: Stop (dequeue) a task for accel operations
@@ -171,6 +175,9 @@ struct snd_compr_ops {
 			struct snd_compr_caps *caps);
 	int (*get_codec_caps) (struct snd_compr_stream *stream,
 			struct snd_compr_codec_caps *codec);
+	int (*set_next_track_param)(struct snd_compr_stream *stream,
+			union snd_codec_options *codec_options);
+	bool blocking_drain;
 #if IS_ENABLED(CONFIG_SND_COMPRESS_ACCEL)
 	int (*task_create) (struct snd_compr_stream *stream, struct snd_compr_task_runtime *task);
 	int (*task_start) (struct snd_compr_stream *stream, struct snd_compr_task_runtime *task);
