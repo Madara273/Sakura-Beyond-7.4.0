@@ -17,6 +17,9 @@
 #include <linux/ipv6.h>
 #include <linux/tcp.h>
 #include <linux/udp.h>
+#include <net/rps.h>
+#include <net/netdev_rx_queue.h>
+#include <net/gso.h>
 #include "rmnet_shs_wq.h"
 #ifndef DATARMNETbd5709177a
 #define DATARMNETbd5709177a
@@ -27,6 +30,9 @@
 #include "rmnet_handlers.h"
 #include "rmnet_trace.h"
 #include "qmi_rmnet.h"
+
+/* This kernel takes a CPU offline instead of isolating it */
+#define cpu_isolated(cpu) (!cpu_online(cpu))
 #define DATARMNETe603c3a4b3 DATARMNETbfe1afe595
 #define DATARMNET25437d35fd 9
 #define DATARMNET4899358462 (0xeb7+1101-0x12f5)
