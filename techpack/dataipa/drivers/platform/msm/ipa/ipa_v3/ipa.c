@@ -4,6 +4,7 @@
  * Copyright (c) 2023-2024 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/panic_notifier.h>
 #include <linux/clk.h>
 #include <linux/compat.h>
 #include <linux/device.h>
@@ -7263,21 +7264,30 @@ static int ipa3_lan_poll(struct napi_struct *napi, int budget)
 	return rcvd_pkts;
 }
 
-static inline void ipa3_enable_napi_netdev(void)
+static inline int ipa3_enable_napi_netdev(void)
 {
 	if (ipa3_ctx->lan_rx_napi_enable || ipa3_ctx->tx_napi_enable) {
-		init_dummy_netdev(&ipa3_ctx->generic_ndev);
-		if(ipa3_ctx->lan_rx_napi_enable) {
-			netif_napi_add(&ipa3_ctx->generic_ndev, &ipa3_ctx->napi_lan_rx,
-					ipa3_lan_poll, NAPI_WEIGHT);
-		}
+		ipa3_ctx->generic_ndev = alloc_netdev_dummy(0);
+		if (!ipa3_ctx->generic_ndev)
+			return -ENOMEM;
+
+		if (ipa3_ctx->lan_rx_napi_enable)
+			netif_napi_add(ipa3_ctx->generic_ndev,
+				       &ipa3_ctx->napi_lan_rx, ipa3_lan_poll);
 	}
+
+	return 0;
 }
 
 static inline void ipa3_disable_napi_netdev(void)
 {
 	if (ipa3_ctx->lan_rx_napi_enable)
 		netif_napi_del(&ipa3_ctx->napi_lan_rx);
+
+	if (ipa3_ctx->generic_ndev) {
+		free_netdev(ipa3_ctx->generic_ndev);
+		ipa3_ctx->generic_ndev = NULL;
+	}
 }
 
 static u32 get_tx_wrapper_cache_size(u32 cache_size)
@@ -7910,7 +7920,11 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 		ipa3_proxy_clk_unvote();
 
 	/* Create the dummy netdev for LAN RX NAPI*/
-	ipa3_enable_napi_netdev();
+	result = ipa3_enable_napi_netdev();
+	if (result) {
+		IPAERR("failed to allocate the dummy netdev\n");
+		goto fail_napi_netdev;
+	}
 
 	if (ipa3_ctx->platform_type != IPA_PLAT_TYPE_APQ) {
 		result = ipa3_wwan_init();
@@ -7938,6 +7952,7 @@ fail_rmnet_ctl_init:
 	ipa3_wwan_cleanup();
 fail_wwan_init:
 	ipa3_disable_napi_netdev();
+fail_napi_netdev:
 	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v4_1)
 		ipa_odl_cleanup();
 fail_odl_init:
