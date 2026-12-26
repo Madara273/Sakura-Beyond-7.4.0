@@ -14,6 +14,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/pm_opp.h>
 #include <linux/slab.h>
@@ -59,6 +60,10 @@ struct qcom_cpufreq_data {
 	struct delayed_work throttle_work;
 	struct cpufreq_policy *policy;
 	struct clk_hw cpu_clk;
+
+	/* Limit of the hardware in kHz, U32_MAX without throttling */
+	unsigned long dcvsh_freq_limit;
+	struct device_attribute freq_limit_attr;
 
 	bool per_core_dcvs;
 };
@@ -355,6 +360,7 @@ static void qcom_lmh_dcvs_notify(struct qcom_cpufreq_data *data)
 
 	/* Update HW pressure (the boost frequencies are accepted) */
 	arch_update_hw_pressure(policy->related_cpus, throttled_freq);
+	data->dcvsh_freq_limit = throttled_freq;
 
 	/*
 	 * In the unlikely case policy is unregistered do not enable
@@ -368,9 +374,10 @@ static void qcom_lmh_dcvs_notify(struct qcom_cpufreq_data *data)
 	 * If h/w throttled frequency is higher than what cpufreq has requested
 	 * for, then stop polling and switch back to interrupt mechanism.
 	 */
-	if (throttled_freq >= qcom_cpufreq_get_freq(cpufreq_cpu_get_raw(cpu)))
+	if (throttled_freq >= qcom_cpufreq_get_freq(cpufreq_cpu_get_raw(cpu))) {
+		data->dcvsh_freq_limit = policy->cpuinfo.max_freq;
 		enable_irq(data->throttle_irq);
-	else
+	} else
 		mod_delayed_work(system_highpri_wq, &data->throttle_work,
 				 msecs_to_jiffies(10));
 
@@ -399,6 +406,15 @@ static irqreturn_t qcom_lmh_dcvs_handle_irq(int irq, void *data)
 			       c_data->base + qcom_cpufreq.soc_data->reg_intr_clr);
 
 	return IRQ_HANDLED;
+}
+
+static ssize_t dcvsh_freq_limit_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	struct qcom_cpufreq_data *data = container_of(attr, struct qcom_cpufreq_data,
+						      freq_limit_attr);
+
+	return sysfs_emit(buf, "%lu\n", data->dcvsh_freq_limit);
 }
 
 static const struct qcom_cpufreq_soc_data qcom_soc_data = {
@@ -439,6 +455,7 @@ static const struct qcom_cpufreq_soc_data shikra_epss_soc_data = {
 static const struct of_device_id qcom_cpufreq_hw_match[] = {
 	{ .compatible = "qcom,cpufreq-hw", .data = &qcom_soc_data },
 	{ .compatible = "qcom,cpufreq-epss", .data = &epss_soc_data },
+	{ .compatible = "qcom,cpufreq-hw-epss", .data = &epss_soc_data },
 	{ .compatible = "qcom,shikra-epss", .data = &shikra_epss_soc_data },
 	{}
 };
@@ -477,6 +494,15 @@ static int qcom_cpufreq_hw_lmh_init(struct cpufreq_policy *policy, int index)
 	if (ret)
 		dev_err(&pdev->dev, "Failed to set CPU affinity of %s[%d]\n",
 			data->irq_name, data->throttle_irq);
+
+	/* The file of the vendor kernel, the policy is only created once */
+	data->dcvsh_freq_limit = U32_MAX;
+	sysfs_attr_init(&data->freq_limit_attr.attr);
+	data->freq_limit_attr.attr.name = "dcvsh_freq_limit";
+	data->freq_limit_attr.attr.mode = 0444;
+	data->freq_limit_attr.show = dcvsh_freq_limit_show;
+	if (device_create_file(get_cpu_device(policy->cpu), &data->freq_limit_attr))
+		data->freq_limit_attr.attr.name = NULL;
 
 	return 0;
 }
@@ -520,11 +546,14 @@ static int qcom_cpufreq_hw_cpu_offline(struct cpufreq_policy *policy)
 	return 0;
 }
 
-static void qcom_cpufreq_hw_lmh_exit(struct qcom_cpufreq_data *data)
+static void qcom_cpufreq_hw_lmh_exit(struct qcom_cpufreq_data *data,
+				     struct device *cpu_dev)
 {
 	if (data->throttle_irq <= 0)
 		return;
 
+	if (data->freq_limit_attr.attr.name)
+		device_remove_file(cpu_dev, &data->freq_limit_attr);
 	free_irq(data->throttle_irq, data);
 }
 
@@ -560,7 +589,8 @@ static int qcom_cpufreq_hw_cpu_init(struct cpufreq_policy *policy)
 	data = &qcom_cpufreq.data[index];
 
 	/* HW should be in enabled state to proceed */
-	if (!(readl_relaxed(data->base + qcom_cpufreq.soc_data->reg_enable) & 0x1)) {
+	if (!of_property_read_bool(dev->of_node, "qcom,skip-enable-check") &&
+	    !(readl_relaxed(data->base + qcom_cpufreq.soc_data->reg_enable) & 0x1)) {
 		dev_err(dev, "Domain-%d cpufreq hardware not enabled\n", index);
 		return -ENODEV;
 	}
@@ -596,7 +626,7 @@ static void qcom_cpufreq_hw_cpu_exit(struct cpufreq_policy *policy)
 
 	dev_pm_opp_remove_all_dynamic(cpu_dev);
 	dev_pm_opp_of_cpumask_remove_table(policy->related_cpus);
-	qcom_cpufreq_hw_lmh_exit(data);
+	qcom_cpufreq_hw_lmh_exit(data, cpu_dev);
 	kfree(policy->freq_table);
 }
 
@@ -624,6 +654,7 @@ static struct cpufreq_driver cpufreq_qcom_hw_driver = {
 	.name		= "qcom-cpufreq-hw",
 	.ready		= qcom_cpufreq_ready,
 	.set_boost	= cpufreq_boost_set_sw,
+	.boost_enabled	= true,
 };
 
 static unsigned long qcom_cpufreq_hw_recalc_rate(struct clk_hw *hw, unsigned long parent_rate)
@@ -742,12 +773,16 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 	}
 
 	ret = cpufreq_register_driver(&cpufreq_qcom_hw_driver);
-	if (ret)
+	if (ret) {
 		dev_err(dev, "CPUFreq HW driver failed to register\n");
-	else
-		dev_dbg(dev, "QCOM CPUFreq HW driver initialized\n");
+		return ret;
+	}
 
-	return ret;
+	/* The CPU isolation devices are children of this node */
+	of_platform_populate(dev->of_node, NULL, NULL, dev);
+	dev_dbg(dev, "QCOM CPUFreq HW driver initialized\n");
+
+	return 0;
 }
 
 static void qcom_cpufreq_hw_driver_remove(struct platform_device *pdev)
