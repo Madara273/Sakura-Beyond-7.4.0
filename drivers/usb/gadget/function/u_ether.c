@@ -635,7 +635,9 @@ static int eth_open(struct net_device *net)
 static int eth_stop(struct net_device *net)
 {
 	struct eth_dev	*dev = netdev_priv(net);
+	struct usb_gadget *gadget = dev->gadget;
 	unsigned long	flags;
+	int pm;
 
 	VDBG(dev, "%s\n", __func__);
 	netif_stop_queue(net);
@@ -644,6 +646,8 @@ static int eth_stop(struct net_device *net)
 		dev->net->stats.rx_packets, dev->net->stats.tx_packets,
 		dev->net->stats.rx_errors, dev->net->stats.tx_errors
 		);
+
+	pm = usb_gadget_autopm_get(gadget);
 
 	/* ensure there are no more active requests */
 	spin_lock_irqsave(&dev->lock, flags);
@@ -677,6 +681,9 @@ static int eth_stop(struct net_device *net)
 		}
 	}
 	spin_unlock_irqrestore(&dev->lock, flags);
+
+	if (!pm)
+		usb_gadget_autopm_put_async(gadget);
 
 	return 0;
 }
