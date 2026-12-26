@@ -871,6 +871,27 @@ config_err:
  * then initialized and any private data can be allocated. This also calls
  * startup for the cpu DAI, component, machine and codec DAI.
  */
+/* ASoC no host IO hardware */
+static const struct snd_pcm_hardware no_host_hardware = {
+	.info			= SNDRV_PCM_INFO_MMAP |
+				  SNDRV_PCM_INFO_MMAP_VALID |
+				  SNDRV_PCM_INFO_INTERLEAVED |
+				  SNDRV_PCM_INFO_PAUSE |
+				  SNDRV_PCM_INFO_RESUME,
+	.formats		= SNDRV_PCM_FMTBIT_S16_LE |
+				  SNDRV_PCM_FMTBIT_S32_LE,
+	.period_bytes_min	= PAGE_SIZE >> 2,
+	.period_bytes_max	= PAGE_SIZE >> 1,
+	.periods_min		= 2,
+	.periods_max		= 4,
+	/*
+	 * Increase the max buffer bytes as PAGE_SIZE bytes is
+	 * not enough to encompass all the scenarios sent by
+	 * userspace.
+	 */
+	.buffer_bytes_max	= PAGE_SIZE * 4,
+};
+
 static int __soc_pcm_open(struct snd_soc_pcm_runtime *rtd,
 			  struct snd_pcm_substream *substream)
 {
@@ -886,6 +907,9 @@ static int __soc_pcm_open(struct snd_soc_pcm_runtime *rtd,
 	ret = snd_soc_pcm_component_pm_runtime_get(rtd, substream);
 	if (ret < 0)
 		goto err;
+
+	if (rtd->dai_link->no_host_mode == SND_SOC_DAI_LINK_NO_HOST)
+		snd_soc_set_runtime_hwparams(substream, &no_host_hardware);
 
 	ret = soc_pcm_components_open(substream);
 	if (ret < 0)
@@ -965,6 +989,11 @@ static int __soc_pcm_prepare(struct snd_soc_pcm_runtime *rtd,
 
 	snd_soc_dpcm_mutex_assert_held(rtd);
 
+	/* The Qualcomm codecs have to be powered before the DSP port starts */
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		snd_soc_dapm_stream_event(rtd, substream->stream,
+					  SND_SOC_DAPM_STREAM_START);
+
 	ret = snd_soc_link_prepare(substream);
 	if (ret < 0)
 		goto out;
@@ -993,6 +1022,10 @@ static int __soc_pcm_prepare(struct snd_soc_pcm_runtime *rtd,
 	}
 
 out:
+	if (ret < 0 && substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		snd_soc_dapm_stream_event(rtd, substream->stream,
+					  SND_SOC_DAPM_STREAM_STOP);
+
 	/*
 	 * Don't use soc_pcm_ret() on .prepare callback to lower error log severity
 	 *
@@ -1104,6 +1137,14 @@ static int __soc_pcm_hw_params(struct snd_pcm_substream *substream,
 	int i, ret = 0;
 
 	snd_soc_dpcm_mutex_assert_held(rtd);
+
+	/* perform any hw_params fixups */
+	if (rtd->dai_link->no_host_mode == SND_SOC_DAI_LINK_NO_HOST) {
+		ret = snd_soc_link_be_hw_params_fixup(rtd, params);
+		if (ret < 0)
+			dev_err(rtd->card->dev, "ASoC: fixup failed for %s\n",
+				rtd->dai_link->name);
+	}
 
 	ret = snd_soc_dai_symmetric_params(substream, params);
 	if (ret)
@@ -2024,13 +2065,16 @@ static int dpcm_fe_dai_shutdown(struct snd_pcm_substream *substream)
 
 	dpcm_set_fe_update_state(fe, stream, SND_SOC_DPCM_UPDATE_FE);
 
-	/* shutdown the BEs */
-	dpcm_be_dai_shutdown(fe, stream);
-
 	dev_dbg(fe->dev, "ASoC: close FE %s\n", fe->dai_link->name);
 
-	/* now shutdown the frontend */
+	/*
+	 * Shutdown the frontend first: the DSP can only finish a stream while
+	 * its port runs.
+	 */
 	__soc_pcm_close(fe, substream);
+
+	/* now shutdown the BEs */
+	dpcm_be_dai_shutdown(fe, stream);
 
 	/* run the stream stop event */
 	dpcm_dapm_stream_event(fe, stream, SND_SOC_DAPM_STREAM_STOP);
@@ -2979,6 +3023,24 @@ int soc_new_pcm(struct snd_soc_pcm_runtime *rtd)
 		goto out;
 	}
 
+	/* setup any hostless PCMs - i.e. no host IO is performed */
+	if (rtd->dai_link->no_host_mode) {
+		struct snd_pcm_substream *substream;
+		int stream;
+
+		for_each_pcm_streams(stream) {
+			substream = pcm->streams[stream].substream;
+			if (!substream)
+				continue;
+			substream->hw_no_buffer = 1;
+			ret = snd_pcm_set_managed_buffer(substream,
+					SNDRV_DMA_TYPE_CONTINUOUS, NULL,
+					0, no_host_hardware.buffer_bytes_max);
+			if (ret < 0)
+				return ret;
+		}
+	}
+
 	/* ASoC PCM operations */
 	if (rtd->dai_link->dynamic) {
 		rtd->ops.open		= dpcm_fe_dai_open;
@@ -3003,6 +3065,8 @@ int soc_new_pcm(struct snd_soc_pcm_runtime *rtd)
 
 		if (drv->ioctl)
 			rtd->ops.ioctl		= snd_soc_pcm_component_ioctl;
+		if (drv->compat_ioctl)
+			rtd->ops.compat_ioctl	= snd_soc_pcm_component_compat_ioctl;
 		if (drv->sync_stop)
 			rtd->ops.sync_stop	= snd_soc_pcm_component_sync_stop;
 		if (drv->copy)
