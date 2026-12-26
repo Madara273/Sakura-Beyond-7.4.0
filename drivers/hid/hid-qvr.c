@@ -98,6 +98,7 @@ struct qvr_external_sensor {
 	struct class *class;
 	struct device *dev;
 	void *vaddr;
+	struct iosys_map map;
 	u8 *calib_data_pkt;
 	struct cdev cdev;
 	struct gpio_info gpio_info_out;
@@ -390,7 +391,8 @@ static int kernel_map_gyro_buffer(void)
 		goto err_dma;
 	}
 	sensor->vsize = sensor->qvr_buf->size;
-	sensor->vaddr = dma_buf_vmap(sensor->qvr_buf);
+	ret = dma_buf_vmap_unlocked(sensor->qvr_buf, &sensor->map);
+	sensor->vaddr = ret ? NULL : sensor->map.vaddr;
 	if (!sensor->vaddr) {
 		ret = -ENOMEM;
 		pr_err("dma_buf_vmap failed for fd: %d\n", sensor->fd);
@@ -416,7 +418,7 @@ static void kernel_unmap_gyro_buffer(void)
 
 	if (IS_ERR_OR_NULL(sensor->vaddr))
 		return;
-	dma_buf_vunmap(sensor->qvr_buf, sensor->vaddr);
+	dma_buf_vunmap_unlocked(sensor->qvr_buf, &sensor->map);
 	dma_buf_end_cpu_access(sensor->qvr_buf, DMA_BIDIRECTIONAL);
 	sensor->vaddr = NULL;
 	dma_buf_put(sensor->qvr_buf);
@@ -683,14 +685,14 @@ static int __init qvr_external_sensor_init(void)
 
 	ret = alloc_chrdev_region(&sensor->dev_no, 0, 1, "qvr_external_sensor");
 	if (ret < 0) {
-		pr_err("%s: alloc_chrdev_region failed\n");
+		pr_err("%s: alloc_chrdev_region failed\n", __func__);
 		return ret;
 	}
 	cdev_init(&sensor->cdev, &qvr_external_sensor_ops);
 	ret = cdev_add(&sensor->cdev, sensor->dev_no, 1);
 
 	if (ret < 0) {
-		pr_err("%s: cdev_add failed\n");
+		pr_err("%s: cdev_add failed\n", __func__);
 		return ret;
 	}
 	sensor->class = class_create("qvr_external_sensor");
