@@ -408,7 +408,7 @@ static void del_mem_map_obj_locked(struct kref *kref)
 	mem_obj->p_addr_len = 0;
 	mem_obj->p_addr = 0;
 	if (mem_obj->sgt)
-		dma_buf_unmap_attachment(mem_obj->buf_attach,
+		dma_buf_unmap_attachment_unlocked(mem_obj->buf_attach,
 					mem_obj->sgt, DMA_BIDIRECTIONAL);
 	if (mem_obj->buf_attach)
 		dma_buf_detach(mem_obj->dma_buf, mem_obj->buf_attach);
@@ -947,7 +947,7 @@ static int32_t smcinvoke_map_mem_region(void *buf, size_t buf_len)
 		}
 		mem_obj->buf_attach = buf_attach;
 
-		sgt = dma_buf_map_attachment(buf_attach, DMA_BIDIRECTIONAL);
+		sgt = dma_buf_map_attachment_unlocked(buf_attach, DMA_BIDIRECTIONAL);
 		if (IS_ERR(sgt)) {
 			pr_err("mapping dma buffers failed, ret: %ld\n",
 					PTR_ERR(sgt));

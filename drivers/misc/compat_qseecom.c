@@ -7,6 +7,7 @@
 #include <linux/uaccess.h>
 #include <linux/qseecom.h>
 #include <linux/compat.h>
+#include <linux/sakura_compat_ioctl.h>
 #include "compat_qseecom.h"
 
 static int compat_get_qseecom_register_listener_req(

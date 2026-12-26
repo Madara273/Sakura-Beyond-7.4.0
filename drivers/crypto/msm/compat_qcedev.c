@@ -10,6 +10,7 @@
 #include <linux/uaccess.h>
 #include <linux/qcedev.h>
 #include <linux/compat.h>
+#include <linux/sakura_compat_ioctl.h>
 #include "compat_qcedev.h"
 
 static int compat_get_qcedev_pmem_info(
