@@ -96,6 +96,10 @@ config IPA_WDI_UNIFIED_API
 	  The IPA WDI unified API supports all WDI versions through a unified
 	  interface.
 
+source "techpack/datarmnet/core/Kconfig"
+source "techpack/datarmnet-ext/offload/Kconfig"
+source "techpack/datarmnet-ext/shs/Kconfig"
+
 config VETH_IPA
         tristate "VETH_IPA Network Interface Driver Support"
         depends on MSM_HAB

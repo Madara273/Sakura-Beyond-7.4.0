@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-y += stub/
+
+ifeq ($(CONFIG_ARCH_LAHAINA),y)
+obj-y += audio/
+obj-y += camera/
+obj-y += dataipa/
+obj-y += datarmnet/
+obj-y += datarmnet-ext/
+obj-y += display/
+obj-y += video/
+endif
