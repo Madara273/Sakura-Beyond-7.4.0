@@ -1768,7 +1768,6 @@ static int lpm_probe(struct platform_device *pdev)
 	int ret;
 	int size;
 	unsigned int cpu;
-	struct kobject *module_kobj = NULL;
 
 	cpus_read_lock();
 	lpm_root_node = lpm_of_parse_cluster(pdev);
@@ -1831,19 +1830,6 @@ static int lpm_probe(struct platform_device *pdev)
 	if (ret < 0)
 		goto failed;
 #endif
-	module_kobj = kset_find_obj(module_kset, KBUILD_MODNAME);
-	if (!module_kobj) {
-		pr_err("Cannot find kobject for module %s\n", KBUILD_MODNAME);
-		ret = -ENOENT;
-		goto failed;
-	}
-
-	ret = create_cluster_lvl_nodes(lpm_root_node, module_kobj);
-	if (ret) {
-		pr_err("Failed to create cluster level nodes\n");
-		goto failed;
-	}
-
 	suspend_set_ops(&lpm_suspend_ops);
 	s2idle_set_ops(&lpm_s2idle_ops);
 
@@ -1889,4 +1875,27 @@ static int __init lpm_levels_module_init(void)
 	return rc;
 }
 module_init(lpm_levels_module_init);
+
+/* /sys/module/lpm_levels of a built-in driver appears at late_initcall */
+static int __init lpm_levels_sysfs_init(void)
+{
+	struct kobject *module_kobj;
+	int ret;
+
+	if (!lpm_root_node)
+		return 0;
+
+	module_kobj = kset_find_obj(module_kset, KBUILD_MODNAME);
+	if (!module_kobj) {
+		pr_err("Cannot find kobject for module %s\n", KBUILD_MODNAME);
+		return -ENOENT;
+	}
+
+	ret = create_cluster_lvl_nodes(lpm_root_node, module_kobj);
+	if (ret)
+		pr_err("Failed to create cluster level nodes\n");
+
+	return ret;
+}
+late_initcall_sync(lpm_levels_sysfs_init);
 MODULE_LICENSE("GPL v2");
