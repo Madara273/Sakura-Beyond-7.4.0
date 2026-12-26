@@ -42,8 +42,7 @@ static int msm_v4l2_open(struct file *filp)
 		core->id, vid_dev->type);
 		return -ENOMEM;
 	}
-	clear_bit(V4L2_FL_USES_V4L2_FH, &vdev->flags);
-	filp->private_data = &(vidc_inst->event_handler);
+	v4l2_fh_add(&vidc_inst->event_handler, filp);
 	trace_msm_v4l2_vidc_open_end("msm v4l2_open end");
 	return 0;
 }
@@ -56,8 +55,8 @@ static int msm_v4l2_close(struct file *filp)
 	trace_msm_v4l2_vidc_close_start("msm v4l2_close start");
 	vidc_inst = get_vidc_inst(filp, NULL);
 
+	v4l2_fh_del(&vidc_inst->event_handler, filp);
 	rc = msm_vidc_close(vidc_inst);
-	filp->private_data = NULL;
 	trace_msm_v4l2_vidc_close_end("msm v4l2_close end");
 	return rc;
 }
@@ -110,7 +109,47 @@ static int msm_v4l2_g_ctrl(struct file *file, void *fh,
 	return msm_vidc_g_ctrl((void *)vidc_inst, a);
 }
 
-int msm_v4l2_reqbufs(struct file *file, void *fh,
+static int msm_v4l2_s_ext_ctrls(struct file *file, void *fh,
+					struct v4l2_ext_controls *a)
+{
+	struct v4l2_control ctrl;
+	int i, rc;
+
+	for (i = 0; i < a->count; i++) {
+		ctrl.id = a->controls[i].id;
+		ctrl.value = a->controls[i].value;
+		rc = msm_v4l2_s_ctrl(file, fh, &ctrl);
+		if (rc) {
+			a->error_idx = i;
+			return rc;
+		}
+		a->controls[i].value = ctrl.value;
+	}
+
+	return 0;
+}
+
+static int msm_v4l2_g_ext_ctrls(struct file *file, void *fh,
+					struct v4l2_ext_controls *a)
+{
+	struct v4l2_control ctrl;
+	int i, rc;
+
+	for (i = 0; i < a->count; i++) {
+		ctrl.id = a->controls[i].id;
+		ctrl.value = a->controls[i].value;
+		rc = msm_v4l2_g_ctrl(file, fh, &ctrl);
+		if (rc) {
+			a->error_idx = i;
+			return rc;
+		}
+		a->controls[i].value = ctrl.value;
+	}
+
+	return 0;
+}
+
+static int msm_v4l2_reqbufs(struct file *file, void *fh,
 				struct v4l2_requestbuffers *b)
 {
 	struct msm_vidc_inst *vidc_inst = get_vidc_inst(file, fh);
@@ -189,12 +228,28 @@ static int msm_v4l2_enum_framesizes(struct file *file, void *fh,
 	return msm_vidc_enum_framesizes((void *)vidc_inst, fsize);
 }
 
-static int msm_v4l2_queryctrl(struct file *file, void *fh,
-	struct v4l2_queryctrl *ctrl)
+static int msm_v4l2_query_ext_ctrl(struct file *file, void *fh,
+	struct v4l2_query_ext_ctrl *ctrl)
 {
 	struct msm_vidc_inst *vidc_inst = get_vidc_inst(file, fh);
+	struct v4l2_queryctrl q = { .id = ctrl->id };
+	int rc;
 
-	return msm_vidc_query_ctrl((void *)vidc_inst, ctrl);
+	rc = msm_vidc_query_ctrl((void *)vidc_inst, &q);
+	if (rc)
+		return rc;
+
+	ctrl->type = q.type;
+	strscpy(ctrl->name, q.name, sizeof(ctrl->name));
+	ctrl->minimum = q.minimum;
+	ctrl->maximum = q.maximum;
+	ctrl->step = q.step;
+	ctrl->default_value = q.default_value;
+	ctrl->flags = q.flags;
+	ctrl->elem_size = sizeof(s32);
+	ctrl->elems = 1;
+
+	return 0;
 }
 
 static int msm_v4l2_querymenu(struct file *file, void *fh,
@@ -218,9 +273,9 @@ const struct v4l2_ioctl_ops msm_v4l2_ioctl_ops = {
 	.vidioc_dqbuf = msm_v4l2_dqbuf,
 	.vidioc_streamon = msm_v4l2_streamon,
 	.vidioc_streamoff = msm_v4l2_streamoff,
-	.vidioc_s_ctrl = msm_v4l2_s_ctrl,
-	.vidioc_g_ctrl = msm_v4l2_g_ctrl,
-	.vidioc_queryctrl = msm_v4l2_queryctrl,
+	.vidioc_s_ext_ctrls = msm_v4l2_s_ext_ctrls,
+	.vidioc_g_ext_ctrls = msm_v4l2_g_ext_ctrls,
+	.vidioc_query_ext_ctrl = msm_v4l2_query_ext_ctrl,
 	.vidioc_querymenu = msm_v4l2_querymenu,
 	.vidioc_subscribe_event = msm_v4l2_subscribe_event,
 	.vidioc_unsubscribe_event = msm_v4l2_unsubscribe_event,
@@ -446,7 +501,7 @@ static int msm_vidc_register_video_device(enum session_type sess_type,
 		V4L2_CAP_VIDEO_CAPTURE_MPLANE | V4L2_CAP_VIDEO_OUTPUT_MPLANE |
 		V4L2_CAP_STREAMING;
 	rc = video_register_device(&core->vdev[sess_type].vdev,
-					VFL_TYPE_GRABBER, nr);
+					VFL_TYPE_VIDEO, nr);
 	if (rc) {
 		d_vpr_e("Failed to register the video device\n");
 		return rc;

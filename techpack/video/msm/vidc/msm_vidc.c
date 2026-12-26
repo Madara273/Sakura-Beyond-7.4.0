@@ -135,6 +135,8 @@ int msm_vidc_query_ctrl(void *instance, struct v4l2_queryctrl *q_ctrl)
 			__func__, q_ctrl->id);
 		return -EINVAL;
 	}
+	q_ctrl->type = ctrl->type;
+	strscpy(q_ctrl->name, ctrl->name, sizeof(q_ctrl->name));
 	q_ctrl->minimum = ctrl->minimum;
 	q_ctrl->maximum = ctrl->maximum;
 	q_ctrl->default_value = ctrl->default_value;
@@ -627,8 +629,8 @@ int msm_vidc_enum_framesizes(void *instance, struct v4l2_frmsizeenum *fsize)
 }
 EXPORT_SYMBOL(msm_vidc_enum_framesizes);
 
-static void *vidc_get_userptr(struct device *dev, unsigned long vaddr,
-			unsigned long size, enum dma_data_direction dma_dir)
+static void *vidc_get_userptr(struct vb2_buffer *vb, struct device *dev,
+			unsigned long vaddr, unsigned long size)
 {
 	return (void *)0xdeadbeef;
 }
@@ -1288,8 +1290,10 @@ static inline int vb2_bufq_init(struct msm_vidc_inst *inst,
 
 	if (type == OUTPUT_MPLANE) {
 		q = &inst->bufq[OUTPUT_PORT].vb2_bufq;
+		q->lock = &inst->bufq[OUTPUT_PORT].lock;
 	} else if (type == INPUT_MPLANE) {
 		q = &inst->bufq[INPUT_PORT].vb2_bufq;
+		q->lock = &inst->bufq[INPUT_PORT].lock;
 	} else {
 		s_vpr_e(inst->sid, "buf_type = %d not recognised\n", type);
 		return -EINVAL;
@@ -1304,6 +1308,7 @@ static inline int vb2_bufq_init(struct msm_vidc_inst *inst,
 	q->drv_priv = inst;
 	q->allow_zero_bytesused = !V4L2_TYPE_IS_OUTPUT(type);
 	q->copy_timestamp = 1;
+	q->max_num_buffers = MSM_VIDC_MAX_FRAME;
 	return vb2_queue_init(q);
 }
 
@@ -1313,7 +1318,6 @@ static int setup_event_queue(void *inst,
 	struct msm_vidc_inst *vidc_inst = (struct msm_vidc_inst *)inst;
 
 	v4l2_fh_init(&vidc_inst->event_handler, pvdev);
-	v4l2_fh_add(&vidc_inst->event_handler);
 
 	return 0;
 }
@@ -1630,7 +1634,6 @@ fail_init:
 	list_del(&inst->list);
 	mutex_unlock(&core->lock);
 
-	v4l2_fh_del(&inst->event_handler);
 	v4l2_fh_exit(&inst->event_handler);
 	vb2_queue_release(&inst->bufq[INPUT_PORT].vb2_bufq);
 fail_bufq_output:
@@ -1768,7 +1771,6 @@ int msm_vidc_destroy(struct msm_vidc_inst *inst)
 
 	msm_comm_ctrl_deinit(inst);
 
-	v4l2_fh_del(&inst->event_handler);
 	v4l2_fh_exit(&inst->event_handler);
 
 	DEINIT_MSM_VIDC_LIST(&inst->scratchbufs);
