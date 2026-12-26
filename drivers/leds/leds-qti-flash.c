@@ -775,16 +775,17 @@ static void qti_flash_led_switch_brightness_set(
 static struct led_classdev *trigger_to_lcdev(struct led_trigger *trig)
 {
 	struct led_classdev *led_cdev;
+	unsigned long flags;
 
-	read_lock(&trig->leddev_list_lock);
+	spin_lock_irqsave(&trig->leddev_list_lock, flags);
 	list_for_each_entry(led_cdev, &trig->led_cdevs, trig_list) {
 		if (!strcmp(led_cdev->default_trigger, trig->name)) {
-			read_unlock(&trig->leddev_list_lock);
+			spin_unlock_irqrestore(&trig->leddev_list_lock, flags);
 			return led_cdev;
 		}
 	}
 
-	read_unlock(&trig->leddev_list_lock);
+	spin_unlock_irqrestore(&trig->leddev_list_lock, flags);
 	return NULL;
 }
 
