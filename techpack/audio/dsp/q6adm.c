@@ -429,7 +429,7 @@ int adm_get_all_mute_pp_param_from_port(int port_id)
 						ADM_CLIENT_ID_DEFAULT, NULL, &param_hdr,
 						param_value);
 			pr_info("%s : mute_detect return param, ret: %d, mutedet = %d, zd = %d, pop = %d, clip = %d\n",__func__, ret, *(uint32_t *)param_value, *((uint32_t *)param_value + 1), *((uint32_t *)param_value + 2), *((uint32_t *)param_value + 3));
-			pr_info("%s : COPP: 0x%x\n",__func__, this_adm.copp.app_type[port_idx][idx]);
+			pr_info("%s : COPP: 0x%x\n",__func__, atomic_read(&this_adm.copp.app_type[port_idx][idx]));
 			switch (atomic_read(&this_adm.copp.app_type[port_idx][idx])) {
 				case 0x11130:
 					pr_info("%s : update playback detection result\n",__func__);
@@ -2726,8 +2726,8 @@ static void send_adm_cal_type(int fedai_id, int cal_index, int path, int port_id
 				      cal_block->map_data.map_size,
 				      source_vm, 1, dest_vm, dest_perms, 2);
 		if (ret < 0) {
-			pr_err("%s: hyp_assign_phys failed result = %d addr = 0x%pK size = %d\n",
-				__func__, ret, cal_block->cal_data.paddr,
+			pr_err("%s: hyp_assign_phys failed result = %d addr = %pa size = %zu\n",
+				__func__, ret, &cal_block->cal_data.paddr,
 				cal_block->map_data.map_size);
 			ret = -EINVAL;
 			goto unlock;
@@ -4114,7 +4114,8 @@ static void route_set_opcode_matrix_id(
 			route->matrix_id = ADM_MATRIX_ID_LISTEN_TX;
 			break;
 		}
-		/* fall through to set matrix id for non-listen case */
+		/* set matrix id for non-listen case */
+		fallthrough;
 	case ADM_PATH_NONLIVE_REC:
 		route->hdr.opcode = ADM_CMD_MATRIX_MAP_ROUTINGS_V5;
 		route->matrix_id = ADM_MATRIX_ID_AUDIO_TX;
@@ -4563,9 +4564,9 @@ int adm_close(int port_id, int perf_mode, int copp_idx)
 							source_vm, 2, dest_vm,
 							dest_perms, 1);
 						if (ret < 0) {
-							pr_err("%s: hyp_assign_phys failed result = %d addr = 0x%pK size = %d\n",
+							pr_err("%s: hyp_assign_phys failed result = %d addr = %pa size = %zu\n",
 								__func__, ret,
-								cal_block->cal_data.paddr,
+								&cal_block->cal_data.paddr,
 								cal_block->map_data.map_size);
 							goto fail;
 						} else {
@@ -4629,8 +4630,8 @@ int adm_close(int port_id, int perf_mode, int copp_idx)
 						source_vm, 2, dest_vm,
 						dest_perms, 1);
 				if (ret < 0) {
-					pr_err("%s: hyp_assign_phys failed result = %d addr = 0x%pK size = %d\n",
-						__func__, ret, cal_block->cal_data.paddr,
+					pr_err("%s: hyp_assign_phys failed result = %d addr = %pa size = %zu\n",
+						__func__, ret, &cal_block->cal_data.paddr,
 						cal_block->map_data.map_size);
 					ret = -EINVAL;
 					goto fail;

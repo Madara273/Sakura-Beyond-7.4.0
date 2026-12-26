@@ -15,6 +15,7 @@
 #include <linux/dma-buf.h>
 #include <linux/sakura_dma_buf.h>
 #include <linux/platform_device.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/export.h>
 #include <linux/ion.h>

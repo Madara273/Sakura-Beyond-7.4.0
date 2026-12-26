@@ -284,10 +284,8 @@ struct swr_driver {
 	const struct swr_device_id	*id_table;
 };
 
-static inline struct swr_driver *to_swr_driver(struct device_driver *drv)
-{
-	return drv ? container_of(drv, struct swr_driver, driver) : NULL;
-}
+#define to_swr_driver(drv)	\
+	((drv) ? container_of_const(drv, struct swr_driver, driver) : NULL)
 
 /*
  * struct swr_boardinfo - Declare board info for soundwire device bringup
