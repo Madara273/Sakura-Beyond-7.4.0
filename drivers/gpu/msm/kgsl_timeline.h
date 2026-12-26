@@ -22,6 +22,8 @@ struct kgsl_timeline {
 	spinlock_t lock;
 	/** @ref: Reference count for the struct */
 	struct kref ref;
+	/** @rcu: The fence core reads the name under RCU */
+	struct rcu_head rcu;
 	/** @fences: sorted list of active fences */
 	struct list_head fences;
 	/** @name: Name of the timeline for debugging */
