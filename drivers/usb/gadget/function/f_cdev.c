@@ -1169,7 +1169,7 @@ static void usb_cser_write_complete(struct usb_ep *ep, struct usb_request *req)
 	switch (req->status) {
 	default:
 		pr_debug("unexpected %s status %d\n", ep->name, req->status);
-		/* FALL THROUGH */
+		fallthrough;
 	case 0:
 		/* normal completion */
 		break;

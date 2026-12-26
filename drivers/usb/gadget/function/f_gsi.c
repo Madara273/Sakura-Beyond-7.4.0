@@ -4,6 +4,8 @@
  */
 
 #include <linux/module.h>
+#include <linux/etherdevice.h>
+#include <linux/hex.h>
 #include "f_gsi.h"
 #include "rndis.h"
 
@@ -2096,7 +2098,7 @@ static void gsi_ctrl_notify_resp_complete(struct usb_ep *ep,
 	default:
 		log_event_err("Unknown event %02x --> %d",
 			event->bNotificationType, req->status);
-		/* FALLTHROUGH */
+		fallthrough;
 	case 0:
 		break;
 	}
@@ -3007,7 +3009,7 @@ static void gsi_get_ether_addr(const char *str, u8 *dev_addr)
 		if (is_valid_ether_addr(dev_addr))
 			return;
 	}
-	random_ether_addr(dev_addr);
+	eth_random_addr(dev_addr);
 }
 
 void rmnet_gsi_update_in_buffer_mem_type(struct usb_function *f, bool use_tcm)
@@ -4025,7 +4027,7 @@ DECLARE_USB_FUNCTION(gsi, gsi_alloc_inst, gsi_alloc);
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("GSI function driver");
 
-static int usb_gsi_uevent(struct device *dev, struct kobj_uevent_env *env)
+static int usb_gsi_uevent(const struct device *dev, struct kobj_uevent_env *env)
 {
 	struct gsi_ctrl_port *c_port = dev_get_drvdata(dev);
 	struct f_gsi *gsi;
