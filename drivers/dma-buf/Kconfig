@@ -57,6 +57,19 @@ config DMABUF_KUNIT_TEST
 	help
 	   Enable kunit tests for DMA-BUF
 
+config DMABUF_DESTRUCTOR_SUPPORT
+	bool "dmabuf destructor support"
+	depends on DMA_SHARED_BUFFER
+	help
+	  dma-buf destructor support is useful as it allows clients an
+	  opportunity to undo any attributes, such as security attributes,
+	  they have applied to the dma-buf's memory.
+
+	  The destructor is called when the dma-buf is freed, if the destructor
+	  returns an error the dma-buf's exporter release function is not
+	  called in order to ensure that memory which has not been properly
+	  cleaned isn't returned to the exporter's free pool of memory.
+
 menuconfig DMABUF_HEAPS
 	bool "DMA-BUF Userland Memory Heaps"
 	select DMA_SHARED_BUFFER
