@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
+#include <linux/android_bpf_compat.h>
 #include <linux/cred.h>
 #include <linux/dcache.h>
 #include <linux/fs.h>
@@ -35,10 +36,15 @@ static void fix_bpf_property(char *props, char __user *buf, loff_t offset,
 		value = skip_spaces(value);
 		len = strlen(value);
 		if (sscanf(value, "%u.%u", &major, &minor) != 2 ||
-		    major > 5 || (major == 5 && minor >= 15))
+		    !android_bpf_release_needs_override(major, minor))
 			continue;
-		if (len < strlen(release))
+		if (android_bpf_use_compat_release()) {
+			release = ANDROID_BPF_COMPAT_RELEASE;
+			if (len < strlen(release))
+				release = ANDROID_BPF_COMPAT_SERIES;
+		} else if (len < strlen(release)) {
 			release = BPF_RELEASE_SERIES;
+		}
 		release_len = strlen(release);
 		if (len < release_len)
 			continue;
@@ -54,7 +60,7 @@ static void fix_bpf_property(char *props, char __user *buf, loff_t offset,
 		memset(value + release_len, ' ', len - release_len);
 		if (copy_to_user(buf + (start - offset), props + start, end - start))
 			return;
-		pr_notice_once("Android BPF: using %s instead of a legacy product override\n",
+		pr_notice_once("Android BPF: using %s instead of the product override\n",
 			       release);
 	}
 }

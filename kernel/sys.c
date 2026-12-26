@@ -42,6 +42,7 @@
 #include <linux/gfp.h>
 #include <linux/syscore_ops.h>
 #include <linux/version.h>
+#include <linux/android_bpf_compat.h>
 #include <linux/ctype.h>
 #include <linux/string_helpers.h>
 #include <linux/syscall_user_dispatch.h>
@@ -1359,9 +1360,10 @@ static void override_custom_release(char *release, size_t len)
 
 static void ensure_android_bpf_release(const char *comm, struct new_utsname *name)
 {
+	const char *release = UTS_RELEASE;
 	unsigned int major, minor;
 
-	if (!IS_ENABLED(CONFIG_ANDROID_BINDER_IPC) ||
+	if (!IS_ENABLED(CONFIG_ANDROID_BPF_LEGACY_KVER) ||
 	    LINUX_VERSION_MAJOR < 5 ||
 	    (LINUX_VERSION_MAJOR == 5 && LINUX_VERSION_PATCHLEVEL < 15) ||
 	    (current->personality & UNAME26) ||
@@ -1369,13 +1371,14 @@ static void ensure_android_bpf_release(const char *comm, struct new_utsname *nam
 	    (strcmp(comm, "netbpfload") && strcmp(comm, "bpfloader")))
 		return;
 
-	/* Android 26Q3 requires a kernel release of at least 5.15. */
 	if (sscanf(name->release, "%u.%u", &major, &minor) == 2 &&
-	    (major > 5 || (major == 5 && minor >= 15)))
+	    !android_bpf_release_needs_override(major, minor))
 		return;
 
-	strscpy_pad(name->release, UTS_RELEASE, sizeof(name->release));
-	pr_notice_once("Android BPF loader: reporting kernel release %s\n", UTS_RELEASE);
+	if (android_bpf_use_compat_release())
+		release = ANDROID_BPF_COMPAT_RELEASE;
+	strscpy_pad(name->release, release, sizeof(name->release));
+	pr_notice_once("Android BPF loader: reporting kernel release %s\n", release);
 }
 
 /*

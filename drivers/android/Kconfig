@@ -15,13 +15,13 @@ config ANDROID_BINDER_IPC
 	  between said processes.
 
 config ANDROID_BPF_LEGACY_KVER
-	bool "Correct legacy Android BPF kernel version overrides"
+	bool "Report a compatible kernel version to Android BPF loaders"
 	depends on ANDROID_BINDER_IPC
 	help
-	  When Android init reads the product properties, replace a BPF
-	  kernel version override older than 5.15 with the running kernel's
-	  version. This supports ROMs built with an older BPF backport version
-	  and a loader that gives the property priority over uname.
+	  Correct incompatible BPF version overrides in the product properties
+	  read by Android init and in uname replies to root BPF loaders.
+	  Use the 6.12 BPF program range on 7.3 so Android releases before
+	  27Q2 can select their netd programs.
 
 config ANDROID_BINDER_IPC_RUST
 	bool "Rust version of Android Binder IPC Driver"
