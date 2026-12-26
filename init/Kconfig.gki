@@ -96,6 +96,7 @@ config GKI_HIDDEN_GPIO_CONFIGS
 	select GPIO_SWNODE_UNDEFINED if (X86)
 	select GPIOLIB_IRQCHIP if (GPIOLIB && X86)
 	select GENERIC_PINCTRL if (PINCTRL && X86)
+	select HAVE_SHARED_GPIOS if (ARM64 && !ARCH_LAHAINA)
 	help
 	  Dummy config option used to enable hidden GPIO configs.
 	  These are normally selected implicitly when a module
@@ -314,7 +315,7 @@ config GKI_HACKS_TO_FIX
 	bool "GKI Dummy config options"
 	select GKI_HIDDEN_CRYPTO_CONFIGS
 	select GKI_HIDDEN_DRM_CONFIGS
-	select GKI_HIDDEN_MCP251XFD_CONFIGS
+	select GKI_HIDDEN_MCP251XFD_CONFIGS if CAN_NETLINK
 	select GKI_HIDDEN_REGMAP_CONFIGS
 	select GKI_HIDDEN_SND_CONFIGS
 	select GKI_HIDDEN_SND_SOC_CONFIGS
