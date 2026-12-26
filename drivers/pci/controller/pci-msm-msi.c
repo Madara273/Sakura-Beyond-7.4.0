@@ -5,6 +5,7 @@
 #include <linux/iommu.h>
 #include <linux/ipc_logging.h>
 #include <linux/irqchip/chained_irq.h>
+#include <linux/irqchip/irq-msi-lib.h>
 #include <linux/irqdomain.h>
 #include <linux/msi.h>
 #include <linux/msm_pcie.h>
@@ -59,7 +60,6 @@ struct msm_msi {
 	unsigned long *bitmap; /* tracks used/unused MSI */
 	struct mutex mutex; /* mutex for modifying MSI client list and bitmap */
 	struct irq_domain *inner_domain; /* parent domain; gen irq related */
-	struct irq_domain *msi_domain; /* child domain; pci related */
 	phys_addr_t msi_addr;
 	u32 msi_addr_size;
 	enum msi_type type;
@@ -219,23 +219,15 @@ static void msm_msi_unmask_irq(struct irq_data *data)
 	spin_unlock_irqrestore(&msi->cfg_lock, flags);
 }
 
-static struct irq_chip msm_msi_irq_chip = {
-	.name = "gic_msm_pci_msi",
-	.irq_enable = msm_msi_unmask_irq,
-	.irq_disable = msm_msi_mask_irq,
-	.irq_mask = msm_msi_mask_irq,
-	.irq_unmask = msm_msi_unmask_irq,
-};
-
-static int msm_msi_domain_prepare(struct irq_domain *domain, struct device *dev,
-				int nvec, msi_alloc_info_t *arg)
+/* Called with msi->mutex held on the first allocation for a device */
+static struct msm_msi_client *msm_msi_add_client(struct msm_msi *msi,
+						 struct device *dev)
 {
-	struct msm_msi *msi = domain->parent->host_data;
 	struct msm_msi_client *client;
 
 	client = devm_kzalloc(msi->dev, sizeof(*client), GFP_KERNEL);
 	if (!client)
-		return -ENOMEM;
+		return NULL;
 
 	client->msi = msi;
 	client->dev = dev;
@@ -251,64 +243,57 @@ static int msm_msi_domain_prepare(struct irq_domain *domain, struct device *dev,
 					msi->msi_addr_size, DMA_FROM_DEVICE, 0);
 		if (dma_mapping_error(client->dev, client->msi_addr)) {
 			dev_err(msi->dev, "MSI: failed to map msi address\n");
-			client->msi_addr = 0;
-			return -ENOMEM;
+			devm_kfree(msi->dev, client);
+			return NULL;
 		}
 	}
 
-	mutex_lock(&msi->mutex);
 	list_add_tail(&client->node, &msi->clients);
-	mutex_unlock(&msi->mutex);
 
-	/* zero out struct for framework */
-	memset(arg, 0, sizeof(*arg));
-
-	return 0;
+	return client;
 }
 
-static void msm_msi_domain_finish(msi_alloc_info_t *arg, int retval)
+/* Called with msi->mutex held when a device has no interrupts any more */
+static void msm_msi_remove_client(struct msm_msi *msi,
+				  struct msm_msi_client *client)
 {
-	struct device *dev = arg->desc->dev;
-	struct irq_domain *domain = dev_get_msi_domain(dev);
-	struct msm_msi *msi = domain->parent->host_data;
-
-	/* if prepare or alloc fails, then clean up */
-	if (retval) {
-		struct msm_msi_client *tmp, *client = NULL;
-
-		mutex_lock(&msi->mutex);
-		list_for_each_entry(tmp, &msi->clients, node) {
-			if (tmp->dev == dev) {
-				client = tmp;
-				list_del(&client->node);
-				break;
-			}
-		}
-		mutex_unlock(&msi->mutex);
-
-		if (!client)
-			return;
-
-		if ((msi->type == MSM_MSI_TYPE_QCOM) && client->msi_addr)
-			dma_unmap_resource(client->dev, client->msi_addr,
-					PAGE_SIZE, DMA_FROM_DEVICE, 0);
-
-		devm_kfree(msi->dev, client);
-
-		return;
-	}
+	if (msi->type == MSM_MSI_TYPE_QCOM)
+		dma_unmap_resource(client->dev, client->msi_addr,
+				   msi->msi_addr_size, DMA_FROM_DEVICE, 0);
+	list_del(&client->node);
+	devm_kfree(msi->dev, client);
 }
 
-static struct msi_domain_ops msm_msi_domain_ops = {
-	.msi_prepare = msm_msi_domain_prepare,
-	.msi_finish = msm_msi_domain_finish,
-};
+/*
+ * Config space must not be touched while the link is down, so the generic
+ * PCI callbacks are replaced with the ones that check cfg_access.
+ */
+static bool msm_msi_init_dev_msi_info(struct device *dev,
+				      struct irq_domain *domain,
+				      struct irq_domain *real_parent,
+				      struct msi_domain_info *info)
+{
+	if (!msi_lib_init_dev_msi_info(dev, domain, real_parent, info))
+		return false;
 
-static struct msi_domain_info msm_msi_domain_info = {
-	.flags = MSI_FLAG_USE_DEF_DOM_OPS | MSI_FLAG_USE_DEF_CHIP_OPS |
-		MSI_FLAG_MULTI_PCI_MSI | MSI_FLAG_PCI_MSIX,
-	.ops = &msm_msi_domain_ops,
-	.chip = &msm_msi_irq_chip,
+	info->chip->irq_startup = NULL;
+	info->chip->irq_shutdown = NULL;
+	info->chip->irq_enable = msm_msi_unmask_irq;
+	info->chip->irq_disable = msm_msi_mask_irq;
+	info->chip->irq_mask = msm_msi_mask_irq;
+	info->chip->irq_unmask = msm_msi_unmask_irq;
+
+	return true;
+}
+
+static const struct msi_parent_ops msm_msi_parent_ops = {
+	.required_flags		= MSI_FLAG_USE_DEF_DOM_OPS |
+				  MSI_FLAG_USE_DEF_CHIP_OPS,
+	.supported_flags	= MSI_FLAG_MULTI_PCI_MSI | MSI_FLAG_PCI_MSIX |
+				  MSI_GENERIC_FLAGS_MASK,
+	.bus_select_token	= DOMAIN_BUS_PCI_MSI,
+	.prefix			= "MSM-",
+	.init_dev_msi_info	= msm_msi_init_dev_msi_info,
 };
 
 static int msm_msi_irq_set_affinity(struct irq_data *data,
@@ -369,9 +354,10 @@ static int msm_msi_irq_domain_alloc(struct irq_domain *domain,
 		}
 	}
 
+	if (!client)
+		client = msm_msi_add_client(msi, dev);
 	if (!client) {
-		dev_err(msi->dev, "MSI: failed to find client dev\n");
-		ret = -ENODEV;
+		ret = -ENOMEM;
 		goto out;
 	}
 
@@ -380,6 +366,8 @@ static int msm_msi_irq_domain_alloc(struct irq_domain *domain,
 	if (pos < msi->nr_virqs) {
 		bitmap_set(msi->bitmap, pos, nr_irqs);
 	} else {
+		if (!client->nr_irqs)
+			msm_msi_remove_client(msi, client);
 		ret = -ENOSPC;
 		goto out;
 	}
@@ -424,13 +412,8 @@ static void msm_msi_irq_domain_free(struct irq_domain *domain,
 	bitmap_clear(msi->bitmap, msi_irq->pos, nr_irqs);
 	client->nr_irqs -= nr_irqs;
 
-	if (!client->nr_irqs) {
-		if (msi->type == MSM_MSI_TYPE_QCOM)
-			dma_unmap_resource(client->dev, client->msi_addr,
-					PAGE_SIZE, DMA_FROM_DEVICE, 0);
-		list_del(&client->node);
-		devm_kfree(msi->dev, client);
-	}
+	if (!client->nr_irqs)
+		msm_msi_remove_client(msi, client);
 
 	mutex_unlock(&msi->mutex);
 
@@ -444,19 +427,17 @@ static const struct irq_domain_ops msi_domain_ops = {
 
 static int msm_msi_alloc_domains(struct msm_msi *msi)
 {
-	msi->inner_domain = irq_domain_create_linear(NULL, msi->nr_virqs, &msi_domain_ops, msi);
+	struct irq_domain_info info = {
+		.fwnode		= of_fwnode_handle(msi->of_node),
+		.ops		= &msi_domain_ops,
+		.size		= msi->nr_virqs,
+		.host_data	= msi,
+	};
+
+	msi->inner_domain = msi_create_parent_irq_domain(&info,
+							 &msm_msi_parent_ops);
 	if (!msi->inner_domain) {
 		dev_err(msi->dev, "MSI: failed to create IRQ domain\n");
-		return -ENOMEM;
-	}
-
-	msi->msi_domain = pci_msi_create_irq_domain(
-					of_fwnode_handle(msi->of_node),
-					&msm_msi_domain_info,
-					msi->inner_domain);
-	if (!msi->msi_domain) {
-		dev_err(msi->dev, "MSI: failed to create MSI domain\n");
-		irq_domain_remove(msi->inner_domain);
 		return -ENOMEM;
 	}
 
@@ -585,7 +566,7 @@ free_irqs:
 /* control access to PCIe MSI registers */
 void msm_msi_config_access(struct irq_domain *domain, bool allow)
 {
-	struct msm_msi *msi = domain->parent->host_data;
+	struct msm_msi *msi = domain->host_data;
 	unsigned long flags;
 
 	spin_lock_irqsave(&msi->cfg_lock, flags);
@@ -599,7 +580,7 @@ void msm_msi_config(struct irq_domain *domain)
 	struct msm_msi *msi;
 	int i;
 
-	msi = domain->parent->host_data;
+	msi = domain->host_data;
 
 	/* PCIe core driver sets to false during LPM */
 	msm_msi_config_access(domain, true);
@@ -623,7 +604,7 @@ EXPORT_SYMBOL(msm_msi_config);
 
 int msm_msi_init(struct device *dev)
 {
-	int i, ret;
+	int ret;
 	struct msm_msi *msi;
 	struct device_node *of_node;
 	const __be32 *prop_val;
@@ -760,30 +741,11 @@ int msm_msi_init(struct device *dev)
 	if (ret)
 		goto remove_domains;
 
-	for (i = 0; i < msi->nr_hwirqs; i++) {
-		unsigned int irq = irq_of_parse_and_map(msi->of_node, i);
-		struct irq_desc *desc;
-		const char *devname;
-		static const char rc0_name[] = "1c00000.qcom,pcie";
-		/* static const char rc1_name[] = "1c08000.qcom,pcie"; */
-		static const char rc2_name[] = "1c10000.qcom,pcie";
-
-		desc = irq_to_desc(irq);
-		devname = kobject_name(&dev->kobj);
-		if (strncmp(devname, rc0_name, 17) == 0) /* pcie0: qcom,pcie@1c00000 */
-			desc->action->name = "qcommsi-rc0";
-		else if (strncmp(devname, rc2_name, 17) == 0) /* pcie2: qcom,pcie@1c10000 */
-			desc->action->name = "qcommsi-rc2";
-		else
-			desc->action->name = "qcommsi-rc1"; /* pcie1：qcom,pcie@1c08000 */
-	}
-
-	msm_msi_config(msi->msi_domain);
+	msm_msi_config(msi->inner_domain);
 
 	return 0;
 
 remove_domains:
-	irq_domain_remove(msi->msi_domain);
 	irq_domain_remove(msi->inner_domain);
 err:
 	of_node_put(of_node);
