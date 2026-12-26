@@ -18,4 +18,25 @@ static inline struct usb_os_desc *to_usb_os_desc(struct config_item *item)
 	return container_of(to_config_group(item), struct usb_os_desc, group);
 }
 
+struct usb_composite_dev;
+struct usb_ctrlrequest;
+
+#ifdef CONFIG_USB_CONFIGFS_F_ACC
+int acc_ctrlrequest(struct usb_composite_dev *cdev,
+		    const struct usb_ctrlrequest *ctrl);
+int acc_ctrlrequest_composite(struct usb_composite_dev *cdev,
+			      const struct usb_ctrlrequest *ctrl);
+void acc_disconnect(void);
+#else
+static inline int acc_ctrlrequest_composite(struct usb_composite_dev *cdev,
+					    const struct usb_ctrlrequest *ctrl)
+{
+	return -EOPNOTSUPP;
+}
+
+static inline void acc_disconnect(void)
+{
+}
+#endif
+
 #endif /*  USB__GADGET__CONFIGFS__H */
