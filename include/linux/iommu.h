@@ -32,6 +32,12 @@
  */
 #define IOMMU_PRIV	(1 << 5)
 
+/* Use upstream device's bus attribute */
+#define IOMMU_USE_UPSTREAM_HINT	(1 << 7)
+
+/* Use upstream device's bus attribute with no write-allocate cache policy */
+#define IOMMU_USE_LLC_NWA	(1 << 8)
+
 struct iommu_ops;
 struct iommu_group;
 struct bus_type;
@@ -1755,4 +1761,98 @@ static inline void iopf_group_dequeue(struct iopf_group *group)
 {
 }
 #endif /* CONFIG_IOMMU_IOPF */
+/* Interfaces of the Linux 5.4 vendor kernel, see drivers/iommu/arm-smmu-qcom.c */
+
+/* iommu fault flags, on top of IOMMU_FAULT_READ and IOMMU_FAULT_WRITE */
+#define IOMMU_FAULT_TRANSLATION         (1 << 2)
+#define IOMMU_FAULT_PERMISSION          (1 << 3)
+#define IOMMU_FAULT_EXTERNAL            (1 << 4)
+#define IOMMU_FAULT_TRANSACTION_STALLED (1 << 5)
+
+struct iommu_fault_ids {
+	u32 bid;
+	u32 pid;
+	u32 mid;
+};
+
+struct iommu_pgtbl_info {
+	void *ops;
+};
+
+enum iommu_attr {
+	DOMAIN_ATTR_GEOMETRY,
+	DOMAIN_ATTR_PAGING,
+	DOMAIN_ATTR_WINDOWS,
+	DOMAIN_ATTR_FSL_PAMU_STASH,
+	DOMAIN_ATTR_FSL_PAMU_ENABLE,
+	DOMAIN_ATTR_FSL_PAMUV1,
+	DOMAIN_ATTR_NESTING,	/* two stages of translation */
+	DOMAIN_ATTR_DMA_USE_FLUSH_QUEUE,
+	DOMAIN_ATTR_MAX,
+
+	DOMAIN_ATTR_PT_BASE_ADDR,
+	DOMAIN_ATTR_CONTEXT_BANK,
+	/* page table of a process, the GPU switches to it on its own */
+	DOMAIN_ATTR_DYNAMIC,
+	DOMAIN_ATTR_TTBR0,
+	DOMAIN_ATTR_CONTEXTIDR,
+	DOMAIN_ATTR_PROCID,
+	DOMAIN_ATTR_NON_FATAL_FAULTS,
+	DOMAIN_ATTR_S1_BYPASS,
+	DOMAIN_ATTR_ATOMIC,
+	DOMAIN_ATTR_SECURE_VMID,
+	DOMAIN_ATTR_FAST,
+	DOMAIN_ATTR_PGTBL_INFO,
+	DOMAIN_ATTR_USE_UPSTREAM_HINT,
+	DOMAIN_ATTR_EARLY_MAP,
+	DOMAIN_ATTR_PAGE_TABLE_IS_COHERENT,
+	DOMAIN_ATTR_PAGE_TABLE_FORCE_COHERENT,
+	DOMAIN_ATTR_USE_LLC_NWA,
+	DOMAIN_ATTR_SPLIT_TABLES,
+	/*
+	 * Some bus implementations may enter a bad state if iommu reports an
+	 * error on context fault. As context faults are not always fatal, this
+	 * must be avoided.
+	 */
+	DOMAIN_ATTR_FAULT_MODEL_NO_CFRE,
+	DOMAIN_ATTR_FAULT_MODEL_NO_STALL,
+	DOMAIN_ATTR_FAULT_MODEL_HUPCF,
+	DOMAIN_ATTR_EXTENDED_MAX,
+};
+
+#ifdef CONFIG_QTI_IOMMU_SUPPORT
+int iommu_domain_get_attr(struct iommu_domain *domain, enum iommu_attr attr,
+			  void *data);
+int iommu_domain_set_attr(struct iommu_domain *domain, enum iommu_attr attr,
+			  void *data);
+int iommu_get_fault_ids(struct iommu_domain *domain,
+			struct iommu_fault_ids *f_ids);
+int iommu_attach_dynamic_domain(struct iommu_domain *domain,
+				struct device *dev);
+#else
+static inline int iommu_domain_get_attr(struct iommu_domain *domain,
+					enum iommu_attr attr, void *data)
+{
+	return -EINVAL;
+}
+
+static inline int iommu_domain_set_attr(struct iommu_domain *domain,
+					enum iommu_attr attr, void *data)
+{
+	return -EINVAL;
+}
+
+static inline int iommu_get_fault_ids(struct iommu_domain *domain,
+				      struct iommu_fault_ids *f_ids)
+{
+	return -EINVAL;
+}
+
+static inline int iommu_attach_dynamic_domain(struct iommu_domain *domain,
+					      struct device *dev)
+{
+	return -ENODEV;
+}
+#endif
+
 #endif /* __LINUX_IOMMU_H */
