@@ -319,6 +319,15 @@ static int qcom_icc_rpmh_get_voters(struct qcom_icc_provider *qp,
 	return 0;
 }
 
+/* Users of icc_get_by_id() need the node under its number of dt-bindings */
+static void qcom_icc_create_node(struct qcom_icc_node *qn)
+{
+	if (qn->node)
+		return;
+
+	qn->node = qn->id ? icc_node_create(qn->id) : icc_node_create_dyn();
+}
+
 int qcom_icc_rpmh_probe(struct platform_device *pdev)
 {
 	const struct qcom_icc_desc *desc;
@@ -386,8 +395,7 @@ int qcom_icc_rpmh_probe(struct platform_device *pdev)
 		if (!qn)
 			continue;
 
-		if (!qn->node)
-			qn->node = icc_node_create_dyn();
+		qcom_icc_create_node(qn);
 
 		node = qn->node;
 		if (IS_ERR(node)) {
@@ -404,8 +412,11 @@ int qcom_icc_rpmh_probe(struct platform_device *pdev)
 		node->data = qn;
 		icc_node_add(node, provider);
 
-		for (j = 0; j < qn->num_links; j++)
+		for (j = 0; j < qn->num_links; j++) {
+			if (qn->link_nodes[j]->id)
+				qcom_icc_create_node(qn->link_nodes[j]);
 			icc_link_nodes(node, &qn->link_nodes[j]->node);
+		}
 
 		data->nodes[i] = node;
 	}
