@@ -22,6 +22,8 @@
 #include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/of_gpio.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 #include <linux/platform_device.h>
 #include <linux/kdev_t.h>
 #include <soc/oplus/system/oplus_project.h>
@@ -179,8 +181,8 @@ static ssize_t cable_read_proc(struct file *file, char __user *buf, size_t count
 }
 
 
-static struct file_operations cable_proc_fops_cable = {
-    .read = cable_read_proc,
+static const struct proc_ops cable_proc_fops_cable = {
+    .proc_read = cable_read_proc,
 };
 
 static int create_rf_cable_procfs(void)
@@ -303,9 +305,9 @@ static int op_rf_cable_probe(struct platform_device *pdev)
 		queue_delayed_work(rf_cable_data->wqueue, &rf_cable_data->work, msecs_to_jiffies(HZ));
 
 	pr_err("cable uevent init\n");
-	rf_uevent_class = class_create(THIS_MODULE, "sdx5x_rf_cable");
+	rf_uevent_class = class_create("sdx5x_rf_cable");
 	if (IS_ERR(rf_uevent_class)) {
-		pr_err("%s: class_create fail - %d!\n", __func__,
+		pr_err("%s: class_create fail - %ld!\n", __func__,
 				PTR_ERR(rf_uevent_class));
 		return PTR_ERR(rf_uevent_class);
 	}
@@ -313,7 +315,7 @@ static int op_rf_cable_probe(struct platform_device *pdev)
 	rf_uevent_device = device_create(rf_uevent_class, rf_cable_data->dev,
 			MKDEV(0, 0), NULL, "rf_cable");
 	if (IS_ERR(rf_uevent_device)) {
-		pr_err("%s: rf_uevent_device fail - %d!\n", __func__,
+		pr_err("%s: rf_uevent_device fail - %ld!\n", __func__,
 				PTR_ERR(rf_uevent_device));
 		return PTR_ERR(rf_uevent_device);
 	}

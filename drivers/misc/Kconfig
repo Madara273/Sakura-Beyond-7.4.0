@@ -639,6 +639,15 @@ config OEM_QMI
 	default n
 	help
 	  Say Y here to enable oem qmi support
+
+config OPLUS_RF_CABLE_MONITOR
+	tristate "OPLUS rf cable monitor system"
+	depends on OF
+	select PINMUX
+	default n
+	help
+	  Say Y here to enable OPLUS rf cable monitor system support
+
 source "drivers/misc/aw8697_haptic/Kconfig"
 source "drivers/misc/tri_state_key/Kconfig"
 endmenu

@@ -25,6 +25,8 @@
 #include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/of_gpio.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/sakura_compat.h>
 #include <linux/kobject.h>
 #include <linux/pm_wakeup.h>
 
@@ -94,7 +96,7 @@ enum {
 //=====================================
 static ssize_t cable_read_proc(struct file *file, char __user *buf, size_t count, loff_t *off)
 {
-    struct rf_cable_data *rf_data = PDE_DATA(file_inode(file));
+    struct rf_cable_data *rf_data = pde_data(file_inode(file));
     char page[128] = {0};
     int len = 0;
     int i;
@@ -133,7 +135,7 @@ static ssize_t cable_read_proc(struct file *file, char __user *buf, size_t count
 
 static ssize_t pds_read_proc(struct file *file, char __user *buf, size_t count, loff_t *off)
 {
-    struct rf_cable_data *rf_data = PDE_DATA(file_inode(file));
+    struct rf_cable_data *rf_data = pde_data(file_inode(file));
     char page[128] = {0};
     int len = 0;
     int i;
@@ -172,12 +174,12 @@ static ssize_t pds_read_proc(struct file *file, char __user *buf, size_t count, 
     return (len < count ? len : count);
 }
 
-struct file_operations cable_proc_fops_cable = {
-    .read = cable_read_proc,
+static const struct proc_ops cable_proc_fops_cable = {
+    .proc_read = cable_read_proc,
 };
 
-struct file_operations cable_proc_fops_pds = {
-    .read = pds_read_proc,
+static const struct proc_ops cable_proc_fops_pds = {
+    .proc_read = pds_read_proc,
 };
 
 //=====================================
@@ -492,7 +494,7 @@ exit_nomem:
     return rc;
 }
 
-static int op_rf_cable_remove(struct platform_device *pdev)
+static void op_rf_cable_remove(struct platform_device *pdev)
 {
     struct device *dev = &pdev->dev;
     struct rf_cable_data *rf_data = dev_get_drvdata(dev);
@@ -503,8 +505,6 @@ static int op_rf_cable_remove(struct platform_device *pdev)
         //wakeup_source_trash(&rf_data->cable_ws);
     }
     pr_err("%s enter!\n", __func__);
-
-	return 0;
 }
 
 
