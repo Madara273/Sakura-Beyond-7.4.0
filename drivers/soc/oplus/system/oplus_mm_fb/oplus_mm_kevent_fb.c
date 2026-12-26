@@ -425,6 +425,7 @@ static const struct proc_ops mm_fb_fops = {
 	.proc_write = mm_fb_write,
 	.proc_read  = mm_fb_read,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 
 static ssize_t adsp_crash_cause_read(struct file *file,
@@ -443,6 +444,7 @@ static ssize_t adsp_crash_cause_read(struct file *file,
 static const struct proc_ops adsp_crash_cause_fops = {
 	.proc_read  = adsp_crash_cause_read,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 
 int mm_fb_kevent_init(void)

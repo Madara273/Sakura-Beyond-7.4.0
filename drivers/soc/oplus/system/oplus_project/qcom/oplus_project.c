@@ -599,6 +599,7 @@ static const struct proc_ops project_info_fops = {
     .proc_open  = projects_open,
     .proc_read  = seq_read,
     .proc_release = single_release,
+    .proc_lseek = seq_lseek,
 };
 
 static int __init oplus_project_init(void)

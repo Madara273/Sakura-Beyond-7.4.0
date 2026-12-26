@@ -107,6 +107,7 @@ static const struct proc_ops device_node_fops = {
 	.proc_open = device_info_open,
 	.proc_read = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 
 static int devinfo_read_ufsplus_func(struct seq_file *s, void *v)
@@ -130,6 +131,7 @@ static const struct proc_ops device_node_for_ufsplus_fops = {
 	.proc_open = device_info_for_ufsplus_open,
 	.proc_read = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 
 static int deviceid_read_func(struct seq_file *s, void *v)
@@ -154,6 +156,7 @@ static const struct proc_ops device_id_fops = {
 	.proc_open = device_id_open,
 	.proc_read = seq_read,
 	.proc_release = single_release,
+	.proc_lseek = seq_lseek,
 };
 
 static int register_device_id(struct device_info *dev_info, const char *label, const char *id_match, int id)
