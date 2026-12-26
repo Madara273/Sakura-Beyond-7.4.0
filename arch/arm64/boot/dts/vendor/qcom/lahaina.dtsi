@@ -483,11 +483,7 @@
 		alloc-ranges = <0x0 0x00000000 0x0 0xffffffff>;
 		reusable;
 		alignment = <0x0 0x400000>;
-		#ifndef OPLUS_BUG_STABILITY
-		#size = <0x0 0x1400000>;
-		#else
-		size = <0x0 0x1E00000>;
-		#endif /* OPLUS_BUG_STABILITY */
+		size = <0x0 0x1400000>;
 	};
 
 	/* global autoconfigured region for contiguous allocations */
@@ -705,6 +701,7 @@
 
 	dcc: dcc_v2@117f000 {
 		compatible = "qcom,dcc-v2";
+		status = "disabled";
 		reg = <0x117f000 0x1000>,
 		      <0x1112000 0x6000>;
 
