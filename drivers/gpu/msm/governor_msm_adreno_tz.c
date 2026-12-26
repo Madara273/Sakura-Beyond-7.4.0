@@ -17,7 +17,8 @@
 #include <asm/cacheflush.h>
 #include <linux/qtee_shmbridge.h>
 
-#include "../../devfreq/governor.h"
+#include <linux/devfreq-governor.h>
+#include <linux/of.h>
 #include "msm_adreno_devfreq.h"
 
 static DEFINE_SPINLOCK(tz_lock);
@@ -586,9 +587,9 @@ static int tz_handler(struct devfreq *devfreq, unsigned int event, void *data)
 		/* Reset the suspend_start when gpu resumes */
 		suspend_start = 0;
 		spin_unlock(&suspend_lock);
-		/* fallthrough */
-	case DEVFREQ_GOV_INTERVAL:
-		/* fallthrough, this governor doesn't use polling */
+		fallthrough;
+	case DEVFREQ_GOV_UPDATE_INTERVAL:
+		/* This governor doesn't use polling */
 	default:
 		result = 0;
 		break;

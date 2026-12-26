@@ -7,7 +7,7 @@
 #include <linux/module.h>
 #include <linux/slab.h>
 
-#include "../../devfreq/governor.h"
+#include <linux/devfreq-governor.h>
 #include "msm_adreno_devfreq.h"
 
 #define MIN_BUSY                1000
@@ -301,7 +301,7 @@ static struct devfreq_governor devfreq_gpubw = {
 	.name = "gpubw_mon",
 	.get_target_freq = devfreq_gpubw_get_target,
 	.event_handler = devfreq_gpubw_event_handler,
-	.immutable = 1,
+	.flags = DEVFREQ_GOV_FLAG_IMMUTABLE,
 };
 
 static int __init devfreq_gpubw_init(void)
