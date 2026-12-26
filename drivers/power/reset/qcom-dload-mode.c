@@ -15,6 +15,7 @@
 #include <linux/reboot.h>
 #include <linux/pm.h>
 #include <linux/qcom_scm.h>
+#include <linux/panic_notifier.h>
 #include <soc/qcom/minidump.h>
 
 enum qcom_download_dest {
@@ -345,10 +346,8 @@ static void store_kaslr_offset(void)
 		return;
 
 	__raw_writel(0xdead4ead, mem);
-	__raw_writel((kimage_vaddr - KIMAGE_VADDR) & KASLR_OFFSET_MASK,
-		     mem + 4);
-	__raw_writel(((kimage_vaddr - KIMAGE_VADDR) >> 32) & KASLR_OFFSET_MASK,
-		     mem + 8);
+	__raw_writel(kaslr_offset() & KASLR_OFFSET_MASK, mem + 4);
+	__raw_writel((kaslr_offset() >> 32) & KASLR_OFFSET_MASK, mem + 8);
 
 	iounmap(mem);
 }
