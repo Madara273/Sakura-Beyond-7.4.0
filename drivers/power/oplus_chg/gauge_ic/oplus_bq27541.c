@@ -1439,7 +1439,7 @@ static bool bq27541_get_battery_hmac(void)
 		get_smem_batt_info(&auth_data, 1);
 		if (init_gauge_auth(&auth_data, gauge_ic->authenticate_data))
 			return true;
-		pr_info("%s:gauge authenticate failed, try again\n");
+		pr_info("%s:gauge authenticate failed, try again\n", __func__);
 		get_smem_batt_info(&auth_data, 0);
 		return init_gauge_auth(&auth_data, gauge_ic->authenticate_data);
 	} else {
