@@ -20,6 +20,8 @@
 #ifdef CONFIG_TOUCHIRQ_UPDATE_QOS
 #include <linux/pm_qos.h>
 #define PM_QOS_TOUCH_WAKEUP_VALUE 400
+/* A device request takes no negative value, -1 would become 0 = no latency */
+#define PM_QOS_TOUCH_IDLE_VALUE PM_QOS_RESUME_LATENCY_NO_CONSTRAINT
 #endif
 
 #ifndef CONFIG_REMOVE_OPLUS_FUNCTION
