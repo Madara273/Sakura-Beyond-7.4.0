@@ -147,6 +147,7 @@ static int devfreq_qcom_qoslat_probe(struct platform_device *pdev)
 	p->get_cur_freq = dev_get_cur_freq;
 	p->get_dev_status = dev_get_dev_status;
 	p->polling_ms = 10;
+	p->raw_limits = true;
 
 	ret = dev_pm_opp_of_add_table(dev);
 	if (ret < 0)

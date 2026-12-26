@@ -5164,8 +5164,12 @@ find_get_context(struct task_struct *task, struct perf_event *event)
 	int err;
 
 	if (!task) {
-		/* Must be root to operate on a CPU event: */
-		err = perf_allow_cpu();
+		/*
+		 * Must be root to operate on a CPU event. Events which the
+		 * kernel creates for itself need no permission, and the check
+		 * would fail for kernel threads once SELinux is enforcing.
+		 */
+		err = is_kernel_event(event) ? 0 : perf_allow_cpu();
 		if (err)
 			return ERR_PTR(err);
 

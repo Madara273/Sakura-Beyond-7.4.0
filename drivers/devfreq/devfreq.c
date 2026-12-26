@@ -112,6 +112,55 @@ static unsigned long find_available_max_freq(struct devfreq *devfreq)
 	return max_freq;
 }
 
+#ifdef CONFIG_QCOM_DEVFREQ_ICC
+static void devfreq_apply_raw_limits(struct devfreq *df, unsigned long *min_freq,
+				     unsigned long *max_freq)
+{
+	if (!df->profile->raw_limits)
+		return;
+
+	*max_freq = clamp(df->max_freq, *min_freq, *max_freq);
+	*min_freq = clamp(df->min_freq, *min_freq, *max_freq);
+}
+
+/* Returns false when the device takes its limits through PM QoS */
+static bool devfreq_store_raw_limit(struct devfreq *df, unsigned long value,
+				    bool is_max)
+{
+	if (!df->profile->raw_limits)
+		return false;
+
+	mutex_lock(&df->event_lock);
+	mutex_lock(&df->lock);
+	if (is_max)
+		df->max_freq = value ? value : ULONG_MAX;
+	else
+		df->min_freq = value;
+	update_devfreq(df);
+	mutex_unlock(&df->lock);
+	mutex_unlock(&df->event_lock);
+
+	return true;
+}
+
+static void devfreq_event_lock(struct devfreq *df)
+{
+	mutex_lock(&df->event_lock);
+}
+
+static void devfreq_event_unlock(struct devfreq *df)
+{
+	mutex_unlock(&df->event_lock);
+}
+#else
+static void devfreq_apply_raw_limits(struct devfreq *df, unsigned long *min_freq,
+				     unsigned long *max_freq) { }
+static bool devfreq_store_raw_limit(struct devfreq *df, unsigned long value,
+				    bool is_max) { return false; }
+static void devfreq_event_lock(struct devfreq *df) { }
+static void devfreq_event_unlock(struct devfreq *df) { }
+#endif
+
 /**
  * devfreq_get_freq_range() - Get the current freq range
  * @devfreq:	the devfreq instance
@@ -154,6 +203,8 @@ void devfreq_get_freq_range(struct devfreq *devfreq,
 	/* Apply constraints from OPP interface */
 	*max_freq = clamp(*max_freq, devfreq->scaling_min_freq, devfreq->scaling_max_freq);
 	*min_freq = clamp(*min_freq, devfreq->scaling_min_freq, *max_freq);
+
+	devfreq_apply_raw_limits(devfreq, min_freq, max_freq);
 }
 EXPORT_SYMBOL(devfreq_get_freq_range);
 
@@ -780,6 +831,9 @@ static void devfreq_dev_release(struct device *dev)
 		dev_pm_opp_put_opp_table(devfreq->opp_table);
 
 	mutex_destroy(&devfreq->lock);
+#ifdef CONFIG_QCOM_DEVFREQ_ICC
+	mutex_destroy(&devfreq->event_lock);
+#endif
 	srcu_cleanup_notifier_head(&devfreq->transition_notifier_list);
 	kfree(devfreq);
 }
@@ -822,6 +876,9 @@ struct devfreq *devfreq_add_device(struct device *dev,
 	}
 
 	mutex_init(&devfreq->lock);
+#ifdef CONFIG_QCOM_DEVFREQ_ICC
+	mutex_init(&devfreq->event_lock);
+#endif
 	mutex_lock(&devfreq->lock);
 	devfreq->dev.parent = dev;
 	devfreq->dev.class = devfreq_class;
@@ -865,6 +922,11 @@ struct devfreq *devfreq_add_device(struct device *dev,
 		err = -EINVAL;
 		goto err_dev;
 	}
+
+#ifdef CONFIG_QCOM_DEVFREQ_ICC
+	devfreq->min_freq = devfreq->scaling_min_freq;
+	devfreq->max_freq = devfreq->scaling_max_freq;
+#endif
 
 	devfreq->suspend_freq = dev_pm_opp_get_suspend_opp_freq(dev);
 	devfreq->opp_table = dev_pm_opp_get_opp_table(dev);
@@ -1153,8 +1215,10 @@ int devfreq_suspend_device(struct devfreq *devfreq)
 		return 0;
 
 	if (devfreq->governor) {
+		devfreq_event_lock(devfreq);
 		ret = devfreq->governor->event_handler(devfreq,
 					DEVFREQ_GOV_SUSPEND, NULL);
+		devfreq_event_unlock(devfreq);
 		if (ret)
 			return ret;
 	}
@@ -1198,8 +1262,10 @@ int devfreq_resume_device(struct devfreq *devfreq)
 	}
 
 	if (devfreq->governor) {
+		devfreq_event_lock(devfreq);
 		ret = devfreq->governor->event_handler(devfreq,
 					DEVFREQ_GOV_RESUME, NULL);
+		devfreq_event_unlock(devfreq);
 		if (ret)
 			return ret;
 	}
@@ -1447,10 +1513,12 @@ static ssize_t governor_store(struct device *dev, struct device_attribute *attr,
 	 * Stop the current governor and remove the specific sysfs files
 	 * which depend on current governor.
 	 */
+	devfreq_event_lock(df);
 	ret = df->governor->event_handler(df, DEVFREQ_GOV_STOP, NULL);
 	if (ret) {
 		dev_warn(dev, "%s: Governor %s not stopped(%d)\n",
 			 __func__, df->governor->name, ret);
+		devfreq_event_unlock(df);
 		goto out;
 	}
 
@@ -1473,9 +1541,11 @@ static ssize_t governor_store(struct device *dev, struct device_attribute *attr,
 				"%s: reverting to Governor %s failed (%d)\n",
 				__func__, prev_governor->name, ret);
 			df->governor = NULL;
+			devfreq_event_unlock(df);
 			goto out;
 		}
 	}
+	devfreq_event_unlock(df);
 
 	/*
 	 * Create the sysfs files for the new governor. But if failed to start
@@ -1582,6 +1652,9 @@ static ssize_t min_freq_store(struct device *dev, struct device_attribute *attr,
 	if (ret != 1)
 		return -EINVAL;
 
+	if (devfreq_store_raw_limit(df, value, false))
+		return count;
+
 	/* Round down to kHz for PM QoS */
 	ret = dev_pm_qos_update_request(&df->user_min_freq_req,
 					value / HZ_PER_KHZ);
@@ -1622,6 +1695,9 @@ static ssize_t max_freq_store(struct device *dev, struct device_attribute *attr,
 	ret = sscanf(buf, "%lu", &value);
 	if (ret != 1)
 		return -EINVAL;
+
+	if (devfreq_store_raw_limit(df, value, true))
+		return count;
 
 	/*
 	 * PM QoS frequencies are in kHz so we need to convert. Convert by
@@ -1833,7 +1909,9 @@ static ssize_t polling_interval_store(struct device *dev,
 	if (ret != 1)
 		return -EINVAL;
 
+	devfreq_event_lock(df);
 	df->governor->event_handler(df, DEVFREQ_GOV_UPDATE_INTERVAL, &value);
+	devfreq_event_unlock(df);
 	ret = count;
 
 	return ret;

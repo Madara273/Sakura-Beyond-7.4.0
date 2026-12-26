@@ -21,10 +21,13 @@
 #include <linux/cpu_pm.h>
 #include <linux/cpu.h>
 #include <linux/of_fdt.h>
-#include "governor.h"
+#include <linux/devfreq-governor.h>
 #include "governor_memlat.h"
 #include <linux/perf_event.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
+#include <linux/cpuidle.h>
+#include <trace/hooks/cpuidle.h>
 #include <linux/mutex.h>
 #include <linux/cpu.h>
 #include <linux/spinlock.h>
@@ -471,7 +474,7 @@ static int memlat_hp_restart_events(unsigned int cpu, bool cpu_up)
 							mon->miss_ev_id, attr);
 			if (ret) {
 				pr_err("event %d not set for cpu %d ret %d\n",
-					mon->miss_ev[idx], cpu, ret);
+					mon->miss_ev_id, cpu, ret);
 				goto exit;
 			}
 		} else {
@@ -523,48 +526,50 @@ static int memlat_event_hotplug_going_down(unsigned int cpu)
  * Note: We must be holding cpus_read_lock() before calling this function
  * since we are using cpuslocked version of function inside it
  */
+static int memlat_hp_state;
+
 static int memlat_event_cpu_hp_init(void)
 {
-	int ret = 0;
+	int ret;
 
 	ret = cpuhp_setup_state_nocalls_cpuslocked(CPUHP_AP_ONLINE_DYN,
 				"MEMLAT_EVENT",
 				memlat_event_hotplug_coming_up,
 				memlat_event_hotplug_going_down);
-	if (ret < 0)
+	if (ret < 0) {
 		pr_err("memlat: failed to register CPU hotplug notifier: %d\n",
 									ret);
-	else
-		ret = 0;
-	return ret;
+		return ret;
+	}
+
+	memlat_hp_state = ret;
+
+	return 0;
+}
+
+static void memlat_event_cpu_hp_exit(void)
+{
+	cpuhp_remove_state_nocalls(memlat_hp_state);
 }
 #else
 static int memlat_event_cpu_hp_init(void) { return 0; }
+static void memlat_event_cpu_hp_exit(void) { }
 #endif
-static int memlat_idle_notif(struct notifier_block *nb, unsigned long action,
-							void *data)
+static void memlat_idle_enter(void *unused, int *state,
+			      struct cpuidle_device *dev)
 {
-	int ret = NOTIFY_OK;
 	int cpu = smp_processor_id();
 
-	switch (action) {
-	case IDLE_START:
-		__this_cpu_write(cpu_is_idle, true);
-		if (per_cpu(cpu_is_hp, cpu))
-			goto idle_exit;
-		else
-			ret = memlat_idle_read_events(cpu);
-		break;
-	case IDLE_END:
-		__this_cpu_write(cpu_is_idle, false);
-		break;
-	}
-idle_exit:
-	return ret;
+	__this_cpu_write(cpu_is_idle, true);
+	if (!per_cpu(cpu_is_hp, cpu))
+		memlat_idle_read_events(cpu);
 }
-static struct notifier_block memlat_event_idle_nb = {
-	.notifier_call = memlat_idle_notif,
-};
+
+static void memlat_idle_exit(void *unused, int state,
+			     struct cpuidle_device *dev)
+{
+	__this_cpu_write(cpu_is_idle, false);
+}
 
 static int start_hwmon(struct memlat_hwmon *hw)
 {
@@ -595,7 +600,10 @@ static int start_hwmon(struct memlat_hwmon *hw)
 				mutex_unlock(&notify_lock);
 				goto unlock_out;
 			}
-			idle_notifier_register(&memlat_event_idle_nb);
+			register_trace_android_vh_cpu_idle_enter(
+						memlat_idle_enter, NULL);
+			register_trace_android_vh_cpu_idle_exit(
+						memlat_idle_exit, NULL);
 		}
 		hp_idle_register_cnt++;
 		mutex_unlock(&notify_lock);
@@ -689,8 +697,11 @@ static void stop_hwmon(struct memlat_hwmon *hw)
 	mutex_unlock(&cpu_grp->mons_lock);
 	mutex_lock(&notify_lock);
 	if (!hp_idle_register_cnt) {
-		cpuhp_remove_state_nocalls(CPUHP_AP_ONLINE_DYN);
-		idle_notifier_unregister(&memlat_event_idle_nb);
+		memlat_event_cpu_hp_exit();
+		unregister_trace_android_vh_cpu_idle_enter(memlat_idle_enter,
+							   NULL);
+		unregister_trace_android_vh_cpu_idle_exit(memlat_idle_exit,
+							  NULL);
 		for_each_cpu(cpu, cpu_possible_mask) {
 			per_cpu(cpu_is_hp, cpu) = false;
 			per_cpu(cpu_is_idle, cpu) = false;
