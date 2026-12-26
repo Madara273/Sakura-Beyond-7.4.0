@@ -1328,7 +1328,7 @@ static int cam_smmu_detach_device(int idx)
 	if (iommu_cb_set.cb_info[idx].state == CAM_SMMU_DETACH) {
 		rc = -EALREADY;
 	} else if (iommu_cb_set.cb_info[idx].state == CAM_SMMU_ATTACH) {
-		iommu_detach_device(cb->domain, cb->dev);
+		iommu_detach_device_blocked(cb->domain, cb->dev);
 		iommu_cb_set.cb_info[idx].state = CAM_SMMU_DETACH;
 	}
 
@@ -1840,7 +1840,7 @@ int cam_smmu_reserve_sec_heap(int32_t smmu_hdl,
 	size_t *request_len)
 {
 	struct secheap_buf_info *secheap_buf = NULL;
-	size_t size = 0;
+	ssize_t mapped;
 	uint32_t sec_heap_iova = 0;
 	size_t sec_heap_iova_len = 0;
 	int idx;
@@ -1877,6 +1877,8 @@ int cam_smmu_reserve_sec_heap(int32_t smmu_hdl,
 	}
 
 	secheap_buf = &iommu_cb_set.cb_info[idx].secheap_buf;
+	/* The caller drops its own reference, this one is for the release. */
+	get_dma_buf(buf);
 	secheap_buf->buf = buf;
 	secheap_buf->attach = dma_buf_attach(secheap_buf->buf,
 		iommu_cb_set.cb_info[idx].dev);
@@ -1901,8 +1903,10 @@ int cam_smmu_reserve_sec_heap(int32_t smmu_hdl,
 	if (iommu_cb_set.force_cache_allocs)
 		prot |= IOMMU_CACHE;
 
-	size = iommu_map_sg(iommu_cb_set.cb_info[idx].domain, sec_heap_iova, secheap_buf->table->sgl, secheap_buf->table->nents, prot, GFP_KERNEL);
-	if (size != sec_heap_iova_len) {
+	mapped = iommu_map_sg(iommu_cb_set.cb_info[idx].domain,
+		sec_heap_iova, secheap_buf->table->sgl,
+		secheap_buf->table->orig_nents, prot, GFP_KERNEL);
+	if (mapped != sec_heap_iova_len) {
 		CAM_ERR(CAM_SMMU, "IOMMU mapping failed");
 		goto err_unmap_sg;
 	}
@@ -1990,6 +1994,7 @@ static int cam_smmu_map_buffer_validate(struct dma_buf *buf,
 	struct sg_table *table = NULL;
 	struct iommu_domain *domain;
 	size_t size = 0;
+	ssize_t mapped;
 	uint32_t iova = 0;
 	int rc = 0;
 	struct timespec64 ts1, ts2;
@@ -2049,17 +2054,19 @@ static int cam_smmu_map_buffer_validate(struct dma_buf *buf,
 		if (iommu_cb_set.force_cache_allocs)
 			prot |= IOMMU_CACHE;
 
-		size = iommu_map_sg(domain, iova, table->sgl, table->nents, prot, GFP_KERNEL);
+		mapped = iommu_map_sg(domain, iova, table->sgl,
+			table->orig_nents, prot, GFP_KERNEL);
 
-		if (size < 0) {
+		if (mapped <= 0) {
 			CAM_ERR(CAM_SMMU, "IOMMU mapping failed");
 			rc = cam_smmu_free_iova(iova,
-				size, iommu_cb_set.cb_info[idx].handle);
+				*len_ptr, iommu_cb_set.cb_info[idx].handle);
 			if (rc)
 				CAM_ERR(CAM_SMMU, "IOVA free failed");
 			rc = -ENOMEM;
 			goto err_unmap_sg;
 		} else {
+			size = mapped;
 			CAM_DBG(CAM_SMMU,
 				"iommu_map_sg returned iova=%pK, size=%zu",
 				iova, size);
@@ -4165,9 +4172,9 @@ static int cam_smmu_create_debug_fs(void)
 	/* Store parent inode for cleanup in caller */
 	iommu_cb_set.dentry = dbgfileptr;
 
-	dbgfileptr = debugfs_create_bool("cb_dump_enable", 0644,
+	debugfs_create_bool("cb_dump_enable", 0644,
 		iommu_cb_set.dentry, &iommu_cb_set.cb_dump_enable);
-	dbgfileptr = debugfs_create_bool("map_profile_enable", 0644,
+	debugfs_create_bool("map_profile_enable", 0644,
 		iommu_cb_set.dentry, &iommu_cb_set.map_profile_enable);
 	if (IS_ERR(dbgfileptr)) {
 		if (PTR_ERR(dbgfileptr) == -ENODEV)

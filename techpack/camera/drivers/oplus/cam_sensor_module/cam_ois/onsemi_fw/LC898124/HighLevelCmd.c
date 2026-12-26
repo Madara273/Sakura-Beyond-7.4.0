@@ -885,6 +885,7 @@ static __maybe_unused void	SetSinWavGenInt124( void )
  #define		ACT_THR			0x000003E8		// 20dB 10*100
  #define		ACT_MARGIN		0.75f			// 
  
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 UINT8	TstActMov124( UINT8 UcDirSel )
 {
 	UINT8	UcRsltSts = 0;
@@ -991,6 +992,7 @@ TRACE(" Ret = %d \n", (unsigned int)UlReturnVal ) ;
 	return( UcRsltSts ) ;
 
 }
+#endif
 //********************************************************************************
 // Function Name 	: RunHea124
 // Retun Value		: Result
@@ -998,6 +1000,7 @@ TRACE(" Ret = %d \n", (unsigned int)UlReturnVal ) ;
 // Explanation		: Hall Examination of Acceptance
 // History			: First edition 						
 //********************************************************************************
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 UINT8	RunHea124( void )
 {
 	UINT8 	UcRst ;
@@ -1008,6 +1011,7 @@ UINT8	RunHea124( void )
 //TRACE("UcRst = %02x\n", UcRst ) ;
 	return( UcRst ) ;
 }
+#endif
 
 
 #if ((SELECT_VENDOR & 0x80 ) != 0x80)
@@ -1454,6 +1458,7 @@ const UINT8 PACT1Tbl124[] = { 0x20, 0xDF };
 const UINT8 PACT2Tbl124[] = { 0x26, 0xD9 };	/* ACT_45DEG */
 
 
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 UINT8 SetAngleCorrection124( float DegreeGap, UINT8 SelectAct, UINT8 Arrangement )
 {
 //	double OffsetAngle = 0.0f;
@@ -1520,6 +1525,7 @@ UINT8 SetAngleCorrection124( float DegreeGap, UINT8 SelectAct, UINT8 Arrangement
 	
 	return ( 0 );
 }
+#endif
 
 void	SetGyroCoef124( UINT8 UcCnvF )
 {
@@ -1647,6 +1653,7 @@ TRACE("SetGyroAccelCoef SelectAct 0x%x GyroPostion 0x%x\n", SelectAct, GyroPosti
 #define	FS4TIME	(UINT32)0x000119B3		// 18028.8 * 4
 #define	FRQOFST	(UINT32)0x0001D14A		// 80000000h / 18028.8
 
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 UINT32	MeasGain124 ( UINT16	UcDirSel, UINT16	UsMeasFreq , UINT32 UlMesAmp )
 {
 	INT32			SlMeasureParameterA , SlMeasureParameterB ;
@@ -1710,6 +1717,7 @@ UINT32	MeasGain124 ( UINT16	UcDirSel, UINT16	UsMeasFreq , UINT32 UlMesAmp )
 
 	return( UlReturnVal ) ;
 }
+#endif
 //********************************************************************************
 // Function Name 	: MesFil2124
 // Retun Value		: NON
@@ -1719,6 +1727,7 @@ UINT32	MeasGain124 ( UINT16	UcDirSel, UINT16	UsMeasFreq , UINT32 UlMesAmp )
 //********************************************************************************
 #define	DivOffset	5741.65f		/* 18028.8/3.14 */
 
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 void	MesFil2124( UINT16	UsMesFreq )		
 {
 	UINT32	UlMeasFilA1 , UlMeasFilB1 , UlMeasFilC1 , UlTempval ;
@@ -1749,6 +1758,7 @@ void	MesFil2124( UINT16	UsMesFreq )
 	RamWrite32A ( MeasureFilterB_Coeff_b2	, UlMeasFilA2 ) ;
 	RamWrite32A ( MeasureFilterB_Coeff_c2	, UlMeasFilC2 ) ;
 }
+#endif
 
 //********************************************************************************
 // Function Name 	: MeasureStart2124
@@ -1782,6 +1792,7 @@ void	MeasureStart2124( INT32 SlMeasureParameterNum , INT32 SlMeasureParameterA ,
 // Explanation		: Measure start setting Function
 // History			: First edition 						
 //********************************************************************************
+#ifdef OIS_FACTORY_FLOAT	/* no floating point in the kernel, nobody calls this */
 void	LinearityCalculation( void )
 {
 	UINT8  tempL[32];
@@ -1917,7 +1928,8 @@ TRACE(" [----- , %04xh , %04xh] [----- , %04xh , %04xh]\n"        ,cfax[5],cfbx[
 //	RamWrite32A( HF_hy45x , (UINT32)(tblC[3]<<16));
 //	RamWrite32A( HF_ShiftX , (UINT32)(tblC[4]));
 	
-}	
+}
+#endif	
 
 void	SetLinearityParameter( void )
 {
