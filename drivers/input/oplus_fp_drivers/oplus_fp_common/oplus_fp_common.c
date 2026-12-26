@@ -55,6 +55,7 @@
 #include <linux/seq_file.h>
 #include <linux/fs.h>
 #include <linux/of_gpio.h>
+#include <linux/pinctrl/consumer.h>
 #include <asm/uaccess.h>
 #include <linux/delay.h>
 #include <linux/string.h>
