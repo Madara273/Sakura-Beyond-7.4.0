@@ -782,6 +782,7 @@ static ssize_t sensor_list_read_proc(struct file *file, char __user *buf,
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
 static const struct proc_ops sensor_list_fops = {
         .proc_read = sensor_list_read_proc,
+        .proc_lseek = default_llseek,
 };
 #else
 static struct file_operations sensor_list_fops = {

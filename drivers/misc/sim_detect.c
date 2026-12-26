@@ -69,6 +69,7 @@ static ssize_t proc_sim_detect_read(struct file *file,
 static const struct proc_ops sim_detect_ops = {
 	.proc_read  = proc_sim_detect_read,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 #else
 static const struct file_operations sim_detect_ops = {

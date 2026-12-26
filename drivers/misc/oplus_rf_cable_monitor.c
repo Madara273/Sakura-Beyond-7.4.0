@@ -176,10 +176,12 @@ static ssize_t pds_read_proc(struct file *file, char __user *buf, size_t count, 
 
 static const struct proc_ops cable_proc_fops_cable = {
     .proc_read = cable_read_proc,
+    .proc_lseek = default_llseek,
 };
 
 static const struct proc_ops cable_proc_fops_pds = {
     .proc_read = pds_read_proc,
+    .proc_lseek = default_llseek,
 };
 
 //=====================================

@@ -518,6 +518,7 @@ static const struct proc_ops kern_fb_fops = {
 	.proc_write = kernel_fb_write,
 	.proc_read  = kernel_fb_read,
 	.proc_open  = simple_open,
+	.proc_lseek = default_llseek,
 };
 
 static ssize_t crash_cause_read(struct file *file,
@@ -536,6 +537,7 @@ static ssize_t crash_cause_read(struct file *file,
 static const struct proc_ops crash_cause_fops = {
 	.proc_read  = crash_cause_read,
     .proc_open  = simple_open,
+    .proc_lseek = default_llseek,
 };
 
 static int __init kernel_fb_init(void)
