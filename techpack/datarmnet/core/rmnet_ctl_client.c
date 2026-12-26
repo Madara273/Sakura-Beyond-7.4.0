@@ -23,7 +23,6 @@ struct rmnet_ctl_endpoint {
 	struct rmnet_ctl_dev __rcu *dev;
 	struct rmnet_ctl_client __rcu *client;
 	struct dentry *dbgfs_dir;
-	struct dentry *dbgfs_loglvl;
 	void *ipc_log;
 };
 
@@ -48,9 +47,8 @@ void rmnet_ctl_set_dbgfs(bool enable)
 				RMNET_CTL_LOG_NAME, NULL);
 
 		if (!IS_ERR_OR_NULL(ctl_ep.dbgfs_dir))
-			ctl_ep.dbgfs_loglvl = debugfs_create_u8(
-				RMNET_CTL_LOG_LVL, 0644, ctl_ep.dbgfs_dir,
-				&ipc_log_lvl);
+			debugfs_create_u8(RMNET_CTL_LOG_LVL, 0644,
+					  ctl_ep.dbgfs_dir, &ipc_log_lvl);
 
 		if (!ctl_ep.ipc_log)
 			ctl_ep.ipc_log = ipc_log_context_create(
@@ -59,7 +57,6 @@ void rmnet_ctl_set_dbgfs(bool enable)
 		debugfs_remove_recursive(ctl_ep.dbgfs_dir);
 		ipc_log_context_destroy(ctl_ep.ipc_log);
 		ctl_ep.dbgfs_dir = NULL;
-		ctl_ep.dbgfs_loglvl = NULL;
 		ctl_ep.ipc_log = NULL;
 	}
 }
@@ -88,7 +85,7 @@ void rmnet_ctl_endpoint_post(const void *data, size_t len)
 			skb->protocol = htons(ETH_P_MAP);
 			client->hooks.ctl_dl_client_hook(skb);
 		} else {
-			kfree(skb);
+			kfree_skb(skb);
 		}
 
 		rcu_read_unlock();

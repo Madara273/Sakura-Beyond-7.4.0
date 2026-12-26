@@ -97,7 +97,7 @@ TRACE_EVENT(dfc_flow_check,
 	),
 
 	TP_fast_assign(
-		__assign_str(dev_name)
+		__assign_str(dev_name);
 		__entry->bearer_id = bearer_id;
 		__entry->len = len;
 		__entry->mark = mark;
@@ -126,7 +126,7 @@ TRACE_EVENT(dfc_flow_info,
 	),
 
 	TP_fast_assign(
-		__assign_str(dev_name)
+		__assign_str(dev_name);
 		__entry->bid = bearer_id;
 		__entry->fid = flow_id;
 		__entry->ip = ip_type;

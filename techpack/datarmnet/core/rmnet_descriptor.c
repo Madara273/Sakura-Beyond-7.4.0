@@ -273,9 +273,7 @@ int rmnet_frag_descriptor_add_frag(struct rmnet_frag_descriptor *frag_desc,
 
 	INIT_LIST_HEAD(&frag->list);
 	get_page(p);
-	__skb_frag_set_page(&frag->frag, p);
-	skb_frag_size_set(&frag->frag, len);
-	skb_frag_off_set(&frag->frag, page_offset);
+	skb_frag_fill_page_desc(&frag->frag, p, page_offset, len);
 	list_add_tail(&frag->list, &frag_desc->frags);
 	frag_desc->len += len;
 	return 0;
@@ -779,7 +777,7 @@ static struct sk_buff *rmnet_alloc_skb(struct rmnet_frag_descriptor *frag_desc,
 			goto skip_frags;
 
 		if (!rmnet_frag_pull(frag_desc, port, hdr_len)) {
-			kfree(head_skb);
+			kfree_skb(head_skb);
 			return NULL;
 		}
 	} else {
