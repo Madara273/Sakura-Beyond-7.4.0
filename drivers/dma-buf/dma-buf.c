@@ -876,6 +876,26 @@ void dma_buf_put(struct dma_buf *dmabuf)
 }
 EXPORT_SYMBOL_NS_GPL(dma_buf_put, "DMA_BUF");
 
+/**
+ * dma_buf_put_sync - decreases refcount of the buffer
+ * @dmabuf:	[in]	buffer to reduce refcount of
+ *
+ * Unlike dma_buf_put(), the memory is released before this returns when the
+ * refcount becomes 0, also in a kernel thread. This may sleep and should only
+ * be called by kernel threads. If in doubt, use dma_buf_put().
+ */
+void dma_buf_put_sync(struct dma_buf *dmabuf)
+{
+	if (WARN_ON(!dmabuf || !dmabuf->file))
+		return;
+
+	might_sleep();
+
+	DMA_BUF_TRACE(trace_dma_buf_put, dmabuf);
+	__fput_sync(dmabuf->file);
+}
+EXPORT_SYMBOL_NS_GPL(dma_buf_put_sync, "DMA_BUF");
+
 static int dma_buf_wrap_sg_table(struct sg_table **sg_table)
 {
 	struct scatterlist *to_sg, *from_sg;
