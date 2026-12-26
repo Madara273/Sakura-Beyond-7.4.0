@@ -53,6 +53,13 @@ enum snd_jack_types {
 	SND_JACK_BTN_3		= 0x0800,
 	SND_JACK_BTN_4		= 0x0400,
 	SND_JACK_BTN_5		= 0x0200,
+
+#ifdef CONFIG_AUDIO_QGKI
+	/* States of the headset detection, never reported as a switch */
+	SND_JACK_OC_HPHL	= 0x10000,
+	SND_JACK_OC_HPHR	= 0x20000,
+	SND_JACK_UNSUPPORTED	= 0x40000,
+#endif
 };
 
 /* Keep in sync with definitions above */
