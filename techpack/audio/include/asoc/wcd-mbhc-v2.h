@@ -361,8 +361,8 @@ struct wcd_mbhc_btn_detect_cfg {
 	s16 v_btn_press_delta_sta;
 	s16 v_btn_press_delta_cic;
 	u16 t_btn0_timeout;
-	s16 _v_btn_low[]; /* v_btn_low[num_btn] */
-	s16 _v_btn_high[]; /* v_btn_high[num_btn] */
+	s16 _v_btn_low[0]; /* v_btn_low[num_btn] */
+	s16 _v_btn_high[0]; /* v_btn_high[num_btn] */
 	u8 _n_ready[2];
 	u8 _n_cic[2];
 	u8 _gain[2];
@@ -376,8 +376,8 @@ struct wcd_mbhc_imped_detect_cfg {
 	u16 _t_dac_ramp_time;
 	u16 _rhph_high;
 	u16 _rhph_low;
-	u16 _rload[]; /* rload[n_rload] */
-	u16 _alpha[]; /* alpha[n_rload] */
+	u16 _rload[0]; /* rload[n_rload] */
+	u16 _alpha[0]; /* alpha[n_rload] */
 	u16 _beta[3];
 } __packed;
 
