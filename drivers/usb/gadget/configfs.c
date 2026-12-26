@@ -1880,7 +1880,10 @@ static int configfs_composite_setup(struct usb_gadget *gadget,
 		return 0;
 	}
 
-	ret = composite_setup(gadget, ctrl);
+	/* The accessory function answers before it is part of a config */
+	ret = acc_ctrlrequest_composite(cdev, ctrl);
+	if (ret < 0)
+		ret = composite_setup(gadget, ctrl);
 	spin_unlock_irqrestore(&gi->spinlock, flags);
 	return ret;
 }
@@ -1894,6 +1897,13 @@ static void configfs_composite_disconnect(struct usb_gadget *gadget)
 	cdev = get_gadget_data(gadget);
 	if (!cdev)
 		return;
+
+	/*
+	 * accessory HID support can be active while the
+	 * accessory function is not actually enabled,
+	 * so we need to inform it when we are disconnected.
+	 */
+	acc_disconnect();
 
 	gi = container_of(cdev, struct gadget_info, cdev);
 	spin_lock_irqsave(&gi->spinlock, flags);
@@ -1916,6 +1926,8 @@ static void configfs_composite_reset(struct usb_gadget *gadget)
 	cdev = get_gadget_data(gadget);
 	if (!cdev)
 		return;
+
+	acc_disconnect();
 
 	gi = container_of(cdev, struct gadget_info, cdev);
 	spin_lock_irqsave(&gi->spinlock, flags);
