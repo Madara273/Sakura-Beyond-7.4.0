@@ -19,6 +19,7 @@
 #include <linux/spinlock.h>
 #include <linux/shmem_fs.h>
 #include <linux/dma-buf.h>
+#include <linux/sakura_dma_buf.h>
 #include <linux/pfn_t.h>
 #include <linux/ion.h>
 
@@ -336,7 +337,7 @@ dma_addr_t msm_gem_get_dma_addr(struct drm_gem_object *obj)
 	struct sg_table *sgt;
 
 	if (!msm_obj->sgt) {
-		sgt = dma_buf_map_attachment(obj->import_attach,
+		sgt = dma_buf_map_attachment_unlocked(obj->import_attach,
 						DMA_BIDIRECTIONAL);
 		if (IS_ERR_OR_NULL(sgt)) {
 			DRM_ERROR("dma_buf_map_attachment failure, err=%ld\n",
@@ -448,7 +449,7 @@ static int msm_gem_get_iova_locked(struct drm_gem_object *obj,
 					 msm_obj->obj_dirty);
 
 			if (msm_obj->sgt)
-				dma_buf_unmap_attachment(obj->import_attach,
+				dma_buf_unmap_attachment_unlocked(obj->import_attach,
 					msm_obj->sgt, DMA_BIDIRECTIONAL);
 			dma_buf_detach(dmabuf, obj->import_attach);
 
@@ -746,7 +747,7 @@ static void *get_vaddr(struct drm_gem_object *obj, unsigned madv)
 				goto fail;
 
 			msm_obj->vaddr =
-				dma_buf_vmap(obj->import_attach->dmabuf);
+				dma_buf_vmap_addr(obj->import_attach->dmabuf);
 		} else {
 			msm_obj->vaddr = vmap(pages, obj->size >> PAGE_SHIFT,
 				VM_MAP, pgprot_writecombine(PAGE_KERNEL));
@@ -865,7 +866,7 @@ static void msm_gem_vunmap_locked(struct drm_gem_object *obj)
 		return;
 
 	if (obj->import_attach) {
-		dma_buf_vunmap(obj->import_attach->dmabuf, msm_obj->vaddr);
+		dma_buf_vunmap_addr(obj->import_attach->dmabuf, msm_obj->vaddr);
 		dma_buf_end_cpu_access(obj->import_attach->dmabuf,
 						DMA_BIDIRECTIONAL);
 	} else {
@@ -1028,7 +1029,7 @@ void msm_gem_free_object(struct drm_gem_object *obj)
 
 	if (obj->import_attach) {
 		if (msm_obj->vaddr)
-			dma_buf_vunmap(obj->import_attach->dmabuf, msm_obj->vaddr);
+			dma_buf_vunmap_addr(obj->import_attach->dmabuf, msm_obj->vaddr);
 
 		/* Don't drop the pages for imported dmabuf, as they are not
 		 * ours, just free the array we allocated:
@@ -1248,7 +1249,7 @@ int msm_gem_delayed_import(struct drm_gem_object *obj)
 	 * dma_buf_map_attachment will call dma_map_sg for ion buffer
 	 * mapping, and iova will get mapped when the function returns.
 	 */
-	sgt = dma_buf_map_attachment(attach, DMA_BIDIRECTIONAL);
+	sgt = dma_buf_map_attachment_unlocked(attach, DMA_BIDIRECTIONAL);
 	if (IS_ERR(sgt)) {
 		ret = PTR_ERR(sgt);
 		DRM_ERROR("dma_buf_map_attachment failure, err=%d\n",
