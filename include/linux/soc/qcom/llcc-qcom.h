@@ -179,7 +179,7 @@ struct llcc_drv_data {
 	struct llcc_slice_desc *desc;
 };
 
-#if IS_ENABLED(CONFIG_QCOM_LLCC)
+#if IS_ENABLED(CONFIG_QCOM_LLCC) || IS_ENABLED(CONFIG_QCOM_LAHAINA_LLCC)
 /**
  * llcc_slice_getd - get LLCC slice descriptor
  * @uid: usecase_id of the client

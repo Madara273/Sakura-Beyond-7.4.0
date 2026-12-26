@@ -21,6 +21,7 @@
 #include <linux/sysfs.h>
 #include <linux/workqueue.h>
 #include <linux/regulator/consumer.h>
+#include <linux/of.h>
 
 #include <soc/qcom/subsystem_restart.h>
 

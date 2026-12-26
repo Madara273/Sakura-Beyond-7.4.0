@@ -33,6 +33,7 @@
 #include <asm/arch_timer.h>
 #include <linux/soc/qcom/cdsprm.h>
 #include <linux/soc/qcom/cdsprm_cxlimit.h>
+#include <linux/cpu.h>
 
 #define SYSMON_CDSP_FEATURE_L3_RX		1
 #define SYSMON_CDSP_FEATURE_RM_RX		2
@@ -1276,7 +1277,7 @@ static int cdsp_rm_driver_probe(struct platform_device *pdev)
 				&cooling_cells);
 
 	if (cooling_cells && IS_ENABLED(CONFIG_THERMAL)) {
-		tcdev = thermal_of_cooling_device_register(dev->of_node,
+		tcdev = thermal_of_cooling_device_register(dev->of_node, 0,
 							"cdsp", NULL,
 							&cdsp_cooling_ops);
 
@@ -1286,7 +1287,6 @@ static int cdsp_rm_driver_probe(struct platform_device *pdev)
 		}
 
 		gcdsprm.cdsp_tcdev = tcdev;
-		thermal_cdev_update(tcdev);
 	}
 
 	gcdsprm.b_qosinitdone = true;
@@ -1450,7 +1450,7 @@ static int hvx_rm_driver_probe(struct platform_device *pdev)
 				&cooling_cells);
 
 	if (cooling_cells && IS_ENABLED(CONFIG_THERMAL)) {
-		tcdev = thermal_of_cooling_device_register(dev->of_node,
+		tcdev = thermal_of_cooling_device_register(dev->of_node, 0,
 							"hvx", NULL,
 							&hvx_cooling_ops);
 		if (IS_ERR(tcdev)) {
@@ -1458,7 +1458,6 @@ static int hvx_rm_driver_probe(struct platform_device *pdev)
 				"HVX thermal driver reg failed\n");
 		}
 		gcdsprm.hvx_tcdev = tcdev;
-		thermal_cdev_update(tcdev);
 	}
 
 	dev_dbg(dev, "HVX request manager driver probe called\n");

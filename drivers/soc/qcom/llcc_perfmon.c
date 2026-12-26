@@ -12,11 +12,11 @@
 #include <linux/io.h>
 #include <linux/hrtimer.h>
 #include <linux/regmap.h>
-#include <linux/soc/qcom/llcc-qcom.h>
 #include <linux/module.h>
 #include <linux/clk.h>
 #include "llcc_events.h"
 #include "llcc_perfmon.h"
+#include "llcc-slice.h"
 
 #define LLCC_PERFMON_NAME		"qcom_llcc_perfmon"
 #define MAX_CNTR			16
@@ -1249,7 +1249,7 @@ static int llcc_perfmon_probe(struct platform_device *pdev)
 {
 	int result = 0;
 	struct llcc_perfmon_private *llcc_priv;
-	struct llcc_drv_data *llcc_driv_data = pdev->dev.platform_data;
+	struct llcc_slice_drv_data *llcc_driv_data = pdev->dev.platform_data;
 	uint32_t val;
 
 	llcc_priv = devm_kzalloc(&pdev->dev, sizeof(*llcc_priv), GFP_KERNEL);

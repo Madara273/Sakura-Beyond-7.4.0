@@ -167,7 +167,7 @@
 struct spcom_msg_hdr {
 	uint32_t reserved;	/* for future use */
 	uint32_t txn_id;	/* transaction id */
-	char buf[0];		/* Variable buffer size, must be last field */
+	char buf[];		/* Variable buffer size, must be last field */
 } __packed;
 
 /**

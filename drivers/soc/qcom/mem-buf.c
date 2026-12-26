@@ -1024,7 +1024,7 @@ static int mem_buf_map_mem_s1(struct hh_sgl_desc *sgl_desc)
 	int i, ret;
 	unsigned int nid;
 	u64 base, size;
-	struct mhp_restrictions restrictions = {};
+	struct mhp_params params = { .pgprot = pgprot_mhp(PAGE_KERNEL) };
 
 	if (!sgl_desc || !sgl_desc->n_sgl_entries)
 		return -EINVAL;
@@ -1043,8 +1043,8 @@ static int mem_buf_map_mem_s1(struct hh_sgl_desc *sgl_desc)
 			goto err_add_mem;
 		}
 		nid = memory_add_physaddr_to_nid(base);
-		memblock_add_node(base, size, nid);
-		ret = arch_add_memory(nid, base, size, &restrictions);
+		memblock_add_node(base, size, nid, MEMBLOCK_NONE);
+		ret = arch_add_memory(nid, base, size, &params);
 		if (ret) {
 			pr_err("%s failed to map memory in stage 1 rc: %d\n",
 			       __func__, ret);
@@ -1060,8 +1060,7 @@ err_add_mem:
 	for (i = i - 1; i >= 0; i--) {
 		base = sgl_desc->sgl_entries[i].ipa_base;
 		size = sgl_desc->sgl_entries[i].size;
-		nid = memory_add_physaddr_to_nid(base);
-		arch_remove_memory(nid, base, size, NULL);
+		arch_remove_memory(base, size, NULL, NULL);
 		memblock_remove(base, size);
 	}
 
@@ -1079,7 +1078,7 @@ static inline int mem_buf_map_mem_s1(struct hh_sgl_desc *sgl_desc)
 static int mem_buf_unmap_mem_s1(struct hh_sgl_desc *sgl_desc)
 {
 	int ret;
-	unsigned int i, nid;
+	unsigned int i;
 	u64 base, size;
 
 	if (!sgl_desc || !sgl_desc->n_sgl_entries)
@@ -1091,8 +1090,7 @@ static int mem_buf_unmap_mem_s1(struct hh_sgl_desc *sgl_desc)
 	for (i = 0; i < sgl_desc->n_sgl_entries; i++) {
 		base = sgl_desc->sgl_entries[i].ipa_base;
 		size = sgl_desc->sgl_entries[i].size;
-		nid = memory_add_physaddr_to_nid(base);
-		arch_remove_memory(nid, base, size, NULL);
+		arch_remove_memory(base, size, NULL, NULL);
 		ret = memblock_remove(base, size);
 		if (ret) {
 			pr_err("%s: memblock_remove failed rc: %d\n", __func__,

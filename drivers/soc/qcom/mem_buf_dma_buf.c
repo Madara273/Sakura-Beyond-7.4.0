@@ -4,6 +4,8 @@
  */
 
 #include "mem-buf-private.h"
+#include <linux/dma-map-ops.h>
+#include <linux/vmalloc.h>
 
 static struct sg_table *dup_hh_sgl_desc_to_sgt(struct hh_sgl_desc *sgl_desc)
 {
@@ -252,7 +254,7 @@ static void *mem_buf_buffer_kmap_get(struct mem_buf_import *import_buf)
 static void mem_buf_buffer_kmap_put(struct mem_buf_import *import_buf)
 {
 	if (import_buf->kmap_cnt == 0) {
-		pr_warn_ratelimited("membuf client likely missing a call to dma_buf_kmap or dma_buf_vmap, pid:%d\n",
+		pr_warn_ratelimited("membuf client likely missing a call to dma_buf_vmap, pid:%d\n",
 				    current->pid);
 		return;
 	}
@@ -264,7 +266,7 @@ static void mem_buf_buffer_kmap_put(struct mem_buf_import *import_buf)
 	}
 }
 
-static void *mem_buf_dma_buf_vmap(struct dma_buf *dmabuf)
+static int mem_buf_dma_buf_vmap(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	struct mem_buf_import *import_buf = dmabuf->priv;
 	void *vaddr;
@@ -272,41 +274,22 @@ static void *mem_buf_dma_buf_vmap(struct dma_buf *dmabuf)
 	mutex_lock(&import_buf->lock);
 	vaddr = mem_buf_buffer_kmap_get(import_buf);
 	mutex_unlock(&import_buf->lock);
+	if (IS_ERR(vaddr))
+		return PTR_ERR(vaddr);
 
-	return vaddr;
+	iosys_map_set_vaddr(map, vaddr);
+
+	return 0;
 }
 
-static void mem_buf_dma_buf_vunmap(struct dma_buf *dmabuf, void *vaddr)
+static void mem_buf_dma_buf_vunmap(struct dma_buf *dmabuf,
+				   struct iosys_map *map)
 {
 	struct mem_buf_import *import_buf = dmabuf->priv;
 
 	mutex_lock(&import_buf->lock);
 	mem_buf_buffer_kmap_put(import_buf);
 	mutex_unlock(&import_buf->lock);
-}
-
-static void *mem_buf_dma_buf_kmap(struct dma_buf *dmabuf, unsigned long offset)
-{
-	/*
-	 * TODO: Once clients remove their hacks where they assume kmap(ed)
-	 * addresses are virtually contiguous implement this properly
-	 */
-	void *vaddr = mem_buf_dma_buf_vmap(dmabuf);
-
-	if (IS_ERR(vaddr))
-		return vaddr;
-
-	return vaddr + offset * PAGE_SIZE;
-}
-
-static void mem_buf_dma_buf_kunmap(struct dma_buf *dmabuf, unsigned long offset,
-			       void *ptr)
-{
-	/*
-	 * TODO: Once clients remove their hacks where they assume kmap(ed)
-	 * addresses are virtually contiguous implement this properly
-	 */
-	mem_buf_dma_buf_vunmap(dmabuf, ptr);
 }
 
 static int mem_buf_dma_buf_begin_cpu_access(struct dma_buf *dmabuf,
@@ -456,8 +439,6 @@ const struct dma_buf_ops mem_buf_dma_buf_ops = {
 	.end_cpu_access = mem_buf_dma_buf_end_cpu_access,
 	.begin_cpu_access_partial = mem_buf_dma_buf_begin_cpu_access_partial,
 	.end_cpu_access_partial = mem_buf_dma_buf_end_cpu_access_partial,
-	.map = mem_buf_dma_buf_kmap,
-	.unmap = mem_buf_dma_buf_kunmap,
 	.vmap = mem_buf_dma_buf_vmap,
 	.vunmap = mem_buf_dma_buf_vunmap,
 };

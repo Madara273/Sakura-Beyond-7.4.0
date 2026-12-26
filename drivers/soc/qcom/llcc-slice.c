@@ -15,7 +15,9 @@
 #include <linux/regmap.h>
 #include <linux/sizes.h>
 #include <linux/slab.h>
-#include <linux/soc/qcom/llcc-tcm.h>
+
+#include "llcc-slice.h"
+#include <linux/of.h>
 
 #define ACTIVATE                      BIT(0)
 #define DEACTIVATE                    BIT(1)
@@ -56,7 +58,7 @@
 
 #define BANK_OFFSET_STRIDE            0x80000
 
-static struct llcc_drv_data *drv_data = (void *) -EPROBE_DEFER;
+static struct llcc_slice_drv_data *drv_data = (void *) -EPROBE_DEFER;
 
 static struct regmap_config llcc_regmap_config = {
 	.reg_bits = 32,

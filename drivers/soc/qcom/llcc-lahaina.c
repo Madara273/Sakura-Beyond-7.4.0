@@ -8,7 +8,8 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
-#include <linux/soc/qcom/llcc-qcom.h>
+
+#include "llcc-slice.h"
 
 /*
  * SCT entry contains of the following parameters

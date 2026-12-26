@@ -9,6 +9,7 @@
 #include <linux/err.h>
 #include <linux/io.h>
 #include <linux/module.h>
+#include <linux/mm.h>
 #include <linux/platform_device.h>
 #include <linux/of_platform.h>
 #include <linux/of.h>
@@ -606,7 +607,7 @@ static int pil_init_image_trusted(struct pil_desc *pil,
 	if (ret)
 		return ret;
 
-	scm_ret = qcom_scm_pas_init_image(d->pas_id, metadata, size);
+	scm_ret = qcom_scm_pas_init_image(d->pas_id, metadata, size, NULL);
 
 	scm_pas_disable_bw();
 	return scm_ret;

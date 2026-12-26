@@ -28,6 +28,7 @@
 #include <linux/mutex.h>
 #include <linux/cpu.h>
 #include <linux/spinlock.h>
+#include <linux/of_platform.h>
 
 #define INST_EV 0x08
 #define CYC_EV 0x11
