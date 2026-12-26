@@ -732,7 +732,10 @@ static int qti_thermal_change_mode(struct thermal_zone_device *tz,
 	tz->prev_low_trip = -INT_MAX;
 	tz->prev_high_trip = INT_MAX;
 
-	return qti_thermal_set_trips(tz, -INT_MAX, INT_MAX);
+	/* The ADC driver refuses an open window, that must not stop the zone. */
+	qti_thermal_set_trips(tz, -INT_MAX, INT_MAX);
+
+	return 0;
 }
 
 static const struct thermal_zone_device_ops qti_thermal_ops = {
