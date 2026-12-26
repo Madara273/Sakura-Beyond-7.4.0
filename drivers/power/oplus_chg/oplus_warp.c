@@ -2804,6 +2804,13 @@ static void oplus_chg_asic_init_work(struct work_struct *work)
 				struct oplus_warp_chip, asic_init_work);
 	struct oplus_chg_asic *asic;
 
+	/*
+	 * Every driver starts this work. A second search would reset the chip
+	 * that was found already, in the middle of its firmware check.
+	 */
+	if (chip->vops)
+		return;
+
 	mutex_lock(&chip->asic_list_lock);
 	if (chip->asic_list.next != &chip->asic_list)
 		asic = container_of(chip->asic_list.next, struct oplus_chg_asic, list);
