@@ -120,7 +120,7 @@ static int __tri_led_config_pwm(struct qpnp_led_dev *led,
 	pstate.output_type = led->led_setting.breath ?
 		PWM_OUTPUT_MODULATED : PWM_OUTPUT_FIXED;
 
-	rc = pwm_apply_state(led->pwm_dev, &pstate);
+	rc = pwm_apply_might_sleep(led->pwm_dev, &pstate);
 
 	if (rc < 0)
 		dev_err(led->chip->dev, "Apply PWM state for %s led failed, rc=%d\n",
@@ -537,7 +537,8 @@ static int qpnp_tri_led_parse_dt(struct qpnp_tri_led_chip *chip)
 							child_node->name;
 
 		led->pwm_dev =
-			devm_of_pwm_get(chip->dev, child_node, NULL);
+			devm_fwnode_pwm_get(chip->dev,
+					    of_fwnode_handle(child_node), NULL);
 		if (IS_ERR(led->pwm_dev)) {
 			rc = PTR_ERR(led->pwm_dev);
 			if (rc != -EPROBE_DEFER)
