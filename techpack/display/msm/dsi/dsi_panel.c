@@ -4389,7 +4389,7 @@ static int dsi_panel_parse_esd_config(struct dsi_panel *panel)
 	if(esd_config->esd_err_flag_enabled) {
 		esd_config->err_flag_gpio = utils->get_named_gpio(utils->data, "oplus,esd-err-flag-gpio", 0);
 		if (!gpio_is_valid(esd_config->err_flag_gpio)) {
-			pr_err("[%s] failed get err_flag gpio, rc=%d\n", esd_config->err_flag_gpio);
+			pr_err("[%s] failed get err_flag gpio, rc=%d\n", panel->name, esd_config->err_flag_gpio);
 		}
 		rc = utils->read_u32(utils->data, "oplus,esd-err-trigger-polarity", &esd_config->err_tirgger_polarity);
 		if (rc) {
@@ -5959,7 +5959,7 @@ int dsi_panel_enable(struct dsi_panel *panel)
 		if (panel->is_secondary) {
 			mutex_unlock(&panel->panel_lock);
 			panel->panel_initialized = true;
-			pr_err("%s current panel [%s], return rc =%d\n", panel->name, rc);
+			pr_err("%s current panel [%s], return rc =%d\n", __func__, panel->name, rc);
 			return rc;
 		}
 	} else
