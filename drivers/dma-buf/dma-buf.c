@@ -165,6 +165,27 @@ static char *dmabuffs_dname(struct dentry *dentry, char *buffer, int buflen)
 			     dentry->d_name.name, ret > 0 ? name : "");
 }
 
+#ifdef CONFIG_DMABUF_DESTRUCTOR_SUPPORT
+static int dma_buf_invoke_dtor(struct dma_buf *dmabuf)
+{
+	int ret = 0;
+
+	if (dmabuf->dtor) {
+		ret = dmabuf->dtor(dmabuf, dmabuf->dtor_data);
+		if (ret < 0)
+			pr_warn_ratelimited("Leaking dmabuf %s because destructor failed error: %d\n",
+					    dmabuf->exp_name, ret);
+	}
+
+	return ret;
+}
+#else
+static inline int dma_buf_invoke_dtor(struct dma_buf *dmabuf)
+{
+	return 0;
+}
+#endif
+
 static void dma_buf_release(struct dentry *dentry)
 {
 	struct dma_buf *dmabuf;
@@ -182,7 +203,8 @@ static void dma_buf_release(struct dentry *dentry)
 	 */
 	BUG_ON(dmabuf->cb_in.active || dmabuf->cb_out.active);
 
-	dmabuf->ops->release(dmabuf);
+	if (!dma_buf_invoke_dtor(dmabuf))
+		dmabuf->ops->release(dmabuf);
 
 	if (dmabuf->resv == (struct dma_resv *)&dmabuf[1])
 		dma_resv_fini(dmabuf->resv);

@@ -500,7 +500,48 @@ struct dma_buf {
 
 		__poll_t active;
 	} cb_in, cb_out;
+
+#ifdef CONFIG_DMABUF_DESTRUCTOR_SUPPORT
+	/** @dtor: called before the exporter releases the buffer */
+	int (*dtor)(struct dma_buf *dmabuf, void *dtor_data);
+
+	/** @dtor_data: passed to @dtor */
+	void *dtor_data;
+#endif
 };
+
+/**
+ * typedef dma_buf_destructor - dma-buf destructor function
+ *
+ * The destructor is called when the dma-buf is freed. If it returns an error,
+ * the release function of the exporter is not called, so that memory which
+ * could not be cleaned up properly is never handed out again.
+ */
+typedef int (*dma_buf_destructor)(struct dma_buf *dmabuf, void *dtor_data);
+
+#ifdef CONFIG_DMABUF_DESTRUCTOR_SUPPORT
+/**
+ * dma_buf_set_destructor - set the destructor of a dma-buf
+ * @dmabuf:	[in]	pointer to dma-buf
+ * @dtor:	[in]	the destructor function
+ * @dtor_data:	[in]	destructor data associated with this buffer
+ */
+static inline int dma_buf_set_destructor(struct dma_buf *dmabuf,
+					 dma_buf_destructor dtor,
+					 void *dtor_data)
+{
+	dmabuf->dtor = dtor;
+	dmabuf->dtor_data = dtor_data;
+	return 0;
+}
+#else
+static inline int dma_buf_set_destructor(struct dma_buf *dmabuf,
+					 dma_buf_destructor dtor,
+					 void *dtor_data)
+{
+	return -ENOTSUPP;
+}
+#endif
 
 /**
  * struct dma_buf_attach_ops - importer operations for an attachment
