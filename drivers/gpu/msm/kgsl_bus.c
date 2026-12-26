@@ -8,7 +8,7 @@
 #include <linux/of.h>
 #include <linux/devfreq.h>
 
-#include "../../devfreq/governor.h"
+#include <linux/devfreq-governor.h>
 #include "kgsl_bus.h"
 #include "kgsl_device.h"
 #include "kgsl_trace.h"
@@ -59,7 +59,7 @@ static void set_ddr_qos(struct kgsl_device *device, int buslevel)
 	 * We need the event lock to protect against concurrent governor
 	 * re-assignments.
 	 */
-	event_mutex_lock(dev);
+	mutex_lock(&dev->event_lock);
 	mutex_lock(&dev->lock);
 	/*
 	 * Update both min/max to make sure correct vote is set regardless
@@ -69,7 +69,7 @@ static void set_ddr_qos(struct kgsl_device *device, int buslevel)
 	dev->max_freq = new_min_freq;
 	ret = update_devfreq(dev);
 	mutex_unlock(&dev->lock);
-	event_mutex_unlock(dev);
+	mutex_unlock(&dev->event_lock);
 
 	if (!ret)
 		cur_min_freq = new_min_freq;

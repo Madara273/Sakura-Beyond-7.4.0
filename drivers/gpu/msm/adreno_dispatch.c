@@ -2931,6 +2931,7 @@ static struct attribute *dispatcher_attrs[] = {
 	&dispatcher_attr_fault_throttle_burst.attr,
 	NULL,
 };
+ATTRIBUTE_GROUPS(dispatcher);
 
 static ssize_t dispatcher_sysfs_show(struct kobject *kobj,
 				   struct attribute *attr, char *buf)
@@ -2966,7 +2967,7 @@ static const struct sysfs_ops dispatcher_sysfs_ops = {
 
 static struct kobj_type ktype_dispatcher = {
 	.sysfs_ops = &dispatcher_sysfs_ops,
-	.default_attrs = dispatcher_attrs,
+	.default_groups = dispatcher_groups,
 };
 
 /**
