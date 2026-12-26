@@ -39,6 +39,7 @@ struct iova_domain {
 
 	struct iova_rcache	*rcaches;
 	struct hlist_node	cpuhp_dead;
+	bool			best_fit;	/* Take the smallest free range */
 
 	ANDROID_VENDOR_DATA(1);
 };
