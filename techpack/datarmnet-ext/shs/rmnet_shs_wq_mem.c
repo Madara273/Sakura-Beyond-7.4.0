@@ -234,6 +234,7 @@ static const struct proc_ops DATARMNET668485bd14 = {
 	.proc_write = DATARMNET4761dcd3fd,
 	.proc_mmap = DATARMNET54418f934d,
 	.proc_release = DATARMNETcfbc4f0c39,
+	.proc_lseek = default_llseek,
 };
 
 static const struct proc_ops DATARMNETe84fbaa6af = {
@@ -242,6 +243,7 @@ static const struct proc_ops DATARMNETe84fbaa6af = {
 	.proc_write = DATARMNET4761dcd3fd,
 	.proc_mmap = DATARMNETc55748448d,
 	.proc_release = DATARMNET2a9f67714f,
+	.proc_lseek = default_llseek,
 };
 
 static const struct proc_ops DATARMNET8fe5f892a8 = {
@@ -250,6 +252,7 @@ static const struct proc_ops DATARMNET8fe5f892a8 = {
 	.proc_write = DATARMNET4761dcd3fd,
 	.proc_mmap = DATARMNET43c6d751a2,
 	.proc_release = DATARMNET968bc5b80d,
+	.proc_lseek = default_llseek,
 };
 
 static const struct proc_ops DATARMNET0104d40d4b = {
@@ -258,6 +261,7 @@ static const struct proc_ops DATARMNET0104d40d4b = {
 	.proc_write = DATARMNET4761dcd3fd,
 	.proc_mmap = DATARMNET7cc042bdf3,
 	.proc_release = DATARMNET59b415aded,
+	.proc_lseek = default_llseek,
 };
 
 static const struct proc_ops DATARMNET6eb63d9ad0 = {
@@ -266,6 +270,7 @@ static const struct proc_ops DATARMNET6eb63d9ad0 = {
 	.proc_write = DATARMNET4761dcd3fd,
 	.proc_mmap = DATARMNET444e2eb654,
 	.proc_release = DATARMNET18464ea5e3,
+	.proc_lseek = default_llseek,
 };
 
 void DATARMNET28a80d526e(
