@@ -14,6 +14,7 @@
 #include <linux/interrupt.h>
 #include <linux/dma-mapping.h>
 #include <linux/dma-buf.h>
+#include <linux/sakura_dma_buf.h>
 #include <linux/clk.h>
 #include <linux/clk/qcom.h>
 
@@ -1382,7 +1383,7 @@ static void sde_hw_rotator_map_vaddr(struct sde_dbg_buf *dbgbuf,
 
 	if (dbgbuf->dmabuf && (dbgbuf->buflen > 0)) {
 		dma_buf_begin_cpu_access(dbgbuf->dmabuf, DMA_FROM_DEVICE);
-		dbgbuf->vaddr = dma_buf_vmap(dbgbuf->dmabuf);
+		dbgbuf->vaddr = dma_buf_vmap_addr(dbgbuf->dmabuf);
 		SDEROT_DBG("vaddr mapping: 0x%pK/%ld w:%d/h:%d\n",
 				dbgbuf->vaddr, dbgbuf->buflen,
 				dbgbuf->width, dbgbuf->height);
@@ -1396,7 +1397,7 @@ static void sde_hw_rotator_map_vaddr(struct sde_dbg_buf *dbgbuf,
 static void sde_hw_rotator_unmap_vaddr(struct sde_dbg_buf *dbgbuf)
 {
 	if (dbgbuf->vaddr) {
-		dma_buf_kunmap(dbgbuf->dmabuf, 0, dbgbuf->vaddr);
+		dma_buf_vunmap_addr(dbgbuf->dmabuf, dbgbuf->vaddr);
 		dma_buf_end_cpu_access(dbgbuf->dmabuf, DMA_FROM_DEVICE);
 	}
 
@@ -2670,7 +2671,7 @@ static int sde_hw_rotator_swts_create(struct sde_hw_rotator *rot)
 		goto err_put;
 	}
 
-	data->srcp_table = dma_buf_map_attachment(data->srcp_attachment,
+	data->srcp_table = dma_buf_map_attachment_unlocked(data->srcp_attachment,
 			DMA_BIDIRECTIONAL);
 	if (IS_ERR_OR_NULL(data->srcp_table)) {
 		SDEROT_ERR("dma_buf_map_attachment error\n");
@@ -2694,7 +2695,7 @@ static int sde_hw_rotator_swts_create(struct sde_hw_rotator *rot)
 
 	return rc;
 err_unmap:
-	dma_buf_unmap_attachment(data->srcp_attachment, data->srcp_table,
+	dma_buf_unmap_attachment_unlocked(data->srcp_attachment, data->srcp_table,
 			DMA_FROM_DEVICE);
 err_detach:
 	dma_buf_detach(data->srcp_dma_buf, data->srcp_attachment);
@@ -2717,7 +2718,7 @@ static void sde_hw_rotator_swts_destroy(struct sde_hw_rotator *rot)
 
 	sde_smmu_unmap_dma_buf(data->srcp_table, SDE_IOMMU_DOMAIN_ROT_UNSECURE,
 			DMA_FROM_DEVICE, data->srcp_dma_buf);
-	dma_buf_unmap_attachment(data->srcp_attachment, data->srcp_table,
+	dma_buf_unmap_attachment_unlocked(data->srcp_attachment, data->srcp_table,
 			DMA_FROM_DEVICE);
 	dma_buf_detach(data->srcp_dma_buf, data->srcp_attachment);
 	dma_buf_put(data->srcp_dma_buf);
