@@ -255,10 +255,15 @@ out:
 	list_for_each_entry_reverse(n, &visited_list, search_list)
 		n->is_traversed = false;
 
-	if (found)
-		path = path_init(dev, dst, depth);
+	if (!found)
+		return path;
 
-	return path;
+	/* A linked node may exist before its provider has probed */
+	for (i = 0, n = dst; i < depth; i++, n = n->reverse)
+		if (!n->provider)
+			return ERR_PTR(-EPROBE_DEFER);
+
+	return path_init(dev, dst, depth);
 }
 
 /*
