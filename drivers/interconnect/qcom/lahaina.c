@@ -2553,6 +2553,17 @@ static struct platform_driver qnoc_driver = {
 
 static int __init qnoc_driver_init(void)
 {
+	const struct qcom_icc_desc *desc;
+	size_t i, j;
+
+	/* The node tables are indexed by the global numbers of dt-bindings */
+	for (i = 0; i < ARRAY_SIZE(qnoc_of_match) - 1; i++) {
+		desc = qnoc_of_match[i].data;
+		for (j = 0; j < desc->num_nodes; j++)
+			if (desc->nodes[j])
+				desc->nodes[j]->id = j;
+	}
+
 	return platform_driver_register(&qnoc_driver);
 }
 core_initcall(qnoc_driver_init);

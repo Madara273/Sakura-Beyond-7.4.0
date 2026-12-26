@@ -101,6 +101,7 @@ struct qcom_icc_qosbox {
 struct qcom_icc_node {
 	const char *name;
 	struct icc_node *node;
+	u16 id;
 	u16 num_links;
 	u16 channels;
 	u16 buswidth;
