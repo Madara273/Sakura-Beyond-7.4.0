@@ -13,6 +13,7 @@
 #include <linux/sched.h>
 #include <linux/tick.h>
 #include <trace/events/power.h>
+#include <trace/hooks/cpuidle.h>
 #include <linux/sysfs.h>
 #include <linux/module.h>
 #include <linux/input.h>
@@ -178,7 +179,7 @@ static int set_cpu_min_freq(const char *buf, const struct kernel_param *kp)
 	unsigned int val, cpu;
 	const char *cp = buf;
 	struct cpu_status *i_cpu_stats;
-	struct cpufreq_policy policy;
+	struct cpufreq_policy *policy;
 	struct freq_qos_request *req;
 	int ret = 0;
 
@@ -229,17 +230,21 @@ static int set_cpu_min_freq(const char *buf, const struct kernel_param *kp)
 	for_each_cpu(i, limit_mask_min) {
 		i_cpu_stats = &per_cpu(msm_perf_cpu_stats, i);
 
-		if (cpufreq_get_policy(&policy, i))
+		policy = cpufreq_cpu_get(i);
+		if (!policy)
 			continue;
 
 		if (cpu_online(i)) {
 			req = &per_cpu(qos_req_min, i);
-			if (freq_qos_update_request(req, i_cpu_stats->min) < 0)
+			if (freq_qos_update_request(req, i_cpu_stats->min) < 0) {
+				cpufreq_cpu_put(policy);
 				break;
+			}
 		}
 
-		for_each_cpu(j, policy.related_cpus)
+		for_each_cpu(j, policy->related_cpus)
 			cpumask_clear_cpu(j, limit_mask_min);
+		cpufreq_cpu_put(policy);
 	}
 	cpus_read_unlock();
 
@@ -271,7 +276,7 @@ static int set_cpu_max_freq(const char *buf, const struct kernel_param *kp)
 	unsigned int val, cpu;
 	const char *cp = buf;
 	struct cpu_status *i_cpu_stats;
-	struct cpufreq_policy policy;
+	struct cpufreq_policy *policy;
 	struct freq_qos_request *req;
 	int ret = 0;
 
@@ -314,17 +319,21 @@ static int set_cpu_max_freq(const char *buf, const struct kernel_param *kp)
 	cpus_read_lock();
 	for_each_cpu(i, limit_mask_max) {
 		i_cpu_stats = &per_cpu(msm_perf_cpu_stats, i);
-		if (cpufreq_get_policy(&policy, i))
+		policy = cpufreq_cpu_get(i);
+		if (!policy)
 			continue;
 
 		if (cpu_online(i)) {
 			req = &per_cpu(qos_req_max, i);
-			if (freq_qos_update_request(req, i_cpu_stats->max) < 0)
+			if (freq_qos_update_request(req, i_cpu_stats->max) < 0) {
+				cpufreq_cpu_put(policy);
 				break;
+			}
 		}
 
-		for_each_cpu(j, policy.related_cpus)
+		for_each_cpu(j, policy->related_cpus)
 			cpumask_clear_cpu(j, limit_mask_max);
+		cpufreq_cpu_put(policy);
 	}
 	cpus_read_unlock();
 
@@ -691,28 +700,21 @@ static int msm_perf_idle_read_events(unsigned int cpu)
 	return ret;
 }
 
-static int msm_perf_idle_notif(struct notifier_block *nb, unsigned long action,
-							void *data)
+static void msm_perf_idle_enter(void *data, int *state,
+				struct cpuidle_device *dev)
 {
-	int ret = NOTIFY_OK;
 	int cpu = smp_processor_id();
 
-	switch (action) {
-	case IDLE_START:
-		__this_cpu_write(cpu_is_idle, true);
-		if (!per_cpu(cpu_is_hp, cpu))
-			ret = msm_perf_idle_read_events(cpu);
-		break;
-	case IDLE_END:
-		__this_cpu_write(cpu_is_idle, false);
-		break;
-	}
-	return NOTIFY_OK;
+	__this_cpu_write(cpu_is_idle, true);
+	if (!per_cpu(cpu_is_hp, cpu))
+		msm_perf_idle_read_events(cpu);
 }
 
-static struct notifier_block msm_perf_event_idle_nb = {
-	.notifier_call = msm_perf_idle_notif,
-};
+static void msm_perf_idle_exit(void *data, int state,
+			       struct cpuidle_device *dev)
+{
+	__this_cpu_write(cpu_is_idle, false);
+}
 
 static int events_notify_userspace(void *data)
 {
@@ -1165,7 +1167,7 @@ static int __init msm_performance_init(void)
 			per_cpu(cpu_is_hp, cpu) = true;
 	}
 
-	ret = cpuhp_setup_state_nocalls(CPUHP_AP_ONLINE_DYN,
+	ret = cpuhp_setup_state_nocalls_cpuslocked(CPUHP_AP_ONLINE_DYN,
 		"msm_performance_cpu_hotplug",
 		hotplug_notify_up,
 		hotplug_notify_down);
@@ -1176,7 +1178,8 @@ static int __init msm_performance_init(void)
 	init_notify_group();
 	init_pmu_counter();
 
-	idle_notifier_register(&msm_perf_event_idle_nb);
+	register_trace_android_vh_cpu_idle_enter(msm_perf_idle_enter, NULL);
+	register_trace_android_vh_cpu_idle_exit(msm_perf_idle_exit, NULL);
 #endif
 	return 0;
 }

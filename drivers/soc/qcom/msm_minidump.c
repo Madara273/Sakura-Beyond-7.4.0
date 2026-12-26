@@ -83,7 +83,8 @@ static inline unsigned int set_section_name(const char *name)
 		return 0;
 
 	ret = idx;
-	idx += strlcpy((strtab + idx), name, MAX_REGION_NAME_LENGTH);
+	strscpy(strtab + idx, name, MAX_REGION_NAME_LENGTH);
+	idx += strlen(name);
 	minidump_elfheader.strtable_idx = idx + 1;
 
 	return ret;

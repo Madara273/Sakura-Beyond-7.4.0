@@ -32,6 +32,7 @@
 #include <linux/kthread.h>
 
 #include <linux/uaccess.h>
+#include <linux/of.h>
 #include <asm/setup.h>
 #define CREATE_TRACE_POINTS
 #include <trace/events/trace_msm_pil_event.h>
@@ -850,7 +851,8 @@ static int pil_setup_region(struct pil_priv *priv, const struct pil_mdt *mdt)
 	return ret;
 }
 
-static int pil_cmp_seg(void *priv, struct list_head *a, struct list_head *b)
+static int pil_cmp_seg(void *priv, const struct list_head *a,
+		       const struct list_head *b)
 {
 	int ret = 0;
 	struct pil_seg *seg_a = list_entry(a, struct pil_seg, list);
@@ -1444,8 +1446,6 @@ EXPORT_SYMBOL(pil_is_timeout_disabled);
 static int collect_aux_minidump_ids(struct pil_desc *desc)
 {
 	u32 id;
-	const __be32 *p;
-	struct property *prop;
 	unsigned int i = 0;
 	void *aux_toc_addr;
 	struct device_node *node = desc->dev->of_node;
@@ -1469,8 +1469,7 @@ static int collect_aux_minidump_ids(struct pil_desc *desc)
 			return -ENOMEM;
 		}
 
-		of_property_for_each_u32(node, "qcom,aux-minidump-ids", prop,
-					 p, id) {
+		of_property_for_each_u32(node, "qcom,aux-minidump-ids", id) {
 			desc->aux_minidump_ids[i] = id;
 			aux_toc_addr = &g_md_toc->md_ss_toc[id];
 			pr_debug("Minidump: aux_toc_addr is %pa and id: %d\n",

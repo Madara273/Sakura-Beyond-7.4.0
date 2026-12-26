@@ -14,11 +14,7 @@ struct llcc_tcm_data {
 	size_t mem_size;
 };
 
-int qcom_llcc_tcm_probe(struct platform_device *pdev,
-		const struct llcc_slice_config *table, size_t size,
-		struct device_node *node);
-
-#if IS_ENABLED(CONFIG_QCOM_LLCC)
+#if IS_ENABLED(CONFIG_QCOM_LAHAINA_LLCC)
 
 struct llcc_tcm_data *llcc_tcm_activate(void);
 

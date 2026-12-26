@@ -11,6 +11,8 @@
 #include <linux/soc/qcom/llcc-qcom.h>
 #include <linux/soc/qcom/llcc-tcm.h>
 
+#include "llcc-slice.h"
+
 struct llcc_tcm_drv_data {
 	struct device *dev;
 	struct llcc_slice_desc *tcm_slice;

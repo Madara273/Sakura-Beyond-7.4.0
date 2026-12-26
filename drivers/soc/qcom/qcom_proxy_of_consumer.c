@@ -74,11 +74,20 @@ static struct platform_driver qcom_proxy_of_consumer_driver = {
 	},
 };
 
+/*
+ * Without sleep callbacks the PM core marks the device as active on resume, but
+ * nobody turns its clock on, and the next runtime suspend turns it off twice.
+ */
+static const struct dev_pm_ops qcom_proxy_amba_of_consumer_pm_ops = {
+	SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend, pm_runtime_force_resume)
+};
+
 static struct amba_driver qcom_proxy_amba_of_consumer_driver = {
 	.probe = qcom_proxy_amba_of_consumer_probe,
 	.id_table = qcom_proxy_amba_of_consumer_match,
 	.drv = {
 		.name = "qcom_proxy_amba_of_consumer",
+		.pm = pm_sleep_ptr(&qcom_proxy_amba_of_consumer_pm_ops),
 	},
 };
 

@@ -28,9 +28,9 @@
 #include <linux/syscore_ops.h>
 #include <linux/sort.h>
 #include <linux/kernel_stat.h>
-#include <linux/irq_cpustat.h>
 #include <linux/kallsyms.h>
 #include <linux/kdebug.h>
+#include <linux/panic_notifier.h>
 
 #define MASK_SIZE        32
 #define COMPARE_RET      -1
@@ -313,7 +313,7 @@ static void release_boot_log_buf(void) { }
  *  will cause the watchdog counter to be frozen.
  *
  */
-static int qcom_wdt_suspend(void)
+static int qcom_wdt_suspend(void *data)
 {
 	if (!wdog_data)
 		return 0;
@@ -339,7 +339,7 @@ static int qcom_wdt_suspend(void)
  *  This will cause the watchdog counter to be reset and resumed.
  *
  */
-static void qcom_wdt_resume(void)
+static void qcom_wdt_resume(void *data)
 {
 	if (!wdog_data)
 		return;
@@ -404,11 +404,15 @@ int qcom_wdt_pet_resume(struct device *dev)
 EXPORT_SYMBOL(qcom_wdt_pet_resume);
 #endif
 
-static struct syscore_ops qcom_wdt_syscore_ops = {
+static const struct syscore_ops qcom_wdt_syscore_ops = {
 #ifdef CONFIG_PM_SLEEP
 	.suspend = qcom_wdt_suspend,
 	.resume = qcom_wdt_resume,
 #endif
+};
+
+static struct syscore qcom_wdt_syscore = {
+	.ops = &qcom_wdt_syscore_ops,
 };
 
 static void qcom_wdt_reset_on_oops(struct msm_watchdog_data *wdog_dd,
@@ -595,7 +599,7 @@ static ssize_t qcom_wdt_user_pet_enabled_set(struct device *dev,
 	unsigned long delay_time = 0;
 	bool already_enabled = wdog_dd->user_pet_enabled;
 
-	ret = strtobool(buf, &wdog_dd->user_pet_enabled);
+	ret = kstrtobool(buf, &wdog_dd->user_pet_enabled);
 	if (ret) {
 		dev_err(wdog_dd->dev, "invalid user input\n");
 		return ret;
@@ -762,7 +766,7 @@ void qcom_wdt_remove(struct platform_device *pdev)
 {
 	struct msm_watchdog_data *wdog_dd = platform_get_drvdata(pdev);
 
-	unregister_syscore_ops(&qcom_wdt_syscore_ops);
+	unregister_syscore(&qcom_wdt_syscore);
 	if (!IPI_CORES_IN_LPM)
 		cpu_pm_unregister_notifier(&wdog_dd->wdog_cpu_pm_nb);
 
@@ -1034,7 +1038,7 @@ int qcom_wdt_register(struct platform_device *pdev,
 	if (msm_minidump_add_region(&md_entry) < 0)
 		dev_err(wdog_dd->dev, "Failed to add Wdt data in Minidump\n");
 
-	register_syscore_ops(&qcom_wdt_syscore_ops);
+	register_syscore(&qcom_wdt_syscore);
 
 	return 0;
 err:

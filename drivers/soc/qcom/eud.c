@@ -26,6 +26,9 @@
 #include <linux/power_supply.h>
 #include <linux/qcom_scm.h>
 
+/* Port type of the vendor kernel, it is not in the mainline list */
+#define PORT_EUD_UART		300
+
 #define EUD_ENABLE_CMD 1
 #define EUD_DISABLE_CMD 0
 
@@ -336,7 +339,7 @@ static unsigned int eud_get_mctrl(struct uart_port *port)
 }
 
 static void eud_set_termios(struct uart_port *port, struct ktermios *new,
-				struct ktermios *old)
+				const struct ktermios *old)
 {
 	/* Nothing to do here, but to satisfy the serial core */
 }
@@ -476,8 +479,8 @@ static void eud_uart_rx(struct eud_chip *chip)
 static void eud_uart_tx(struct eud_chip *chip)
 {
 	struct uart_port *port = &chip->port;
-	struct circ_buf *xmit = &port->state->xmit;
 	unsigned int len;
+	unsigned char ch;
 	u32 reg;
 
 	writel_relaxed(UART_ID, chip->eud_reg_base + EUD_REG_COM_TX_ID);
@@ -488,17 +491,9 @@ static void eud_uart_tx(struct eud_chip *chip)
 	}
 	/* Write to Tx Len & Data registers */
 	spin_lock(&port->lock);
-	len = uart_circ_chars_pending(xmit);
-	if (len > 0) {
-		if (len > port->fifosize)
-			len = port->fifosize;
-		while (len--) {
-			writel_relaxed(xmit->buf[xmit->tail],
-			       port->membase + EUD_REG_COM_TX_DAT);
-			xmit->tail = (xmit->tail + 1) & (UART_XMIT_SIZE - 1);
-			port->icount.tx++;
-		}
-	}
+	len = port->fifosize;
+	while (len-- && uart_fifo_get(port, &ch))
+		writel_relaxed(ch, port->membase + EUD_REG_COM_TX_DAT);
 	spin_unlock(&port->lock);
 }
 

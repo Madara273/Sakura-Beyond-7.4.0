@@ -203,7 +203,6 @@ static struct platform_driver glink_probe_driver = {
 	.driver = {
 		.name = "msm_glink",
 		.of_match_table = glink_match_table,
-		.pm = &glink_native_pm_ops,
 	},
 };
 

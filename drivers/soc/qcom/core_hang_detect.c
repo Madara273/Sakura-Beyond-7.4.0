@@ -254,6 +254,7 @@ static int msm_hang_detect_probe(struct platform_device *pdev)
 	struct device_node *cpu_node;
 	struct device_node *node = pdev->dev.of_node;
 	struct hang_detect *hang_det = NULL;
+	struct device *dev_root;
 	int cpu, ret, cpu_count = 0, num_regs = 0;
 	const char *name;
 	u32 *treg, *creg;
@@ -337,9 +338,13 @@ static int msm_hang_detect_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 
+	dev_root = bus_get_dev_root(&cpu_subsys);
+	if (!dev_root)
+		return -ENODEV;
+
 	ret = kobject_init_and_add(&hang_det->kobj, &core_ktype,
-			&cpu_subsys.dev_root->kobj, "%s_%s",
-			"hang_detect", name);
+			&dev_root->kobj, "%s_%s", "hang_detect", name);
+	put_device(dev_root);
 	if (ret) {
 		pr_err("%s: Error in creation kobject_add\n", __func__);
 		goto out_put_kobj;
