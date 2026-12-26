@@ -530,4 +530,26 @@ config LOONGSON2_THERMAL
 	  is higher than the high temperature threshold or lower than the low
 	  temperature threshold, the interrupt will occur.
 
+config THERMAL_TSENS
+	tristate "Qualcomm Technologies Inc. TSENS Temperature driver"
+	depends on THERMAL
+	help
+	  This enables the thermal sysfs driver for the TSENS device. It shows
+	  up in Sysfs as a thermal zone with multiple trip points. Also able
+	  to set threshold temperature for both warm and cool and update
+	  thermal userspace client when a threshold is reached. Warm/Cool
+	  temperature thresholds can be set independently for each sensor.
+
+config QTI_THERMAL
+	bool
+	prompt "Enable QTI Thermal Framework enhancements"
+	depends on THERMAL
+	default y
+	help
+	  Enable the QTI enhancements on the thermal framework. This will
+	  enable enhancements like handling passive evaluation on high
+	  priority queue, using same trip temperature from sensor to algorithm
+	  and enabling user space thermal daemon as a separate client of
+	  cooling device.
+
 endif

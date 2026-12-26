@@ -247,8 +247,8 @@ static int sdpm_clk_device_probe(struct platform_device *pdev)
 		sdpm_clk->clk_data[idx].reg = devm_regulator_get(dev,
 					sdpm_clk->clk_data[idx].clock_name);
 		if (IS_ERR(sdpm_clk->clk_data[idx].reg)) {
-			dev_err(dev, "regulator:%s get err:%d\n",
-					dev, sdpm_clk->clk_data[idx].clock_name,
+			dev_err(dev, "regulator:%s get err:%ld\n",
+					sdpm_clk->clk_data[idx].clock_name,
 					PTR_ERR(sdpm_clk->clk_data[idx].reg));
 			if (PTR_ERR(sdpm_clk->clk_data[idx].reg)
 					== -EPROBE_DEFER)
@@ -295,7 +295,7 @@ static int sdpm_clk_device_probe(struct platform_device *pdev)
 		freq = UINT_MAX;
 		opp = dev_pm_opp_find_freq_floor(cpu_dev, &freq);
 		if (IS_ERR(opp)) {
-			dev_err(dev, "OPP for CPU%d fetch error:%d\n", cpu,
+			dev_err(dev, "OPP for CPU%d fetch error:%ld\n", cpu,
 					PTR_ERR(opp));
 			return PTR_ERR(opp);
 		}

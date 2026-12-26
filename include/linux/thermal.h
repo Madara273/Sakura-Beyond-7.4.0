@@ -23,6 +23,9 @@
 /* No upper/lower limit requirement */
 #define THERMAL_NO_LIMIT	((u32)~0)
 
+/* Highest state of the cooling device, or an offset down from it */
+#define THERMAL_MAX_LIMIT	(THERMAL_NO_LIMIT - 1)
+
 /* Default weight of a bound cooling device */
 #define THERMAL_WEIGHT_DEFAULT 0
 
@@ -132,6 +135,9 @@ struct thermal_cooling_device {
 	struct mutex lock; /* protect thermal_instances list */
 	struct list_head thermal_instances;
 	struct list_head node;
+#ifdef CONFIG_QTI_THERMAL
+	unsigned long user_target; /* state requested through sysfs */
+#endif
 #ifdef CONFIG_THERMAL_OF
 	struct device_node *np;
 	u32 cdev_id;
@@ -255,6 +261,46 @@ devm_thermal_of_child_cooling_device_register(struct device *dev,
 	return ERR_PTR(-ENODEV);
 }
 #endif
+
+/**
+ * struct thermal_zone_of_device_ops - callbacks of a sensor of the DT zones
+ * @get_temp: read the sensor temperature (mandatory)
+ * @set_trips: program the temperature window of the sensor. When the window
+ *	       is left, the driver calls of_thermal_handle_trip().
+ */
+struct thermal_zone_of_device_ops {
+	int (*get_temp)(void *data, int *temp);
+	int (*set_trips)(void *data, int low, int high);
+};
+
+#if defined(CONFIG_THERMAL_OF) && defined(CONFIG_QTI_THERMAL)
+struct thermal_zone_device *
+thermal_zone_of_sensor_register(struct device *dev, int id, void *data,
+				const struct thermal_zone_of_device_ops *ops);
+void thermal_zone_of_sensor_unregister(struct device *dev,
+				       struct thermal_zone_device *tz);
+void of_thermal_handle_trip(struct device *dev, struct thermal_zone_device *tz);
+void of_thermal_handle_trip_temp(struct device *dev,
+				 struct thermal_zone_device *tz, int trip_temp);
+#else
+static inline struct thermal_zone_device *
+thermal_zone_of_sensor_register(struct device *dev, int id, void *data,
+				const struct thermal_zone_of_device_ops *ops)
+{
+	return ERR_PTR(-ENODEV);
+}
+static inline void
+thermal_zone_of_sensor_unregister(struct device *dev,
+				  struct thermal_zone_device *tz) {}
+static inline void
+of_thermal_handle_trip(struct device *dev, struct thermal_zone_device *tz) {}
+static inline void
+of_thermal_handle_trip_temp(struct device *dev,
+			    struct thermal_zone_device *tz, int trip_temp) {}
+#endif
+/* The registration is always bound to the life of the device. */
+#define devm_thermal_zone_of_sensor_register	thermal_zone_of_sensor_register
+#define devm_thermal_zone_of_sensor_unregister	thermal_zone_of_sensor_unregister
 
 int for_each_thermal_trip(struct thermal_zone_device *tz,
 			  int (*cb)(struct thermal_trip *, void *),

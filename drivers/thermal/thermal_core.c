@@ -598,6 +598,32 @@ monitor:
 	monitor_thermal_zone(tz);
 }
 
+#ifdef CONFIG_QTI_THERMAL
+/* A zone that user space has disabled must not hold its cooling devices. */
+static void thermal_zone_release_cdevs(struct thermal_zone_device *tz)
+{
+	struct thermal_trip_desc *td;
+
+	for_each_trip_desc(tz, td) {
+		struct thermal_instance *instance;
+
+		list_for_each_entry(instance, &td->thermal_instances, trip_node) {
+			struct thermal_cooling_device *cdev = instance->cdev;
+
+			guard(cooling_dev)(cdev);
+
+			instance->initialized = false;
+			if (instance->target == THERMAL_NO_TARGET)
+				continue;
+			instance->target = THERMAL_NO_TARGET;
+			__thermal_cdev_update(cdev);
+		}
+	}
+}
+#else
+static inline void thermal_zone_release_cdevs(struct thermal_zone_device *tz) {}
+#endif
+
 static int thermal_zone_device_set_mode(struct thermal_zone_device *tz,
 					enum thermal_device_mode mode)
 {
@@ -615,10 +641,12 @@ static int thermal_zone_device_set_mode(struct thermal_zone_device *tz,
 
 	__thermal_zone_device_update(tz, THERMAL_EVENT_UNSPECIFIED);
 
-	if (mode == THERMAL_DEVICE_ENABLED)
+	if (mode == THERMAL_DEVICE_ENABLED) {
 		thermal_notify_tz_enable(tz);
-	else
+	} else {
+		thermal_zone_release_cdevs(tz);
 		thermal_notify_tz_disable(tz);
+	}
 
 	return 0;
 }
@@ -765,6 +793,18 @@ static int thermal_bind_cdev_to_trip(struct thermal_zone_device *tz,
 	struct thermal_instance *dev;
 	bool upper_no_limit;
 	int result;
+
+#ifdef CONFIG_QTI_THERMAL
+	/* THERMAL_MAX_LIMIT - n stands for the state max_state - n. */
+	if (cool_spec->upper != THERMAL_NO_LIMIT &&
+	    cool_spec->upper >= THERMAL_MAX_LIMIT - cdev->max_state)
+		cool_spec->upper = cdev->max_state -
+				   (THERMAL_MAX_LIMIT - cool_spec->upper);
+	if (cool_spec->lower != THERMAL_NO_LIMIT &&
+	    cool_spec->lower >= THERMAL_MAX_LIMIT - cdev->max_state)
+		cool_spec->lower = cdev->max_state -
+				   (THERMAL_MAX_LIMIT - cool_spec->lower);
+#endif
 
 	/* lower default 0, upper default max_state */
 	if (cool_spec->lower == THERMAL_NO_LIMIT)
@@ -1713,8 +1753,21 @@ static void thermal_zone_device_resume(struct work_struct *work)
 	complete(&tz->resume);
 }
 
+/*
+ * A zone without polling follows the interrupts of its sensor, which also wake
+ * the system up.  Its trip window has to survive the suspend: with a new one
+ * the sensor would fire again at once.
+ */
+static bool thermal_zone_irq_only(struct thermal_zone_device *tz)
+{
+	return IS_ENABLED(CONFIG_QTI_THERMAL) && !tz->polling_delay_jiffies;
+}
+
 static void thermal_zone_pm_prepare(struct thermal_zone_device *tz)
 {
+	if (thermal_zone_irq_only(tz))
+		return;
+
 	guard(thermal_zone)(tz);
 
 	if (tz->state & TZ_STATE_FLAG_RESUMING) {
@@ -1762,6 +1815,10 @@ void thermal_pm_prepare(void)
 static void thermal_zone_pm_complete(struct thermal_zone_device *tz)
 {
 	guard(thermal_zone)(tz);
+
+	/* Only suspended if it was registered during the transition. */
+	if (thermal_zone_irq_only(tz) && !(tz->state & TZ_STATE_FLAG_SUSPENDED))
+		return;
 
 	reinit_completion(&tz->resume);
 	tz->state |= TZ_STATE_FLAG_RESUMING;

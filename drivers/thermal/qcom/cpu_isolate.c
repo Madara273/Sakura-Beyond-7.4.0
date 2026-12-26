@@ -18,16 +18,17 @@ struct cpu_isolate_cdev {
 	struct list_head node;
 	int cpu_id;
 	bool cpu_isolate_state;
+	bool cpu_removed;
 	struct thermal_cooling_device *cdev;
 	struct device_node *np;
 	struct work_struct reg_work;
+	struct work_struct exec_work;
 };
 
 static DEFINE_MUTEX(cpu_isolate_lock);
 static LIST_HEAD(cpu_isolate_cdev_list);
 static atomic_t in_suspend;
 static struct cpumask cpus_pending_online;
-static struct cpumask cpus_isolated_by_thermal;
 
 static struct cpumask cpus_in_max_cooling_level;
 static BLOCKING_NOTIFIER_HEAD(cpu_max_cooling_level_notifer);
@@ -51,7 +52,6 @@ static int cpu_isolate_pm_notify(struct notifier_block *nb,
 				unsigned long mode, void *_unused)
 {
 	struct cpu_isolate_cdev *cpu_isolate_cdev;
-	unsigned int cpu;
 
 	switch (mode) {
 	case PM_HIBERNATION_PREPARE:
@@ -65,21 +65,9 @@ static int cpu_isolate_pm_notify(struct notifier_block *nb,
 		mutex_lock(&cpu_isolate_lock);
 		list_for_each_entry(cpu_isolate_cdev, &cpu_isolate_cdev_list,
 					node) {
-			if (cpu_isolate_cdev->cpu_id == -1)
-				continue;
-			if (cpu_isolate_cdev->cpu_isolate_state) {
-				cpu = cpu_isolate_cdev->cpu_id;
-				if (cpu_online(cpu) &&
-					!cpumask_test_and_set_cpu(cpu,
-					&cpus_isolated_by_thermal)) {
-					mutex_unlock(&cpu_isolate_lock);
-					if (sched_isolate_cpu(cpu))
-						cpumask_clear_cpu(cpu,
-						&cpus_isolated_by_thermal);
-					mutex_lock(&cpu_isolate_lock);
-				}
-				continue;
-			}
+			if (cpu_isolate_cdev->cpu_id != -1)
+				queue_work(system_highpri_wq,
+					   &cpu_isolate_cdev->exec_work);
 		}
 		mutex_unlock(&cpu_isolate_lock);
 		atomic_set(&in_suspend, 0);
@@ -94,27 +82,31 @@ static struct notifier_block cpu_isolate_pm_nb = {
 	.notifier_call = cpu_isolate_pm_notify,
 };
 
-static int cpu_isolate_hp_offline(unsigned int offline_cpu)
+/*
+ * Only the scheduler of the 5.4 vendor kernel can isolate a CPU. Without it
+ * the CPU goes offline until the temperature is low enough again.
+ */
+static void cpu_isolate_execute_cdev(struct work_struct *work)
 {
-	struct cpu_isolate_cdev *cpu_isolate_cdev;
+	struct cpu_isolate_cdev *cpu_isolate_cdev =
+			container_of(work, struct cpu_isolate_cdev, exec_work);
+	int cpu = cpu_isolate_cdev->cpu_id;
+	int ret;
 
-	mutex_lock(&cpu_isolate_lock);
-	list_for_each_entry(cpu_isolate_cdev, &cpu_isolate_cdev_list, node) {
-		if (offline_cpu != cpu_isolate_cdev->cpu_id)
-			continue;
-
-		if (!cpu_isolate_cdev->cdev)
-			break;
-
-		if ((cpu_isolate_cdev->cpu_isolate_state)
-			&& (cpumask_test_and_clear_cpu(offline_cpu,
-			&cpus_isolated_by_thermal)))
-			sched_unisolate_cpu_unlocked(offline_cpu);
-		break;
+	if (READ_ONCE(cpu_isolate_cdev->cpu_isolate_state)) {
+		/* 1 means that the CPU is offline already */
+		ret = remove_cpu(cpu);
+		if (ret < 0)
+			pr_err("CPU:%d offline error:%d\n", cpu, ret);
+		else if (!ret)
+			cpu_isolate_cdev->cpu_removed = true;
+	} else if (cpumask_test_and_clear_cpu(cpu, &cpus_pending_online) ||
+		   cpu_isolate_cdev->cpu_removed) {
+		cpu_isolate_cdev->cpu_removed = false;
+		ret = add_cpu(cpu);
+		if (ret < 0)
+			pr_err("CPU:%d online error:%d\n", cpu, ret);
 	}
-	mutex_unlock(&cpu_isolate_lock);
-
-	return 0;
 }
 
 static int cpu_isolate_hp_online(unsigned int online_cpu)
@@ -163,9 +155,7 @@ static int cpu_isolate_set_cur_state(struct thermal_cooling_device *cdev,
 				 unsigned long state)
 {
 	struct cpu_isolate_cdev *cpu_isolate_cdev = cdev->devdata;
-	struct device *cpu_dev;
-	int ret = 0;
-	int cpu = 0;
+	int cpu;
 
 	if (cpu_isolate_cdev->cpu_id == -1)
 		return -ENODEV;
@@ -182,42 +172,14 @@ static int cpu_isolate_set_cur_state(struct thermal_cooling_device *cdev,
 	mutex_lock(&cpu_isolate_lock);
 	cpu = cpu_isolate_cdev->cpu_id;
 	cpu_isolate_cdev->cpu_isolate_state = state;
-	if (state == CPU_ISOLATE_LEVEL) {
-		if (cpu_online(cpu) &&
-			(!cpumask_test_and_set_cpu(cpu,
-			&cpus_isolated_by_thermal))) {
-			mutex_unlock(&cpu_isolate_lock);
-			if (sched_isolate_cpu(cpu))
-				cpumask_clear_cpu(cpu,
-					&cpus_isolated_by_thermal);
-			mutex_lock(&cpu_isolate_lock);
-		}
+	if (state)
 		cpumask_set_cpu(cpu, &cpus_in_max_cooling_level);
-		blocking_notifier_call_chain(&cpu_max_cooling_level_notifer,
-						1, (void *)(long)cpu);
-	} else {
-		if (cpumask_test_and_clear_cpu(cpu, &cpus_pending_online)) {
-			cpu_dev = get_cpu_device(cpu);
-			if (!cpu_dev) {
-				pr_err("CPU:%d cpu dev error\n", cpu);
-				mutex_unlock(&cpu_isolate_lock);
-				return ret;
-			}
-			mutex_unlock(&cpu_isolate_lock);
-			ret = device_online(cpu_dev);
-			if (ret)
-				pr_err("CPU:%d online error:%d\n", cpu, ret);
-			return ret;
-		} else if (cpumask_test_and_clear_cpu(cpu,
-			&cpus_isolated_by_thermal)) {
-			mutex_unlock(&cpu_isolate_lock);
-			sched_unisolate_cpu(cpu);
-			mutex_lock(&cpu_isolate_lock);
-		}
+	else
 		cpumask_clear_cpu(cpu, &cpus_in_max_cooling_level);
-		blocking_notifier_call_chain(&cpu_max_cooling_level_notifer,
-						0, (void *)(long)cpu);
-	}
+	/* The thermal core holds its locks here, so do not wait for the CPU. */
+	queue_work(system_highpri_wq, &cpu_isolate_cdev->exec_work);
+	blocking_notifier_call_chain(&cpu_max_cooling_level_notifer,
+					state, (void *)(long)cpu);
 	mutex_unlock(&cpu_isolate_lock);
 
 	return 0;
@@ -279,7 +241,7 @@ static void cpu_isolate_register_cdev(struct work_struct *work)
 			cpu_isolate_cdev->cpu_id);
 
 	cpu_isolate_cdev->cdev = thermal_of_cooling_device_register(
-					cpu_isolate_cdev->np,
+					cpu_isolate_cdev->np, 0,
 					cdev_name,
 					cpu_isolate_cdev,
 					&cpu_isolate_cooling_ops);
@@ -330,12 +292,14 @@ static int cpu_isolate_probe(struct platform_device *pdev)
 
 		INIT_WORK(&cpu_isolate_cdev->reg_work,
 				cpu_isolate_register_cdev);
+		INIT_WORK(&cpu_isolate_cdev->exec_work,
+				cpu_isolate_execute_cdev);
 		list_add(&cpu_isolate_cdev->node, &cpu_isolate_cdev_list);
 	}
 
 	atomic_set(&in_suspend, 0);
 	ret = cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, "cpu-isolate/cdev:online",
-				cpu_isolate_hp_online, cpu_isolate_hp_offline);
+				cpu_isolate_hp_online, NULL);
 	if (ret < 0)
 		return ret;
 	register_pm_notifier(&cpu_isolate_pm_nb);
