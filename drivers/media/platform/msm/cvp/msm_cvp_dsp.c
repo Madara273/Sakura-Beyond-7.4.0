@@ -2,6 +2,7 @@
 /*
  * Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
  */
+#include <linux/of.h>
 #include <linux/module.h>
 #include <linux/rpmsg.h>
 #include <linux/of_platform.h>
