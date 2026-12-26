@@ -224,7 +224,7 @@ static struct timespec64 oplus_current_kernel_time(void) {
 #else
 	ktime_get_coarse_real_ts64(&ts64);
 #endif
-	return timespec64_to_timespec(ts64);
+	return ts64;
 }
 
 #define MSM_ARCH_TIMER_FREQ 19200000
@@ -561,7 +561,7 @@ static int read_data_from_share_mem(struct sensor_fb_cxt *sensor_fb_cxt)
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
-static int reserve_fb_share_mem()
+static int reserve_fb_share_mem(void)
 {
 	int rc = 0;
 	size_t smem_size = 0;

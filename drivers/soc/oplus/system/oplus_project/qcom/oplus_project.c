@@ -329,7 +329,7 @@ uint32_t get_oplus_feature(enum F_INDEX index)
 EXPORT_SYMBOL(get_oplus_feature);
 
 #define SERIALNO_LEN 16
-unsigned int get_serialID()
+unsigned int get_serialID(void)
 {
     unsigned int serial_id = 0xFFFFFFFF;
 
@@ -337,6 +337,8 @@ unsigned int get_serialID()
     char serialno[20] = {0};
 
     ptr = strstr(saved_command_line, "androidboot.serialno=");
+    if (!ptr)
+        return serial_id;
     ptr += strlen("androidboot.serialno=");
     strncpy(serialno, ptr, SERIALNO_LEN);
     serialno[SERIALNO_LEN] = '\0';
@@ -481,16 +483,12 @@ static void update_manifest(struct proc_dir_entry *parent)
         "/vendor/odm/etc/vintf/manifest_ssss.xml",
         "/vendor/odm/etc/vintf/manifest_dsds.xml",
     };
-    mm_segment_t fs;
     char * substr = strstr(saved_command_line, "simcardnum.doublesim=");
 
     if(!substr)
         return;
 
     substr += strlen("simcardnum.doublesim=");
-
-    fs = get_fs();
-    set_fs(KERNEL_DS);
 
     if (parent) {
         if (substr[0] == '0') {
@@ -500,8 +498,6 @@ static void update_manifest(struct proc_dir_entry *parent)
             proc_symlink("manifest", parent, manifest_src[1]);
         }
     }
-
-    set_fs(fs);
 }
 
 static void update_telephony_manifest(struct proc_dir_entry *parent)
@@ -510,16 +506,12 @@ static void update_telephony_manifest(struct proc_dir_entry *parent)
         "/vendor/odm/etc/vintf/telephony_manifest_ssss.xml",
         "/vendor/odm/etc/vintf/telephony_manifest_dsds.xml",
     };
-    mm_segment_t fs;
     char * substr = strstr(saved_command_line, "simcardnum.doublesim=");
 
     if(!substr)
         return;
 
     substr += strlen("simcardnum.doublesim=");
-
-    fs = get_fs();
-    set_fs(KERNEL_DS);
 
     if (parent) {
         if (substr[0] == '0') {
@@ -529,8 +521,6 @@ static void update_telephony_manifest(struct proc_dir_entry *parent)
             proc_symlink("telephony_manifest", parent, manifest_src[1]);
         }
     }
-
-    set_fs(fs);
 }
 
 static int project_read_func(struct seq_file *s, void *v)
@@ -593,7 +583,7 @@ static int project_read_func(struct seq_file *s, void *v)
     return 0;
 }
 
-unsigned int get_cdt_version()
+unsigned int get_cdt_version(void)
 {
     init_project_version();
 

@@ -37,3 +37,7 @@ obj-$(CONFIG_ARCH_U8500)	+= ux500/
 obj-y				+= versatile/
 obj-y				+= vt8500/
 obj-y				+= xilinx/
+obj-$(CONFIG_OPLUS_SYSTEM_KERNEL)	+= oplus/system/
+obj-$(CONFIG_OPLUS_SYSTEM_KERNEL)	+= oplus/sensor/
+obj-$(CONFIG_OPLUS_DEVICE_IFNO)	+= oplus/device_info/
+obj-$(CONFIG_OPLUS_SYSTEM_KERNEL)	+= oplus/misc/

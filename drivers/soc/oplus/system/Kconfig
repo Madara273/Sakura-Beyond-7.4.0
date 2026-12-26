@@ -1,14 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2018-2020 Oplus. All rights reserved.
+config OPLUS_SYSTEM_KERNEL_QCOM
+  bool "config oplus system feature for qcom"
+  default y if ARCH_QCOM
+  help
+	define this config to Distinguish between qcom and mtk platform
+
 config OPLUS_SYSTEM_KERNEL
   bool "config oplus system feature "
-  default y
+  default y if ARCH_LAHAINA
   help
 	define this config to add oplus sytstem kernel feature
 
 config OPLUS_ARCH_FILE
   bool "for build directory oplus"
-  ---help---
+  help
   say Y to buid in
 
 config OPLUS_COMMON_SOFT
