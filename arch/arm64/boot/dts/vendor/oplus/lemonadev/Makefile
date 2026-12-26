@@ -1,19 +1,14 @@
-ifeq ($(CONFIG_BUILD_ARM64_DT_OVERLAY),y)
-dtbo-$(CONFIG_ARCH_LAHAINA) += \
-            lemonadep-19815-overlay.dtbo \
-            lemonadep-19815-overlay-t0.dtbo \
-            lemonade-19825-overlay.dtbo \
-            lemonadev-2080a-overlay.dtbo
+# SPDX-License-Identifier: GPL-2.0-only
+LAHAINA_BASES := lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb
+LAHAINA_OVERLAYS := lemonadep-19815-overlay.dtbo lemonadep-19815-overlay-t0.dtbo \
+	lemonade-19825-overlay.dtbo lemonadev-2080a-overlay.dtbo
 
-lemonadep-19815-overlay.dtbo-base := lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb
-lemonadep-19815-overlay-t0.dtbo-base := lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb
-lemonade-19825-overlay.dtbo-base := lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb
-lemonadev-2080a-overlay.dtbo-base := lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb
-else
-dtb-$(CONFIG_ARCH_LAHAINA) +=
-        lemonadep-overlay.dtb
-endif
+# Apply every overlay to every base to find errors at build time
+add-overlays = $(foreach o,$1,$(foreach b,$2,$(eval $(basename $b)-$(basename $o)-dtbs = $b $o) $(basename $b)-$(basename $o).dtb))
 
-always          := $(dtb-y)
-subdir-y        := $(dts-dirs)
-clean-files     := *.dtb *.dtbo
+dtb-$(CONFIG_ARCH_LAHAINA) += $(LAHAINA_BASES) $(LAHAINA_OVERLAYS)
+dtb-$(CONFIG_ARCH_LAHAINA) += $(call add-overlays,$(LAHAINA_OVERLAYS),$(LAHAINA_BASES))
+
+# The overlays keep the .dts names of the 5.4 kernel
+$(obj)/%.dtbo: $(src)/%.dts FORCE
+	$(call if_changed_dep,dtc)

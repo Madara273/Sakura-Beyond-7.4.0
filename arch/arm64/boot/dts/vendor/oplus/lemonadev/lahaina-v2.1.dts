@@ -2,3 +2,7 @@
 
 #include "../../qcom/lahaina-v2.1.dtsi"
 #include "lahaina_base_oplus_common.dtsi"
+
+/ {
+	qcom,board-id = <0 0>;
+};
