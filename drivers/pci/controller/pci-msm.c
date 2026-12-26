@@ -1353,7 +1353,7 @@ int msm_pcie_reg_dump(struct pci_dev *pci_dev, u8 *buff, u32 len)
 	if (!pci_dev)
 		return -EINVAL;
 
-	root_pci_dev = pci_find_pcie_root_port(pci_dev);
+	root_pci_dev = pcie_find_root_port(pci_dev);
 	if (!root_pci_dev)
 		return -ENODEV;
 
@@ -4253,7 +4253,6 @@ static int msm_pcie_get_resources(struct msm_pcie_dev_t *dev,
 					struct platform_device *pdev)
 {
 	int i, ret = 0;
-	struct resource *res;
 	struct msm_pcie_irq_info_t *irq_info;
 
 	PCIE_DBG(dev, "PCIe: RC%d: entry\n", dev->rc_idx);
@@ -4271,13 +4270,14 @@ static int msm_pcie_get_resources(struct msm_pcie_dev_t *dev,
 	for (i = 0; i < MSM_PCIE_MAX_IRQ; i++) {
 		irq_info = &dev->irq[i];
 
-		res = platform_get_resource_byname(pdev, IORESOURCE_IRQ,
-							   irq_info->name);
-		if (!res) {
+		ret = platform_get_irq_byname_optional(pdev, irq_info->name);
+		if (ret == -EPROBE_DEFER)
+			return ret;
+		if (ret < 0) {
 			PCIE_DBG(dev, "PCIe: RC%d: can't find IRQ # for %s.\n",
 				dev->rc_idx, irq_info->name);
 		} else {
-			irq_info->num = res->start;
+			irq_info->num = ret;
 			PCIE_DBG(dev, "IRQ # for %s is %d.\n", irq_info->name,
 					irq_info->num);
 		}
@@ -4963,7 +4963,12 @@ static int msm_pcie_config_device_info(struct pci_dev *pcidev, void *pdev)
 
 	if (pcie_dev->aer_enable) {
 #ifdef CONFIG_PCI_QTI
-		if (pci_enable_pcie_error_reporting(pcidev))
+		if (!pcidev->aer_cap ||
+		    pcie_capability_set_word(pcidev, PCI_EXP_DEVCTL,
+					     PCI_EXP_DEVCTL_CERE |
+					     PCI_EXP_DEVCTL_NFERE |
+					     PCI_EXP_DEVCTL_FERE |
+					     PCI_EXP_DEVCTL_URRE))
 			PCIE_ERR(pcie_dev,
 				 "PCIe: RC%d: PCIE error reporting unavailable on %02x:%02x:%01x\n",
 				 pcie_dev->rc_idx, pcidev->bus->number,
@@ -5055,9 +5060,7 @@ int msm_pcie_enumerate(u32 rc_idx)
 	struct pci_host_bridge *bridge;
 	bool found = false;
 	struct pci_bus *bus, *child;
-	resource_size_t iobase = 0;
 	u32 ids, vendor_id, device_id;
-	LIST_HEAD(res);
 
 	mutex_lock(&dev->enumerate_lock);
 
@@ -5097,28 +5100,10 @@ int msm_pcie_enumerate(u32 rc_idx)
 		goto out;
 	}
 
-	ret = devm_of_pci_get_host_bridge_resources(&dev->pdev->dev, 0, 0xff,
-						&res, &iobase);
-	if (ret) {
-		PCIE_ERR(dev,
-			"PCIe: RC%d: failed to get host bridge resources. ret: %d\n",
-			dev->rc_idx, ret);
-		goto out;
-	}
-
-	ret = devm_request_pci_bus_resources(&dev->pdev->dev, &res);
-	if (ret) {
-		PCIE_ERR(dev,
-			"PCIe: RC%d: failed to request pci bus resources %d\n",
-			dev->rc_idx, ret);
-		goto out;
-	}
-
 	ret = msm_msi_init(&dev->pdev->dev);
 	if (ret)
 		goto out;
 
-	list_splice_init(&res, &bridge->windows);
 	bridge->dev.parent = &dev->pdev->dev;
 	bridge->sysdata = dev;
 	bridge->busnr = 0;
@@ -5394,7 +5379,7 @@ static irqreturn_t handle_aer_irq(int irq, void *data)
 
 #ifdef CONFIG_PCI_QTI
 		/* Clear status bits for ERR_NONFATAL errors only */
-		pci_cleanup_aer_uncorrect_error_status(pcidev);
+		pci_aer_clear_nonfatal_status(pcidev);
 #endif
 	}
 out:
@@ -6737,7 +6722,7 @@ void msm_pcie_allow_l1(struct pci_dev *pci_dev)
 	struct pci_dev *root_pci_dev;
 	struct msm_pcie_dev_t *pcie_dev;
 
-	root_pci_dev = pci_find_pcie_root_port(pci_dev);
+	root_pci_dev = pcie_find_root_port(pci_dev);
 	if (!root_pci_dev)
 		return;
 
@@ -6786,7 +6771,7 @@ int msm_pcie_prevent_l1(struct pci_dev *pci_dev)
 	u32 cnt_max = 1000; /* 100ms timeout */
 	int ret = 0;
 
-	root_pci_dev = pci_find_pcie_root_port(pci_dev);
+	root_pci_dev = pcie_find_root_port(pci_dev);
 	if (!root_pci_dev)
 		return -ENODEV;
 
@@ -6925,7 +6910,7 @@ int msm_pcie_set_link_bandwidth(struct pci_dev *pci_dev, u16 target_link_speed,
 	if (!pci_dev)
 		return -EINVAL;
 
-	root_pci_dev = pci_find_pcie_root_port(pci_dev);
+	root_pci_dev = pcie_find_root_port(pci_dev);
 	if (!root_pci_dev)
 		return -ENODEV;
 
@@ -7307,7 +7292,6 @@ MODULE_DEVICE_TABLE(of, of_i2c_id_table);
 
 static int pcie_i2c_ctrl_probe(struct i2c_client *client)
 {
-	const struct i2c_device_id *id = i2c_client_get_device_id(client);
 	int rc_index = -EINVAL;
 	enum i2c_client_id client_id;
 	struct pcie_i2c_ctrl *i2c_ctrl;
@@ -7635,6 +7619,16 @@ static void msm_pcie_fixup_suspend(struct pci_dev *dev)
 
 	PCIE_DBG(pcie_dev, "RC%d\n", pcie_dev->rc_idx);
 
+	/*
+	 * The clients switch the link on and off themselves, so the PCI core
+	 * finds the root port inaccessible when the system resumes and takes
+	 * it for D3cold. Do not let the next resume start from that state:
+	 * the core would wait for a link that is still down and then mark the
+	 * endpoint as disconnected for good.
+	 */
+	if (pci_is_root_bus(dev->bus) && dev->current_state == PCI_D3cold)
+		dev->current_state = PCI_UNKNOWN;
+
 	if (pcie_dev->link_status != MSM_PCIE_LINK_ENABLED ||
 		!pci_is_root_bus(dev->bus))
 		return;
@@ -7699,6 +7693,15 @@ static int msm_pcie_pm_resume(struct pci_dev *dev,
 	if (dev) {
 		PCIE_DBG(pcie_dev, "RC%d: restore config space\n",
 			 pcie_dev->rc_idx);
+
+		/*
+		 * The PCI core reads the PM registers during the system resume
+		 * while the clocks and regulators of the controller may be off
+		 * and then sets the power state to D3cold. The MSI address is
+		 * not written to the config space in that state.
+		 */
+		pci_set_power_state(dev, PCI_D0);
+
 		pci_load_and_free_saved_state(dev, &pcie_dev->saved_state);
 		pci_restore_state(dev);
 	}
@@ -7965,6 +7968,9 @@ static int msm_pcie_drv_resume(struct msm_pcie_dev_t *pcie_dev)
 		pcie_dev->rc_idx);
 	mutex_unlock(&pcie_dev->setup_lock);
 	mutex_unlock(&pcie_dev->recovery_lock);
+
+	/* the root port kept its state, but the PCI core took it for D3cold */
+	pci_update_current_state(pcie_dev->dev, PCI_D0);
 
 	return 0;
 }
