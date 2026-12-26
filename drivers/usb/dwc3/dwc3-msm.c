@@ -399,12 +399,6 @@ static const char * const gsi_op_strings[] = {
 	"FREE_TRBS", "SET_CLR_BLOCK_DBL", "CHECK_FOR_SUSP",
 	"EP_DISABLE" };
 
-static const char * const usb_role_strings[] = {
-	"NONE",
-	"HOST",
-	"DEVICE"
-};
-
 struct dwc3_msm;
 
 struct extcon_nb {
@@ -724,7 +718,7 @@ static bool dwc3_msm_is_ss_rhport_connected(struct dwc3_msm *mdwc)
 	u32 reg;
 
 	reg = dwc3_msm_read_reg(mdwc->base, USB3_HCSPARAMS1);
-	num_ports = HCS_MAX_PORTS(reg);
+	num_ports = FIELD_GET(HCS_MAX_PORTS, reg);
 
 	for (i = 0; i < num_ports; i++) {
 		reg = dwc3_msm_read_reg(mdwc->base, USB3_PORTSC + i*0x10);
@@ -742,7 +736,7 @@ static bool dwc3_msm_is_host_superspeed(struct dwc3_msm *mdwc)
 	bool is_host_ss = false;
 
 	reg = dwc3_msm_read_reg(mdwc->base, USB3_HCSPARAMS1);
-	num_ports = HCS_MAX_PORTS(reg);
+	num_ports = FIELD_GET(HCS_MAX_PORTS, reg);
 
 	/*
 	 * For single port controller, PORTSC register 1 is for SS bus, hence it
@@ -2962,7 +2956,7 @@ static void dwc3_set_phy_speed_flags(struct dwc3_msm *mdwc)
 	 */
 	if (mdwc->in_host_mode) {
 		reg = dwc3_msm_read_reg(mdwc->base, USB3_HCSPARAMS1);
-		num_ports = HCS_MAX_PORTS(reg);
+		num_ports = FIELD_GET(HCS_MAX_PORTS, reg);
 		for (i = 0; i < num_ports; i++) {
 			reg = dwc3_msm_read_reg(mdwc->base,
 					USB3_PORTSC + i*0x10);
@@ -4199,14 +4193,6 @@ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
 	return 0;
 }
 
-static inline const char *usb_role_string(enum usb_role role)
-{
-	if (role < ARRAY_SIZE(usb_role_strings))
-		return usb_role_strings[role];
-
-	return "Invalid";
-}
-
 static bool dwc3_msm_role_allowed(struct dwc3_msm *mdwc, enum usb_role role)
 {
 	struct dwc3 *dwc = platform_get_drvdata(mdwc->dwc3);
@@ -4310,9 +4296,20 @@ static int dwc3_msm_usb_set_role(struct device *dev, enum usb_role role)
 	return 0;
 }
 
+static int dwc3_msm_role_switch_set(struct usb_role_switch *sw,
+				    enum usb_role role)
+{
+	return dwc3_msm_usb_set_role(usb_role_switch_get_drvdata(sw), role);
+}
+
+static enum usb_role dwc3_msm_role_switch_get(struct usb_role_switch *sw)
+{
+	return dwc3_msm_usb_get_role(usb_role_switch_get_drvdata(sw));
+}
+
 static struct usb_role_switch_desc role_desc = {
-	.set = dwc3_msm_usb_set_role,
-	.get = dwc3_msm_usb_get_role,
+	.set = dwc3_msm_role_switch_set,
+	.get = dwc3_msm_role_switch_get,
 	.allow_userspace_control = true,
 };
 
@@ -4523,8 +4520,10 @@ static int dwc3_msm_interconnect_vote_populate(struct dwc3_msm *mdwc)
 		return -ENOMEM;
 
 	vv_svs = kzalloc(count * 2 * sizeof(*vv_svs), GFP_KERNEL);
-	if (!vv_svs)
+	if (!vv_svs) {
+		kfree(vv_nom);
 		return -ENOMEM;
+	}
 
 	/* of_property_read_u32_array returns 0 on success */
 	ret_nom = of_property_read_u32_array(mdwc->dev->of_node,
@@ -5084,6 +5083,7 @@ static int dwc3_msm_probe(struct platform_device *pdev)
 
 	if (of_property_read_bool(node, "usb-role-switch")) {
 		role_desc.fwnode = dev_fwnode(&pdev->dev);
+		role_desc.driver_data = mdwc->dev;
 		mdwc->role_switch = usb_role_switch_register(mdwc->dev,
 								&role_desc);
 		if (IS_ERR(mdwc->role_switch)) {
