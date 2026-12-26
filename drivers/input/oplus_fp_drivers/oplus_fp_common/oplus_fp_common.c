@@ -215,6 +215,7 @@ static ssize_t fp_id_node_write(struct file *file, const char __user *buf, size_
 static struct proc_ops fp_id_node_ctrl = {
     .proc_read = fp_id_node_read,
     .proc_write = fp_id_node_write,
+    .proc_lseek = default_llseek,
 };
 
 void opticalfp_irq_handler_register(opticalfp_handler handler) {
@@ -395,6 +396,7 @@ static ssize_t lcd_type_node_read(struct file *file, char __user *buf, size_t co
 static struct proc_ops lcd_type_node_ctrl = {
     .proc_read = lcd_type_node_read,
     .proc_write = NULL,
+    .proc_lseek = default_llseek,
 };
 
 
