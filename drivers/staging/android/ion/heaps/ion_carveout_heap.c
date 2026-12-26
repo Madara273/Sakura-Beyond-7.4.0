@@ -151,12 +151,12 @@ static struct ion_heap_ops carveout_heap_ops = {
 
 static int ion_heap_clear_pages(struct page **pages, int num, pgprot_t pgprot)
 {
-	void *addr = vm_map_ram(pages, num, -1, pgprot);
+	void *addr = vmap(pages, num, VM_MAP, pgprot);
 
 	if (!addr)
 		return -ENOMEM;
 	memset(addr, 0, PAGE_SIZE * num);
-	vm_unmap_ram(addr, num);
+	vunmap(addr);
 
 	return 0;
 }
@@ -477,7 +477,7 @@ static int ion_sc_add_child(struct ion_sc_heap *manager,
 	}
 
 	list_add(&entry->list, &manager->children);
-	dev_info(dev, "ion_secure_carveout: creating heap@0x%llx, size 0x%llx\n",
+	dev_info(dev, "ion_secure_carveout: creating heap@0x%llx, size 0x%zx\n",
 		 heap_data.base, heap_data.size);
 	return 0;
 

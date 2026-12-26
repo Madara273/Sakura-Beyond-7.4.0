@@ -6,7 +6,8 @@
 
 #include <linux/device.h>
 #include <linux/dma-buf.h>
-#include <linux/dma-noncoherent.h>
+#include <linux/dma-map-ops.h>
+#include <linux/iommu-dma.h>
 #include <linux/err.h>
 #include <linux/export.h>
 #include <linux/file.h>
@@ -153,7 +154,8 @@ static struct sg_table
 {
 	struct msm_ion_dma_buf_attachment *a = attachment->priv;
 	struct sg_table *table;
-	int count, map_attrs;
+	int count;
+	unsigned long map_attrs;
 	struct ion_buffer *buffer = attachment->dmabuf->priv;
 	unsigned long ino = file_inode(attachment->dmabuf->file)->i_ino;
 
@@ -239,7 +241,7 @@ static void msm_ion_unmap_dma_buf(struct dma_buf_attachment *attachment,
 			      struct sg_table *table,
 			      enum dma_data_direction direction)
 {
-	int map_attrs;
+	unsigned long map_attrs;
 	struct ion_buffer *buffer = attachment->dmabuf->priv;
 	struct msm_ion_dma_buf_attachment *a = attachment->priv;
 	unsigned long ino = file_inode(attachment->dmabuf->file)->i_ino;
@@ -435,7 +437,7 @@ static void msm_ion_dma_buf_release(struct dma_buf *dmabuf)
 	ion_free(buffer);
 }
 
-static void *msm_ion_dma_buf_vmap(struct dma_buf *dmabuf)
+static int msm_ion_dma_buf_vmap(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	struct ion_buffer *buffer = dmabuf->priv;
 	void *vaddr = ERR_PTR(-EINVAL);
@@ -447,11 +449,15 @@ static void *msm_ion_dma_buf_vmap(struct dma_buf *dmabuf)
 		pr_warn_ratelimited("heap %s doesn't support map_kernel\n",
 				    buffer->heap->name);
 	mutex_unlock(&buffer->lock);
+	if (IS_ERR(vaddr))
+		return PTR_ERR(vaddr);
 
-	return vaddr;
+	iosys_map_set_vaddr(map, vaddr);
+	return 0;
 }
 
-static void msm_ion_dma_buf_vunmap(struct dma_buf *dmabuf, void *vaddr)
+static void msm_ion_dma_buf_vunmap(struct dma_buf *dmabuf,
+				   struct iosys_map *map)
 {
 	struct ion_buffer *buffer = dmabuf->priv;
 
@@ -459,30 +465,6 @@ static void msm_ion_dma_buf_vunmap(struct dma_buf *dmabuf, void *vaddr)
 	if (hlos_accessible_buffer(buffer))
 		msm_ion_buffer_kmap_put(buffer);
 	mutex_unlock(&buffer->lock);
-}
-
-static void *msm_ion_dma_buf_kmap(struct dma_buf *dmabuf, unsigned long offset)
-{
-	/*
-	 * TODO: Once clients remove their hacks where they assume kmap(ed)
-	 * addresses are virtually contiguous implement this properly
-	 */
-	void *vaddr = msm_ion_dma_buf_vmap(dmabuf);
-
-	if (IS_ERR(vaddr))
-		return vaddr;
-
-	return vaddr + offset * PAGE_SIZE;
-}
-
-static void msm_ion_dma_buf_kunmap(struct dma_buf *dmabuf, unsigned long offset,
-			       void *ptr)
-{
-	/*
-	 * TODO: Once clients remove their hacks where they assume kmap(ed)
-	 * addresses are virtually contiguous implement this properly
-	 */
-	msm_ion_dma_buf_vunmap(dmabuf, ptr);
 }
 
 static int ion_sgl_sync_range(struct device *dev, struct scatterlist *sgl,
@@ -500,7 +482,7 @@ static int ion_sgl_sync_range(struct device *dev, struct scatterlist *sgl,
 			break;
 
 		if (i > 0) {
-			if (!get_dma_ops(dev))
+			if (!get_dma_ops(dev) && !use_dma_iommu(dev))
 				return 0;
 
 			pr_warn_ratelimited("Partial cmo only supported with 1 segment\n"
@@ -820,8 +802,6 @@ const struct dma_buf_ops msm_ion_dma_buf_ops = {
 	.end_cpu_access = msm_ion_dma_buf_end_cpu_access,
 	.begin_cpu_access_partial = msm_ion_dma_buf_begin_cpu_access_partial,
 	.end_cpu_access_partial = msm_ion_dma_buf_end_cpu_access_partial,
-	.map = msm_ion_dma_buf_kmap,
-	.unmap = msm_ion_dma_buf_kunmap,
 	.vmap = msm_ion_dma_buf_vmap,
 	.vunmap = msm_ion_dma_buf_vunmap,
 	.get_flags = msm_ion_dma_buf_get_flags,
