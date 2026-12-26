@@ -3,6 +3,7 @@
  * Copyright (c) 2014-2021, The Linux Foundation. All rights reserved.
  */
 #include <linux/compat.h>
+#include <linux/sakura_compat_ioctl.h>
 #include <linux/fs.h>
 #include <linux/uaccess.h>
 #include <linux/msm_ion.h>

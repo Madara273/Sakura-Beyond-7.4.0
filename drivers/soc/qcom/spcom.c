@@ -910,7 +910,7 @@ static int modify_ion_addr(void *buf,
 		goto mem_map_table_failed;
 	}
 
-	sg = dma_buf_map_attachment(attach, DMA_BIDIRECTIONAL);
+	sg = dma_buf_map_attachment_unlocked(attach, DMA_BIDIRECTIONAL);
 	if (IS_ERR_OR_NULL(sg)) {
 		ret = PTR_ERR(sg);
 		spcom_pr_err("fail to get sg table of dma buf %d\n", ret);
@@ -929,7 +929,7 @@ static int modify_ion_addr(void *buf,
 	memcpy(ptr, &phy_addr, sizeof(phy_addr));
 
 mem_map_sg_failed:
-	dma_buf_unmap_attachment(attach, sg, DMA_BIDIRECTIONAL);
+	dma_buf_unmap_attachment_unlocked(attach, sg, DMA_BIDIRECTIONAL);
 mem_map_table_failed:
 	dma_buf_detach(dma_buf, attach);
 	dma_buf_put(dma_buf);

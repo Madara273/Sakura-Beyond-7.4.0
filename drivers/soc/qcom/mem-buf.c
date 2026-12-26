@@ -299,7 +299,7 @@ static int mem_buf_rmt_alloc_ion_mem(struct mem_buf_xfer_mem *xfer_mem)
 		return PTR_ERR(attachment);
 	}
 
-	mem_sgt = dma_buf_map_attachment(attachment, DMA_BIDIRECTIONAL);
+	mem_sgt = dma_buf_map_attachment_unlocked(attachment, DMA_BIDIRECTIONAL);
 	if (IS_ERR(mem_sgt)) {
 		pr_err("%s dma_buf_map_attachment failure rc: %ld\n", __func__,
 		       PTR_ERR(mem_sgt));
@@ -334,7 +334,7 @@ static void mem_buf_rmt_free_ion_mem(struct mem_buf_xfer_mem *xfer_mem)
 	struct sg_table *mem_sgt = xfer_mem->mem_sgt;
 
 	pr_debug("%s: Freeing ION memory\n", __func__);
-	dma_buf_unmap_attachment(attachment, mem_sgt, DMA_BIDIRECTIONAL);
+	dma_buf_unmap_attachment_unlocked(attachment, mem_sgt, DMA_BIDIRECTIONAL);
 	dma_buf_detach(dmabuf, attachment);
 	/*
 	 * Use dma_buf_put_sync() instead of dma_buf_put() to ensure that the
@@ -1746,7 +1746,7 @@ static int mem_buf_export_release(struct inode *inode, struct file *filp)
 
 	kfree(export_buf->dst_vmids);
 	if (dma_buf_freeable) {
-		dma_buf_unmap_attachment(export_buf->attachment,
+		dma_buf_unmap_attachment_unlocked(export_buf->attachment,
 					 export_buf->mem_sgt,
 					 DMA_BIDIRECTIONAL);
 		dma_buf_detach(export_buf->dmabuf, export_buf->attachment);
@@ -1862,7 +1862,7 @@ static struct mem_buf_export *mem_buf_export_dma_buf(int dma_buf_fd,
 	}
 	export_buf->attachment = attachment;
 
-	sgt = dma_buf_map_attachment(attachment, DMA_BIDIRECTIONAL);
+	sgt = dma_buf_map_attachment_unlocked(attachment, DMA_BIDIRECTIONAL);
 	if (IS_ERR(sgt)) {
 		pr_err_ratelimited("%s dma_buf_map_attachment failed rc: %ld\n",
 				   __func__, PTR_ERR(sgt));
@@ -1925,7 +1925,7 @@ err_lock_mem:
 	kfree(dst_perms);
 err_cpy_acl_entries:
 	if (dma_buf_freeable)
-		dma_buf_unmap_attachment(attachment, sgt, DMA_BIDIRECTIONAL);
+		dma_buf_unmap_attachment_unlocked(attachment, sgt, DMA_BIDIRECTIONAL);
 err_map_attachment:
 	if (dma_buf_freeable)
 		dma_buf_detach(dmabuf, attachment);
