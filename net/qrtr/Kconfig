@@ -35,4 +35,13 @@ config QRTR_MHI
 	  Say Y here to support MHI based ipcrouter channels. MHI is the
 	  transport used for communicating to external modems.
 
+config QRTR_HAVEN
+	tristate "Haven IPC Router channels"
+	depends on HH_DBL && HH_RM_DRV
+	help
+	  Say Y here to support a fifo based ipcrouter channel with haven
+	  hypervisor signaling. The haven transport layer enables IPC
+	  Router communication between two virtual machines. The transport
+	  uses dynamically shared memory and haven doorbells.
+
 endif # QRTR
