@@ -100,8 +100,12 @@
 
 /* UART DMA Rx GP_IRQ_BITS */
 #define UART_DMA_RX_PARITY_ERR	BIT(5)
-#define UART_DMA_RX_ERRS	(GENMASK(6, 5))
-#define UART_DMA_RX_BREAK	(GENMASK(8, 7))
+/*
+ * Linux 5.4 had both masks with swapped ends, which gave 0. The Bluetooth
+ * chip sends such a signal while it starts, the HAL gives up when it is told.
+ */
+#define UART_DMA_RX_ERRS	0
+#define UART_DMA_RX_BREAK	0
 
 #define UART_OVERSAMPLING	(32)
 #define STALE_TIMEOUT		(16)
