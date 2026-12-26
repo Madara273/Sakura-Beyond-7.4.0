@@ -9,7 +9,7 @@
 #include <linux/pwm.h>
 #include <drm/drm_fixed.h>
 #include "dp_debug.h"
-#include <drm/drm_dsc.h>
+#include <drm/display/drm_dsc.h>
 #include "sde_dsc_helper.h"
 #include <drm/drm_edid.h>
 
@@ -2308,7 +2308,7 @@ static int dp_panel_pwm_register(struct dp_panel *dp_panel)
 	pdev = panel->parser->pdev;
 	dev = &pdev->dev;
 
-	bl->pwm_bl = devm_of_pwm_get(dev, dev->of_node, NULL);
+	bl->pwm_bl = devm_fwnode_pwm_get(dev, dev_fwnode(dev), NULL);
 	if (IS_ERR_OR_NULL(bl->pwm_bl)) {
 		rc = PTR_ERR(bl->pwm_bl);
 		DP_ERR("failed to request pwm, rc=%d\n", rc);
@@ -2328,7 +2328,8 @@ static void dp_panel_pwm_unregister(struct dp_panel *dp_panel)
 	pdev = panel->parser->pdev;
 
 	if (bl->pwm_bl)
-		devm_pwm_put(&pdev->dev, bl->pwm_bl);
+		/* the reference is dropped together with the device */
+		bl->pwm_bl = NULL;
 }
 
 static int dp_panel_set_backlight(struct dp_panel *panel, u32 bl_lvl)
@@ -3031,7 +3032,7 @@ static void dp_panel_convert_to_dp_mode(struct dp_panel *dp_panel,
 	dp_mode->timing.v_front_porch = drm_mode->vsync_start -
 					 drm_mode->vdisplay;
 
-	dp_mode->timing.refresh_rate = drm_mode->vrefresh;
+	dp_mode->timing.refresh_rate = drm_mode_vrefresh(drm_mode);
 
 	dp_mode->timing.pixel_clk_khz = drm_mode->clock;
 
@@ -3199,13 +3200,11 @@ struct dp_panel *dp_panel_get(struct dp_panel_in *in)
 		if (!of_node) {
 			DP_ERR("phandle for default panel not found\n");
 		} else {
-			drm_panel_init(&dp_panel->drm_panel);
-			dp_panel->drm_panel.dev = dev;
+			msm_drm_panel_init(&dp_panel->drm_panel, dev,
+					DRM_MODE_CONNECTOR_eDP);
 			dev->of_node = of_node;
 
-			rc = drm_panel_add(&dp_panel->drm_panel);
-			if (rc)
-				DP_ERR("Failed to add drm_panel\n");
+			drm_panel_add(&dp_panel->drm_panel);
 
 			dp_panel->connector->panel = &dp_panel->drm_panel;
 		}

@@ -526,7 +526,8 @@ static inline int sde_crtc_get_mixer_width(struct sde_crtc *sde_crtc,
 	if (cstate->num_ds_enabled)
 		mixer_width = cstate->ds_cfg[0].lm_width;
 	else
-		mixer_width = mode->hdisplay / sde_crtc->num_mixers;
+		mixer_width = sde_crtc->num_mixers ?
+			mode->hdisplay / sde_crtc->num_mixers : mode->hdisplay;
 
 	return mixer_width;
 }
@@ -804,7 +805,7 @@ static inline int sde_crtc_get_secure_level(struct drm_crtc *crtc,
  * Returns true if crtc has modeset
  */
 static inline bool sde_crtc_atomic_check_has_modeset(
-	struct drm_atomic_state *state, struct drm_crtc *crtc)
+	struct drm_atomic_commit *state, struct drm_crtc *crtc)
 {
 	struct drm_crtc_state *crtc_state;
 

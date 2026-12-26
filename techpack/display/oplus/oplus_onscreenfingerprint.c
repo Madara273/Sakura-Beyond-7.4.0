@@ -786,7 +786,7 @@ int oplus_display_panel_notify_fp_press(void *data)
 	struct drm_connector *dsi_connector = display->drm_conn;
 	struct drm_mode_config *mode_config = &drm_dev->mode_config;
 	struct msm_drm_private *priv = drm_dev->dev_private;
-	struct drm_atomic_state *state;
+	struct drm_atomic_commit *state;
 	struct drm_crtc_state *crtc_state;
 	struct drm_crtc *crtc;
 	static ktime_t on_time;
@@ -871,7 +871,7 @@ int oplus_display_panel_notify_fp_press(void *data)
 
 	drm_modeset_lock_all(drm_dev);
 
-	state = drm_atomic_state_alloc(drm_dev);
+	state = drm_atomic_commit_alloc(drm_dev);
 	if (!state)
 		goto error;
 
@@ -923,7 +923,7 @@ int oplus_display_panel_notify_fp_press(void *data)
 
 	if (onscreenfp_status) {
 		err = drm_atomic_commit(state);
-		drm_atomic_state_put(state);
+		drm_atomic_commit_put(state);
 	}
 
 #ifdef OPLUS_FEATURE_AOD_RAMLESS

@@ -830,15 +830,16 @@ static unsigned long dp_vco_recalc_rate_5nm(struct clk_hw *hw,
 	return vco_rate;
 }
 
-static long dp_vco_round_rate_5nm(struct clk_hw *hw, unsigned long rate,
-			unsigned long *parent_rate)
+static int dp_vco_determine_rate_5nm(struct clk_hw *hw,
+		struct clk_rate_request *req)
 {
+	unsigned long rate = req->rate;
 	unsigned long rrate = rate;
 	struct dp_pll_vco_clk *vco;
 
 	if (!hw) {
 		DP_ERR("invalid input parameters\n");
-		return 0;
+		return -EINVAL;
 	}
 
 	vco = to_dp_vco_hw(hw);
@@ -853,16 +854,17 @@ static long dp_vco_round_rate_5nm(struct clk_hw *hw, unsigned long rate,
 
 	DP_DEBUG("rrate=%ld\n", rrate);
 
-	if (parent_rate)
-		*parent_rate = rrate;
-	return rrate;
+	req->best_parent_rate = rrate;
+	req->rate = rrate;
+
+	return 0;
 }
 
 /* Op structures */
 static const struct clk_ops dp_5nm_vco_clk_ops = {
 	.recalc_rate = dp_vco_recalc_rate_5nm,
 	.set_rate = dp_vco_set_rate_5nm,
-	.round_rate = dp_vco_round_rate_5nm,
+	.determine_rate = dp_vco_determine_rate_5nm,
 	.prepare = dp_vco_prepare_5nm,
 	.unprepare = dp_vco_unprepare_5nm,
 };

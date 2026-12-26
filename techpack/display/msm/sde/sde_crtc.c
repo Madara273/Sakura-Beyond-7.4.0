@@ -1595,8 +1595,8 @@ static void _sde_crtc_blend_setup_mixer(struct drm_crtc *crtc,
 				struct dsi_display *display = get_main_display();
 				if (!display || !display->panel)
 					goto end;
-				if ((old_state->mode.vrefresh == 60 ||  old_state->mode.vrefresh == 90) &&
-									crtc->mode.vrefresh  == 120 && !display->panel->is_hbm_enabled) {
+				if ((drm_mode_vrefresh(&old_state->mode) == 60 ||  drm_mode_vrefresh(&old_state->mode) == 90) &&
+									drm_mode_vrefresh(&crtc->mode)  == 120 && !display->panel->is_hbm_enabled) {
 					SDE_ATRACE_BEGIN("delay_config_dimlayer_one_frame");
 					pr_err("do not config dimlayer at the fps switch");
 					SDE_ATRACE_END("delay_config_dimlayer_one_frame");
@@ -3417,8 +3417,10 @@ static void _sde_crtc_clear_all_blend_stages(struct sde_crtc *sde_crtc)
 }
 
 static void sde_crtc_atomic_begin(struct drm_crtc *crtc,
-		struct drm_crtc_state *old_state)
+		struct drm_atomic_commit *commit)
 {
+	struct drm_crtc_state *old_state =
+			drm_atomic_get_old_crtc_state(commit, crtc);
 	struct sde_crtc *sde_crtc;
 	struct drm_encoder *encoder;
 	struct drm_device *dev;
@@ -3537,7 +3539,7 @@ end:
 }
 
 static void sde_crtc_atomic_flush(struct drm_crtc *crtc,
-		struct drm_crtc_state *old_crtc_state)
+		struct drm_atomic_commit *commit)
 {
 	struct drm_encoder *encoder;
 	struct sde_crtc *sde_crtc;
@@ -4436,7 +4438,7 @@ static void sde_crtc_disable(struct drm_crtc *crtc)
 }
 
 static void sde_crtc_enable(struct drm_crtc *crtc,
-		struct drm_crtc_state *old_crtc_state)
+		struct drm_atomic_commit *commit)
 {
 	struct sde_crtc *sde_crtc;
 	struct drm_encoder *encoder;
@@ -5352,7 +5354,7 @@ static int _sde_crtc_check_plane_layout(struct drm_crtc *crtc,
 		return 0;
 
 	drm_atomic_crtc_state_for_each_plane(plane, crtc_state) {
-		plane_state = drm_atomic_get_existing_plane_state(
+		plane_state = drm_atomic_get_new_plane_state(
 				crtc_state->state, plane);
 		if (!plane_state)
 			continue;
@@ -5388,8 +5390,10 @@ static int _sde_crtc_check_plane_layout(struct drm_crtc *crtc,
 }
 
 static int sde_crtc_atomic_check(struct drm_crtc *crtc,
-		struct drm_crtc_state *state)
+		struct drm_atomic_commit *commit)
 {
+	struct drm_crtc_state *state =
+			drm_atomic_get_new_crtc_state(commit, crtc);
 	struct drm_device *dev;
 	struct sde_crtc *sde_crtc;
 	struct plane_state *pstates = NULL;
@@ -6771,6 +6775,8 @@ static const struct drm_crtc_funcs sde_crtc_funcs = {
 	.atomic_destroy_state = sde_crtc_destroy_state,
 	.late_register = sde_crtc_late_register,
 	.early_unregister = sde_crtc_early_unregister,
+	.enable_vblank = msm_crtc_enable_vblank,
+	.disable_vblank = msm_crtc_disable_vblank,
 };
 
 static const struct drm_crtc_helper_funcs sde_crtc_helper_funcs = {

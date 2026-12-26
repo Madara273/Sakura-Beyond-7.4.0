@@ -4,6 +4,7 @@
  * Copyright (c) 2012-2020, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/pinctrl/consumer.h>
 #include <linux/of_gpio.h>
 #include <linux/of_platform.h>
 

@@ -84,7 +84,7 @@ static void sde_encoder_phys_wb_set_ot_limit(
 	ot_params.width = wb_enc->wb_roi.w;
 	ot_params.height = wb_enc->wb_roi.h;
 	ot_params.is_wfd = true;
-	ot_params.frame_rate = phys_enc->cached_mode.vrefresh;
+	ot_params.frame_rate = drm_mode_vrefresh(&phys_enc->cached_mode);
 	ot_params.vbif_idx = hw_wb->caps->vbif_idx;
 	ot_params.clk_ctrl = hw_wb->caps->clk_ctrl;
 	ot_params.rd = false;
@@ -164,7 +164,7 @@ static void sde_encoder_phys_wb_set_qos(struct sde_encoder_phys *phys_enc)
 	}
 
 	perf = &phys_enc->sde_kms->catalog->perf;
-	frame_rate = phys_enc->cached_mode.vrefresh;
+	frame_rate = drm_mode_vrefresh(&phys_enc->cached_mode);
 
 	hw_wb = wb_enc->hw_wb;
 	qos_count = perf->qos_refresh_count;
@@ -1599,7 +1599,8 @@ static int _sde_encoder_phys_wb_init_internal_fb(
 	}
 
 	/* allocate gem tracking object */
-	info = drm_get_format_info(dev, &mode_cmd);
+	info = drm_get_format_info(dev, mode_cmd.pixel_format,
+			mode_cmd.modifier[0]);
 	nplanes = info->num_planes;
 	if (nplanes >= SDE_MAX_PLANES) {
 		SDE_ERROR("requested format has too many planes\n");

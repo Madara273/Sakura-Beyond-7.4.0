@@ -39,6 +39,7 @@
 #include <linux/sizes.h>
 #include <linux/kthread.h>
 
+#include <drm/drm_panel.h>
 #include <drm/drmP.h>
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
@@ -47,7 +48,7 @@
 #include <drm/msm_drm.h>
 #include <drm/sde_drm.h>
 #include <drm/drm_gem.h>
-#include <drm/drm_dsc.h>
+#include <drm/display/drm_dsc.h>
 
 #include "sde_power_handle.h"
 #if defined(OPLUS_FEATURE_PXLW_IRIS5) || defined(OPLUS_FEATURE_PXLW_SOFT_IRIS)
@@ -848,6 +849,9 @@ struct msm_drm_private {
 
 	struct drm_device *dev;
 
+	/* protects the GEM and debugfs state, was in struct drm_device */
+	struct mutex struct_mutex;
+
 	struct msm_kms *kms;
 
 	struct sde_power_handle phandle;
@@ -876,14 +880,16 @@ struct msm_drm_private {
 	struct msm_gpu *gpu;
 	struct msm_file_private *lastctx;
 
-	struct drm_fb_helper *fbdev;
-
 	struct msm_rd_state *rd;       /* debugfs to dump all submits */
 	struct msm_rd_state *hangrd;   /* debugfs to dump hanging submits */
 	struct msm_perf_state *perf;
 
-	/* list of GEM objects: */
+	/* list of GEM objects, protected by mm_lock: */
 	struct list_head inactive_list;
+	struct mutex mm_lock;
+
+	/* display interrupt */
+	int irq;
 
 	struct workqueue_struct *wq;
 
@@ -936,10 +942,7 @@ struct msm_drm_private {
 		spinlock_t lock; /* Protects drm_mm node allocation/removal */
 	} vram;
 
-	struct notifier_block vmap_notifier;
-	struct shrinker shrinker;
-
-	struct drm_atomic_state *pm_state;
+	struct drm_atomic_commit *pm_state;
 
 	/* task holding struct_mutex.. currently only used in submit path
 	 * to detect and reject faults from copy_from_user() for submit
@@ -967,6 +970,60 @@ struct msm_drm_private {
 #endif /* OPLUS_BUG_STABILITY */
 };
 
+int msm_crtc_enable_vblank(struct drm_crtc *crtc);
+void msm_crtc_disable_vblank(struct drm_crtc *crtc);
+
+/* The contexts of the display are always behind the SMMU on Lahaina */
+static inline bool msm_iommu_present(void)
+{
+	return IS_ENABLED(CONFIG_ARM_SMMU);
+}
+
+/* First bridge of the encoder, was encoder->bridge in the 5.4 kernel */
+static inline struct drm_bridge *msm_encoder_bridge(struct drm_encoder *encoder)
+{
+	return list_first_entry_or_null(&encoder->bridge_chain,
+			struct drm_bridge, chain_node);
+}
+
+/*
+ * The drivers own the memory of their bridges: the extra reference keeps the
+ * bridge core from freeing it.
+ */
+static inline void msm_drm_bridge_init(struct drm_bridge *bridge,
+		void *container, const struct drm_bridge_funcs *funcs)
+{
+	INIT_LIST_HEAD(&bridge->list);
+	bridge->container = container;
+	bridge->funcs = funcs;
+	kref_init(&bridge->refcount);
+	drm_bridge_get(bridge);
+	drm_bridge_add(bridge);
+}
+
+/*
+ * The panels are part of larger structures with a lifetime of their own. The
+ * extra reference keeps the DRM core from freeing them.
+ */
+static inline void msm_drm_panel_init(struct drm_panel *panel,
+		struct device *dev, int connector_type)
+{
+	INIT_LIST_HEAD(&panel->list);
+	INIT_LIST_HEAD(&panel->followers);
+	BLOCKING_INIT_NOTIFIER_HEAD(&panel->nh);
+	mutex_init(&panel->follower_lock);
+	kref_init(&panel->refcount);
+	panel->dev = dev;
+	panel->connector_type = connector_type;
+}
+
+static inline struct mutex *msm_struct_mutex(struct drm_device *dev)
+{
+	struct msm_drm_private *priv = dev->dev_private;
+
+	return &priv->struct_mutex;
+}
+
 /* get struct msm_kms * from drm_device * */
 #define ddev_to_msm_kms(D) ((D) && (D)->dev_private ? \
 		((struct msm_drm_private *)((D)->dev_private))->kms : NULL)
@@ -977,9 +1034,9 @@ struct msm_format {
 
 int msm_atomic_prepare_fb(struct drm_plane *plane,
 			  struct drm_plane_state *new_state);
-void msm_atomic_commit_tail(struct drm_atomic_state *state);
+void msm_atomic_commit_tail(struct drm_atomic_commit *state);
 int msm_atomic_commit(struct drm_device *dev,
-	struct drm_atomic_state *state, bool nonblock);
+	struct drm_atomic_commit *state, bool nonblock);
 
 /* callback from wq once fence has passed: */
 struct msm_fence_cb {
@@ -995,9 +1052,9 @@ void __msm_fence_worker(struct work_struct *work);
 		(_cb)->func = _func;                         \
 	} while (0)
 
-struct drm_atomic_state *msm_atomic_state_alloc(struct drm_device *dev);
-void msm_atomic_state_clear(struct drm_atomic_state *state);
-void msm_atomic_state_free(struct drm_atomic_state *state);
+struct drm_atomic_commit *msm_atomic_state_alloc(struct drm_device *dev);
+void msm_atomic_state_clear(struct drm_atomic_commit *state);
+void msm_atomic_state_free(struct drm_atomic_commit *state);
 
 void msm_atomic_flush_display_threads(struct msm_drm_private *priv);
 
@@ -1077,13 +1134,9 @@ void msm_gem_submit_free(struct msm_gem_submit *submit);
 int msm_ioctl_gem_submit(struct drm_device *dev, void *data,
 		struct drm_file *file);
 
-void msm_gem_shrinker_init(struct drm_device *dev);
-void msm_gem_shrinker_cleanup(struct drm_device *dev);
-
 void msm_gem_sync(struct drm_gem_object *obj);
 int msm_gem_mmap_obj(struct drm_gem_object *obj,
 			struct vm_area_struct *vma);
-int msm_gem_mmap(struct file *filp, struct vm_area_struct *vma);
 vm_fault_t msm_gem_fault(struct vm_fault *vmf);
 uint64_t msm_gem_mmap_offset(struct drm_gem_object *obj);
 int msm_gem_get_iova(struct drm_gem_object *obj,
@@ -1104,9 +1157,8 @@ int msm_gem_dumb_create(struct drm_file *file, struct drm_device *dev,
 int msm_gem_dumb_map_offset(struct drm_file *file, struct drm_device *dev,
 		uint32_t handle, uint64_t *offset);
 struct sg_table *msm_gem_prime_get_sg_table(struct drm_gem_object *obj);
-void *msm_gem_prime_vmap(struct drm_gem_object *obj);
-void msm_gem_prime_vunmap(struct drm_gem_object *obj, void *vaddr);
-int msm_gem_prime_mmap(struct drm_gem_object *obj, struct vm_area_struct *vma);
+int msm_gem_prime_vmap(struct drm_gem_object *obj, struct iosys_map *map);
+void msm_gem_prime_vunmap(struct drm_gem_object *obj, struct iosys_map *map);
 struct drm_gem_object *msm_gem_prime_import_sg_table(struct drm_device *dev,
 		struct dma_buf_attachment *attach, struct sg_table *sg);
 int msm_gem_prime_pin(struct drm_gem_object *obj);
@@ -1154,14 +1206,12 @@ struct drm_framebuffer *msm_framebuffer_init(struct drm_device *dev,
 		const struct drm_mode_fb_cmd2 *mode_cmd,
 		struct drm_gem_object **bos);
 struct drm_framebuffer *msm_framebuffer_create(struct drm_device *dev,
-		struct drm_file *file, const struct drm_mode_fb_cmd2 *mode_cmd);
+		struct drm_file *file, const struct drm_format_info *info,
+		const struct drm_mode_fb_cmd2 *mode_cmd);
 struct drm_framebuffer * msm_alloc_stolen_fb(struct drm_device *dev,
 		int w, int h, int p, uint32_t format);
 int msm_fb_obj_get_attrs(struct drm_gem_object *obj, int *fb_ns,
 		int *fb_sec, int *fb_sec_dir, unsigned long *flags);
-
-struct drm_fb_helper *msm_fbdev_init(struct drm_device *dev);
-void msm_fbdev_free(struct drm_device *dev);
 
 struct hdmi;
 #if IS_ENABLED(CONFIG_DRM_MSM_HDMI)
@@ -1387,17 +1437,11 @@ static inline int align_pitch(int width, int bpp)
 static inline unsigned long timeout_to_jiffies(const ktime_t *timeout)
 {
 	ktime_t now = ktime_get();
-	unsigned long remaining_jiffies;
 
-	if (ktime_compare(*timeout, now) < 0) {
-		remaining_jiffies = 0;
-	} else {
-		ktime_t rem = ktime_sub(*timeout, now);
-		struct timespec64 ts = ktime_to_timespec64(rem);
-		remaining_jiffies = timespec_to_jiffies(&ts);
-	}
+	if (ktime_compare(*timeout, now) < 0)
+		return 0;
 
-	return remaining_jiffies;
+	return nsecs_to_jiffies(ktime_to_ns(ktime_sub(*timeout, now)));
 }
 
 int msm_get_mixer_count(struct msm_drm_private *priv,

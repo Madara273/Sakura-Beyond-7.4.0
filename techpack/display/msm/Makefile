@@ -181,7 +181,7 @@ msm_drm-$(CONFIG_MSM_SDE_ROTATOR) += ../rotator/sde_rotator_dev.o \
 oplus_notify-$(CONFIG_DRM_OPLUS_NOTIFY) += ../oplus/oplus_notify.o
 oplus_lcm_brightness_notify-$(CONFIG_DRM_LCM_BRIGHTNESS_NOTIFY) += ../oplus/oplus_lcm_brightness_notify.o
 
-ifeq ($(findstring OPLUS_FEATURE_PXLW_IRIS5,$(KBUILD_CFLAGS)),OPLUS_FEATURE_PXLW_IRIS5)
+ifeq ($(findstring OPLUS_FEATURE_PXLW_IRIS5,$(KBUILD_CPPFLAGS)),OPLUS_FEATURE_PXLW_IRIS5)
 msm_drm-$(CONFIG_DRM_MSM_DSI) += dsi/iris/dsi_iris5_ioctl.o \
                                dsi/iris/dsi_iris5_lightup.o \
                                dsi/iris/dsi_iris5_lightup_ocp.o \
