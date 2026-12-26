@@ -207,15 +207,13 @@ static int get_device_tree_data(struct platform_device *pdev,
 	return rc;
 }
 
-static void tsens_thermal_zone_trip_update(struct tsens_device *tmdev,
-					struct thermal_zone_device *tz,
-					const struct thermal_trip *trip, int trip_id)
+static void tsens_nvmem_trip_update(struct thermal_zone_device *tz)
 {
-	int ret = 0;
-	u32 trip_delta = 0;
-	int trip_temp;
+	struct thermal_trip_desc *td;
+	int trip_delta;
 
-	if (trip->type == THERMAL_TRIP_CRITICAL)
+	if (strnstr(tz->type, "mdmss", sizeof(tz->type)) ||
+		strcmp(tz->governor->name, "step_wise"))
 		return;
 
 	if (strnstr(tz->type, "cpu", sizeof(tz->type)))
@@ -223,41 +221,16 @@ static void tsens_thermal_zone_trip_update(struct tsens_device *tmdev,
 	else
 		trip_delta = TSENS_ELEVATE_DELTA;
 
-	trip_temp = trip->temperature + trip_delta;
-	if (tz->ops->set_trip_temp) {
-		ret = tz->ops->set_trip_temp(tz, trip_id, trip_temp);
-		if (ret) {
-			dev_err(tmdev->dev, "%s: failed to set trip%d for %s\n",
-				__func__, trip_id, tz->type);
-			return;
-		}
+	guard(thermal_zone)(tz);
+
+	for_each_trip_desc(tz, td) {
+		if (td->trip.type == THERMAL_TRIP_CRITICAL)
+			continue;
+
+		thermal_zone_set_trip_temp(tz, &td->trip,
+				td->trip.temperature + trip_delta);
 	}
-	thermal_zone_device_update(tz, THERMAL_TRIP_CHANGED);
-}
-
-static int tsens_nvmem_trip_update(struct tsens_device *tmdev,
-				struct thermal_zone_device *tz)
-{
-	int i, num_trips = 0;
-	const struct thermal_trip *trips = NULL;
-
-	if (strnstr(tz->type, "mdmss", sizeof(tz->type)) ||
-		!strnstr(tz->governor->name, "step_wise",
-				sizeof(tz->governor->name)))
-		return 0;
-
-	if (!tz->ops->set_trip_temp) {
-		dev_err(tmdev->dev, "%s: No set_trip_temp ops support for %s\n",
-			__func__, tz->type);
-		return -EINVAL;
-	}
-
-	num_trips = of_thermal_get_ntrips(tz);
-	trips = of_thermal_get_trip_points(tz);
-	for (i = 0; i < num_trips; i++)
-		tsens_thermal_zone_trip_update(tmdev, tz, &trips[i], i);
-
-	return 0;
+	__thermal_zone_device_update(tz, THERMAL_TRIP_CHANGED);
 }
 
 static bool tsens_is_nvmem_trip_update_needed(struct tsens_device *tmdev)
@@ -310,8 +283,7 @@ static int tsens_thermal_zone_register(struct tsens_device *tmdev)
 				continue;
 			}
 			if (tmdev->need_trip_update)
-				tsens_nvmem_trip_update(tmdev,
-						tmdev->sensor[i].tzd);
+				tsens_nvmem_trip_update(tmdev->sensor[i].tzd);
 		} else {
 			pr_debug("Sensor not enabled:%d\n", i);
 		}
@@ -407,7 +379,7 @@ static int tsens_tm_probe(struct platform_device *pdev)
 		&tmdev->phys_addr_tm);
 
 	tmdev->tsens_reinit_work = alloc_workqueue(tsens_name,
-		WQ_HIGHPRI, 0);
+		WQ_HIGHPRI | WQ_PERCPU, 0);
 	if (!tmdev->tsens_reinit_work) {
 		rc = -ENOMEM;
 		return rc;

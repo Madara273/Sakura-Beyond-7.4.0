@@ -554,11 +554,20 @@ cur_state_store(struct device *dev, struct device_attribute *attr,
 
 	guard(cooling_dev)(cdev);
 
+#ifdef CONFIG_QTI_THERMAL
+	/*
+	 * The thermal daemon mitigates through this file, together with the
+	 * thermal zones: keep its request until it writes the next one.
+	 */
+	cdev->user_target = state;
+	__thermal_cdev_update(cdev);
+#else
 	result = cdev->ops->set_cur_state(cdev, state);
 	if (result)
 		return result;
 
 	thermal_cooling_device_stats_update(cdev, state);
+#endif
 
 	return count;
 }

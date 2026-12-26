@@ -59,6 +59,7 @@
 #define BCL_IBAT_CCM_LSB      100
 #define BCL_IBAT_CCM_MAX_VAL  14
 
+#define BCL_VBAT_TRIP_CT      3
 #define MAX_PERPH_COUNT       2
 #define IPC_LOGPAGES          2
 
@@ -340,13 +341,11 @@ bcl_read_exit:
 	return ret;
 }
 
-static int bcl_get_vbat_trip(struct thermal_zone_device *tzd,
+static int bcl_get_vbat_trip(struct bcl_peripheral_data *bat_data,
 		int type, int *trip)
 {
 	int ret = 0;
 	unsigned int val = 0;
-	struct bcl_peripheral_data *bat_data =
-		(struct bcl_peripheral_data *)tzd->devdata;
 	int16_t addr;
 
 	*trip = 0;
@@ -390,7 +389,7 @@ static int bcl_read_vbat_tz(struct thermal_zone_device *tzd, int *adc_value)
 	int ret = 0;
 	unsigned int val = 0;
 	struct bcl_peripheral_data *bat_data =
-		(struct bcl_peripheral_data *)tzd->devdata;
+		(struct bcl_peripheral_data *)thermal_zone_device_priv(tzd);
 
 	*adc_value = val;
 	ret = bcl_read_register(bat_data->dev, BCL_VBAT_READ, &val);
@@ -411,32 +410,14 @@ bcl_read_exit:
 	return ret;
 }
 
-static int bcl_read_vbat_type(struct thermal_zone_device *tzd, int trip,
-		enum thermal_trip_type *type)
-{
-	*type = THERMAL_TRIP_PASSIVE;
-	return 0;
-}
-
-static struct thermal_zone_device_ops vbat_tzd_ops = {
+static const struct thermal_zone_device_ops vbat_tzd_ops = {
 	.get_temp = bcl_read_vbat_tz,
-	.get_trip_temp = bcl_get_vbat_trip,
-	.get_trip_type = bcl_read_vbat_type,
 };
 
-static struct thermal_zone_params vbat_tzp = {
+static const struct thermal_zone_params vbat_tzp = {
 	.governor_name = "step_wise",
 	.no_hwmon = true,
-	.num_tbps = 0,
-	.tbp = NULL,
-	.sustainable_power = 0,
-	.k_po = 0,
-	.k_pu = 0,
-	.k_i = 0,
-	.k_d = 0,
-	.integral_cutoff = 0,
 	.slope = 1,
-	.offset = 0
 };
 
 static int bcl_set_lbat(void *data, int low, int high)
@@ -656,8 +637,9 @@ static void bcl_vbat_init(struct platform_device *pdev,
 		enum bcl_dev_type type, struct bcl_device *bcl_perph)
 {
 	struct bcl_peripheral_data *vbat = &bcl_perph->param[type];
+	struct thermal_trip trips[BCL_VBAT_TRIP_CT] = {};
 	unsigned int val = 0;
-	int ret;
+	int ret, i;
 
 	mutex_init(&vbat->state_trans_lock);
 	vbat->dev = bcl_perph;
@@ -667,8 +649,13 @@ static void bcl_vbat_init(struct platform_device *pdev,
 	ret = bcl_read_register(bcl_perph, BCL_VBAT_CONV_REQ, &val);
 	if (ret || !val)
 		return;
-	vbat->tz_dev = thermal_zone_device_register("vbat", 3, 0, vbat,
-			&vbat_tzd_ops, &vbat_tzp, 0, 0);
+	for (i = 0; i < BCL_VBAT_TRIP_CT; i++) {
+		trips[i].type = THERMAL_TRIP_PASSIVE;
+		if (bcl_get_vbat_trip(vbat, i, &trips[i].temperature))
+			trips[i].temperature = THERMAL_TEMP_INVALID;
+	}
+	vbat->tz_dev = thermal_zone_device_register_with_trips("vbat", trips,
+			BCL_VBAT_TRIP_CT, vbat, &vbat_tzd_ops, &vbat_tzp, 0, 0);
 	if (IS_ERR(vbat->tz_dev)) {
 		pr_debug("vbat[%s] register failed. err:%ld\n",
 				bcl_int_names[type],
@@ -676,7 +663,7 @@ static void bcl_vbat_init(struct platform_device *pdev,
 		vbat->tz_dev = NULL;
 		return;
 	}
-	thermal_zone_device_update(vbat->tz_dev, THERMAL_DEVICE_UP);
+	thermal_zone_device_enable(vbat->tz_dev);
 }
 
 static void bcl_probe_vbat(struct platform_device *pdev,
@@ -766,6 +753,10 @@ static void bcl_remove(struct platform_device *pdev)
 	for (; i < BCL_TYPE_MAX; i++) {
 		if (!bcl_perph->param[i].tz_dev)
 			continue;
+		if (i == BCL_VBAT_LVL0) {
+			thermal_zone_device_unregister(bcl_perph->param[i].tz_dev);
+			continue;
+		}
 		thermal_zone_of_sensor_unregister(&pdev->dev,
 				bcl_perph->param[i].tz_dev);
 	}

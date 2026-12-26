@@ -205,6 +205,8 @@ static void thermal_of_parameters_init(struct device_node *np,
 
 	tzp->no_hwmon = true;
 
+	of_property_read_string(np, "thermal-governor", &tzp->governor_name);
+
 	if (!of_property_read_u32(np, "sustainable-power", &prop))
 		tzp->sustainable_power = prop;
 
@@ -651,3 +653,315 @@ devm_thermal_of_child_cooling_device_register(struct device *dev,
 	return __devm_thermal_of_cooling_device_register(dev, np, 0, type, devdata, ops);
 }
 EXPORT_SYMBOL_GPL(devm_thermal_of_child_cooling_device_register);
+
+#ifdef CONFIG_QTI_THERMAL
+/*
+ * Sensors of the vendor device tree. One sensor can feed several thermal
+ * zones, usually one that mitigates in the kernel and one that only informs
+ * user space, so its trip window is the narrowest window of all its zones.
+ */
+struct qti_thermal_sensor;
+
+struct qti_thermal_zone {
+	struct qti_thermal_sensor *sensor;
+	struct thermal_zone_device *tz;
+	int low;
+	int high;
+	bool temp_valid;	/* @temp comes from the driver, tz->lock held */
+	int temp;
+};
+
+struct qti_thermal_sensor {
+	void *data;
+	const struct thermal_zone_of_device_ops *ops;
+	struct mutex lock;	/* protects the windows of the zones */
+	int nr_zones;
+	struct qti_thermal_zone zones[] __counted_by(nr_zones);
+};
+
+static int qti_thermal_program_trips(struct qti_thermal_sensor *sensor)
+{
+	int low = INT_MIN, high = INT_MAX, i;
+
+	if (!sensor->ops->set_trips)
+		return 0;
+
+	guard(mutex)(&sensor->lock);
+
+	for (i = 0; i < sensor->nr_zones; i++) {
+		low = max(low, sensor->zones[i].low);
+		high = min(high, sensor->zones[i].high);
+	}
+
+	return sensor->ops->set_trips(sensor->data, low, high);
+}
+
+static void qti_thermal_set_window(struct qti_thermal_zone *zone, int low, int high)
+{
+	guard(mutex)(&zone->sensor->lock);
+
+	/* The thermal core uses -INT_MAX, the drivers know only INT_MIN. */
+	zone->low = low == -INT_MAX ? INT_MIN : low;
+	zone->high = high;
+}
+
+static int qti_thermal_get_temp(struct thermal_zone_device *tz, int *temp)
+{
+	struct qti_thermal_zone *zone = tz->devdata;
+
+	if (zone->temp_valid) {
+		*temp = zone->temp;
+		return 0;
+	}
+
+	return zone->sensor->ops->get_temp(zone->sensor->data, temp);
+}
+
+static int qti_thermal_set_trips(struct thermal_zone_device *tz, int low, int high)
+{
+	struct qti_thermal_zone *zone = tz->devdata;
+
+	qti_thermal_set_window(zone, low, high);
+
+	return qti_thermal_program_trips(zone->sensor);
+}
+
+static int qti_thermal_change_mode(struct thermal_zone_device *tz,
+				   enum thermal_device_mode mode)
+{
+	/* Open the window. The next update of an enabled zone sets it again. */
+	tz->prev_low_trip = -INT_MAX;
+	tz->prev_high_trip = INT_MAX;
+
+	return qti_thermal_set_trips(tz, -INT_MAX, INT_MAX);
+}
+
+static const struct thermal_zone_device_ops qti_thermal_ops = {
+	.should_bind	= thermal_of_should_bind,
+	.get_temp	= qti_thermal_get_temp,
+	.set_trips	= qti_thermal_set_trips,
+	.change_mode	= qti_thermal_change_mode,
+};
+
+static struct thermal_zone_device *
+qti_thermal_zone_register(struct device_node *np, struct qti_thermal_zone *zone)
+{
+	struct thermal_zone_params tzp = {};
+	struct thermal_zone_device *tz;
+	int delay, pdelay, ntrips, ret, i;
+
+	struct thermal_trip *trips __free(kfree) = thermal_of_trips_init(np, &ntrips);
+	if (IS_ERR(trips))
+		return ERR_CAST(trips);
+
+	/* The thermal daemon moves the trip points. */
+	for (i = 0; i < ntrips; i++)
+		trips[i].flags |= THERMAL_TRIP_FLAG_RW;
+
+	ret = thermal_of_monitor_init(np, &delay, &pdelay);
+	if (ret)
+		return ERR_PTR(ret);
+
+	thermal_of_parameters_init(np, &tzp);
+
+	tz = thermal_zone_device_register_with_trips(np->name, trips, ntrips,
+						     zone, &qti_thermal_ops,
+						     &tzp, pdelay, delay);
+	if (IS_ERR(tz))
+		return tz;
+
+	zone->tz = tz;
+	if (of_property_read_bool(np, "disable-thermal-zone"))
+		return tz;
+
+	ret = thermal_zone_device_enable(tz);
+	if (ret) {
+		zone->tz = NULL;
+		thermal_zone_device_unregister(tz);
+		return ERR_PTR(ret);
+	}
+
+	return tz;
+}
+
+static bool qti_thermal_zone_match(struct device_node *np, struct device *dev, int id)
+{
+	struct of_phandle_args spec;
+
+	if (of_parse_phandle_with_args(np, "thermal-sensors",
+				       "#thermal-sensor-cells", 0, &spec))
+		return false;
+
+	of_node_put(spec.np);
+
+	return spec.np == dev->of_node && id == (spec.args_count ? spec.args[0] : 0);
+}
+
+static void qti_thermal_sensor_release(struct device *dev, void *res)
+{
+	struct qti_thermal_sensor *sensor = *(struct qti_thermal_sensor **)res;
+	int i;
+
+	for (i = 0; i < sensor->nr_zones; i++) {
+		if (sensor->zones[i].tz)
+			thermal_of_zone_unregister(sensor->zones[i].tz);
+	}
+	mutex_destroy(&sensor->lock);
+	kfree(sensor);
+}
+
+static int qti_thermal_sensor_match(struct device *dev, void *res, void *data)
+{
+	return *(struct qti_thermal_sensor **)res == data;
+}
+
+/**
+ * thermal_zone_of_sensor_register - register all thermal zones of a sensor
+ * @dev: device of the sensor
+ * @id: number of the sensor in the device
+ * @data: private data for @ops
+ * @ops: callbacks of the sensor
+ *
+ * Return: the first thermal zone of the sensor or an ERR_PTR().
+ */
+struct thermal_zone_device *
+thermal_zone_of_sensor_register(struct device *dev, int id, void *data,
+				const struct thermal_zone_of_device_ops *ops)
+{
+	struct thermal_zone_device *tz, *first = NULL;
+	struct qti_thermal_sensor *sensor, **res;
+	int count = 0, i = 0, ret = -ENODEV;
+
+	if (!dev || !dev->of_node || !ops || !ops->get_temp)
+		return ERR_PTR(-EINVAL);
+
+	struct device_node *np __free(device_node) =
+		of_find_node_by_name(NULL, "thermal-zones");
+	if (!np)
+		return ERR_PTR(-ENODEV);
+
+	for_each_available_child_of_node_scoped(np, child)
+		count += qti_thermal_zone_match(child, dev, id);
+	if (!count)
+		return ERR_PTR(-ENODEV);
+
+	res = devres_alloc(qti_thermal_sensor_release, sizeof(*res), GFP_KERNEL);
+	sensor = kzalloc(struct_size(sensor, zones, count), GFP_KERNEL);
+	if (!res || !sensor) {
+		devres_free(res);
+		kfree(sensor);
+		return ERR_PTR(-ENOMEM);
+	}
+
+	sensor->nr_zones = count;
+	sensor->data = data;
+	sensor->ops = ops;
+	mutex_init(&sensor->lock);
+	for (i = 0; i < count; i++) {
+		sensor->zones[i].sensor = sensor;
+		sensor->zones[i].low = INT_MIN;
+		sensor->zones[i].high = INT_MAX;
+	}
+	*res = sensor;
+
+	i = 0;
+	for_each_available_child_of_node_scoped(np, child) {
+		if (i == count || !qti_thermal_zone_match(child, dev, id))
+			continue;
+
+		tz = qti_thermal_zone_register(child, &sensor->zones[i++]);
+		if (IS_ERR(tz)) {
+			ret = PTR_ERR(tz);
+			pr_err("Failed to register thermal zone %pOFP: %d\n",
+			       child, ret);
+			continue;
+		}
+		if (!first)
+			first = tz;
+	}
+
+	if (!first) {
+		qti_thermal_sensor_release(dev, res);
+		devres_free(res);
+		return ERR_PTR(ret);
+	}
+	devres_add(dev, res);
+
+	return first;
+}
+EXPORT_SYMBOL_GPL(thermal_zone_of_sensor_register);
+
+/**
+ * thermal_zone_of_sensor_unregister - remove all thermal zones of a sensor
+ * @dev: device of the sensor
+ * @tz: zone that thermal_zone_of_sensor_register() returned
+ */
+void thermal_zone_of_sensor_unregister(struct device *dev,
+				       struct thermal_zone_device *tz)
+{
+	struct qti_thermal_zone *zone;
+
+	if (IS_ERR_OR_NULL(tz))
+		return;
+
+	zone = tz->devdata;
+	WARN_ON(devres_release(dev, qti_thermal_sensor_release,
+			       qti_thermal_sensor_match, zone->sensor));
+}
+EXPORT_SYMBOL_GPL(thermal_zone_of_sensor_unregister);
+
+static void qti_thermal_update_zones(struct thermal_zone_device *tz,
+				     bool temp_valid, int temp)
+{
+	struct qti_thermal_sensor *sensor;
+	int i;
+
+	if (IS_ERR_OR_NULL(tz))
+		return;
+
+	sensor = ((struct qti_thermal_zone *)tz->devdata)->sensor;
+	for (i = 0; i < sensor->nr_zones; i++) {
+		struct qti_thermal_zone *zone = &sensor->zones[i];
+
+		if (!zone->tz)
+			continue;
+
+		guard(thermal_zone)(zone->tz);
+
+		zone->temp = temp;
+		zone->temp_valid = temp_valid;
+		__thermal_zone_device_update(zone->tz, THERMAL_EVENT_UNSPECIFIED);
+		zone->temp_valid = false;
+	}
+
+	/*
+	 * The interrupt of a sensor stays off until its window is programmed,
+	 * and the thermal core does not repeat a window that has not changed.
+	 */
+	qti_thermal_program_trips(sensor);
+}
+
+/**
+ * of_thermal_handle_trip - update the zones after the sensor left its window
+ * @dev: device of the sensor
+ * @tz: zone that thermal_zone_of_sensor_register() returned
+ */
+void of_thermal_handle_trip(struct device *dev, struct thermal_zone_device *tz)
+{
+	qti_thermal_update_zones(tz, false, 0);
+}
+EXPORT_SYMBOL_GPL(of_thermal_handle_trip);
+
+/**
+ * of_thermal_handle_trip_temp - the same with an already known temperature
+ * @dev: device of the sensor
+ * @tz: zone that thermal_zone_of_sensor_register() returned
+ * @trip_temp: temperature that the driver has read
+ */
+void of_thermal_handle_trip_temp(struct device *dev,
+				 struct thermal_zone_device *tz, int trip_temp)
+{
+	qti_thermal_update_zones(tz, true, trip_temp);
+}
+EXPORT_SYMBOL_GPL(of_thermal_handle_trip_temp);
+#endif /* CONFIG_QTI_THERMAL */

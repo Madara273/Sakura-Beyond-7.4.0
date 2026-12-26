@@ -16,9 +16,11 @@ struct cpu_hot_cdev {
 	struct list_head node;
 	int cpu_id;
 	bool cpu_hot_state;
+	bool cpu_removed;
 	struct thermal_cooling_device *cdev;
 	struct device_node *np;
 	struct work_struct reg_work;
+	struct work_struct exec_work;
 };
 static enum cpuhp_state cpu_hp_online;
 static DEFINE_MUTEX(cpu_hot_lock);
@@ -65,9 +67,6 @@ static int cpu_hot_set_cur_state(struct thermal_cooling_device *cdev,
 				 unsigned long state)
 {
 	struct cpu_hot_cdev *cpu_hot_cdev = cdev->devdata;
-	struct device *cpu_dev;
-	int ret = 0;
-	int cpu = 0;
 
 	if (cpu_hot_cdev->cpu_id == -1)
 		return -ENODEV;
@@ -82,29 +81,34 @@ static int cpu_hot_set_cur_state(struct thermal_cooling_device *cdev,
 		return 0;
 
 	mutex_lock(&cpu_hot_lock);
-	cpu = cpu_hot_cdev->cpu_id;
 	cpu_hot_cdev->cpu_hot_state = state;
 	mutex_unlock(&cpu_hot_lock);
-	cpu_dev = get_cpu_device(cpu);
-	if (!cpu_dev) {
-		pr_err("CPU:%d cpu dev error\n", cpu);
-		return ret;
-	}
-	if (state == CPU_HOTPLUG_LEVEL) {
-		ret = device_offline(cpu_dev);
+	/* The thermal core holds its locks here, so do not wait for the CPU. */
+	queue_work(system_highpri_wq, &cpu_hot_cdev->exec_work);
+
+	return 0;
+}
+
+static void cpu_hot_execute_cdev(struct work_struct *work)
+{
+	struct cpu_hot_cdev *cpu_hot_cdev =
+			container_of(work, struct cpu_hot_cdev, exec_work);
+	int cpu = cpu_hot_cdev->cpu_id;
+	int ret;
+
+	if (READ_ONCE(cpu_hot_cdev->cpu_hot_state)) {
+		/* 1 means that the CPU is offline already */
+		ret = remove_cpu(cpu);
 		if (ret < 0)
 			pr_err("CPU:%d offline error:%d\n", cpu, ret);
-	} else {
-		ret = device_online(cpu_dev);
+		else if (!ret)
+			cpu_hot_cdev->cpu_removed = true;
+	} else if (cpu_hot_cdev->cpu_removed) {
+		cpu_hot_cdev->cpu_removed = false;
+		ret = add_cpu(cpu);
 		if (ret)
 			pr_err("CPU:%d online error:%d\n", cpu, ret);
 	}
-	if (ret == 1) {
-		/* Device is already online or offline. This is not an error */
-		ret = 0;
-	}
-
-	return ret;
 }
 
 /**
@@ -165,7 +169,7 @@ static void cpu_hot_register_cdev(struct work_struct *work)
 			cpu_hot_cdev->cpu_id);
 
 	cpu_hot_cdev->cdev = thermal_of_cooling_device_register(
-					cpu_hot_cdev->np,
+					cpu_hot_cdev->np, 0,
 					cdev_name,
 					cpu_hot_cdev,
 					&cpu_hot_cooling_ops);
@@ -214,6 +218,8 @@ static int cpu_hot_probe(struct platform_device *pdev)
 		}
 		INIT_WORK(&cpu_hot_cdev->reg_work,
 				cpu_hot_register_cdev);
+		INIT_WORK(&cpu_hot_cdev->exec_work,
+				cpu_hot_execute_cdev);
 		list_add(&cpu_hot_cdev->node, &cpu_hot_cdev_list);
 	}
 

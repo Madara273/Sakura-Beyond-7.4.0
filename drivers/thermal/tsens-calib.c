@@ -191,7 +191,7 @@ int calibrate_8937(struct tsens_device *tmdev)
 
 		for (i = 0; i < TSENS_NUM_SENSORS_8937; i++)
 			p2[i] = ((base1 + p2[i]) << 2);
-		/* Fall through */
+		fallthrough;
 	case ONE_PT_CALIB2:
 		base0 = (qfprom_cdata[0] & BASE0_MASK_8937);
 		p1[0] = (qfprom_cdata[2] & S0_P1_MASK_8937) >> S0_P1_SHIFT_8937;
@@ -265,7 +265,7 @@ int calibrate_405(struct tsens_device *tmdev)
 
 		for (i = 0; i < TSENS_NUM_SENSORS_405; i++)
 			p2[i] = ((base1 + p2[i]) << 2);
-		/* Fall through */
+		fallthrough;
 	case ONE_PT_CALIB2:
 		base0 = (qfprom_cdata[4] & BASE0_MASK_405) >> BASE0_SHIFT_405;
 		p1[0] = (qfprom_cdata[0] & S0_P1_MASK_405) >> S0_P1_SHIFT_405;

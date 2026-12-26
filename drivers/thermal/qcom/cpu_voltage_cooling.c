@@ -282,10 +282,10 @@ static int cc_init(struct device_node *np, int *cpus)
 			goto cc_err_exit;
 		}
 	}
-	snprintf(cc_cdev->cdev_name, THERMAL_NAME_LENGTH,
+	snprintf(cc_cdev->cdev_name, THERMAL_NAME_LENGTH, "%s",
 			np->name);
 	cc_cdev->cdev = thermal_of_cooling_device_register(
-					np, cc_cdev->cdev_name, cc_cdev,
+					np, 0, cc_cdev->cdev_name, cc_cdev,
 					&cc_cooling_ops);
 	list_add(&cc_cdev->node, &cc_cdev_list);
 	mutex_unlock(&cc_list_lock);
