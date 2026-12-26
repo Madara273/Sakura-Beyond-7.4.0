@@ -82,6 +82,16 @@ static int pointx[2] = {0, 0};
 static int pointy[2] = {0, 0};
 
 #define ABS(a, b) ((a - b > 0) ? a - b : b - a)
+/*
+ * No image of this phone ever had the loader behind this call. The panel keeps
+ * the firmware it has, as with Linux 5.4.
+ */
+int __weak request_firmware_select(const struct firmware **firmware_p,
+				   const char *name, struct device *device)
+{
+	return 1;
+}
+
 /*******Part2:declear Area********************************/
 static void speedup_resume(struct work_struct *work);
 static void lcd_trigger_load_tp_fw(struct work_struct *work);
