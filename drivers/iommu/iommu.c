@@ -146,6 +146,9 @@ static int __iommu_device_set_domain(struct iommu_group *group,
 static int __iommu_group_set_domain_internal(struct iommu_group *group,
 					     struct iommu_domain *new_domain,
 					     unsigned int flags);
+#ifdef CONFIG_QTI_IOMMU_SUPPORT
+static int __iommu_group_alloc_blocking_domain(struct iommu_group *group);
+#endif
 static int __iommu_group_set_domain(struct iommu_group *group,
 				    struct iommu_domain *new_domain)
 {
@@ -2262,6 +2265,41 @@ out_unlock:
 	mutex_unlock(&group->mutex);
 }
 EXPORT_SYMBOL_GPL(iommu_detach_device);
+
+#ifdef CONFIG_QTI_IOMMU_SUPPORT
+/**
+ * iommu_detach_device_blocked - detach a domain and block all DMA
+ * @domain: domain which is attached, may be the default domain
+ * @dev: device which is alone in its group
+ *
+ * iommu_detach_device() of the 5.4 vendor kernel left the group without a
+ * domain, so that the secure world could take over the stream IDs. The generic
+ * function falls back to the default domain instead. The DMA mappings are kept
+ * and are valid again after iommu_attach_device() of the same domain.
+ */
+void iommu_detach_device_blocked(struct iommu_domain *domain,
+				 struct device *dev)
+{
+	/* Caller must be a probed driver on dev */
+	struct iommu_group *group = dev->iommu_group;
+
+	if (!group)
+		return;
+
+	mutex_lock(&group->mutex);
+	if (WARN_ON(domain != group->domain) ||
+	    WARN_ON(list_count_nodes(&group->devices) != 1))
+		goto out_unlock;
+
+	if (!WARN_ON(__iommu_group_alloc_blocking_domain(group)))
+		WARN_ON(__iommu_group_set_domain(group,
+						 group->blocking_domain));
+
+out_unlock:
+	mutex_unlock(&group->mutex);
+}
+EXPORT_SYMBOL_GPL(iommu_detach_device_blocked);
+#endif
 
 /**
  * iommu_get_domain_for_dev() - Return the DMA API domain pointer
