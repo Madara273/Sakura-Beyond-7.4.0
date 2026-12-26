@@ -143,9 +143,10 @@ static struct device_node *of_thermal_zone_find(struct device_node *sensor, int 
 
 		count = of_count_phandle_with_args(child, "thermal-sensors",
 						   "#thermal-sensor-cells");
+		/* One zone without a sensor must not hide those after it */
 		if (count <= 0) {
-			pr_err("%pOFP: missing thermal sensor\n", child);
-			return ERR_PTR(-EINVAL);
+			pr_debug("%pOFP: missing thermal sensor\n", child);
+			continue;
 		}
 
 		for (i = 0; i < count; i++) {
