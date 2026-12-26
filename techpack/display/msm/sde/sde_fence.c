@@ -12,6 +12,9 @@
 
 #define TIMELINE_VAL_LENGTH		128
 
+static void sde_fence_timeline_value_str(struct dma_fence *fence, char *str,
+		int size);
+
 void *sde_sync_get(uint64_t fd)
 {
 	/* force signed compare, fdget accepts an int argument */
@@ -38,17 +41,18 @@ signed long sde_sync_wait(void *fnc, long timeout_ms)
 	rc = dma_fence_wait_timeout(fence, true,
 				msecs_to_jiffies(timeout_ms));
 	if (!rc || (rc == -EINVAL)) {
-		if (fence->ops->timeline_value_str)
-			fence->ops->timeline_value_str(fence,
-					timeline_str, TIMELINE_VAL_LENGTH);
+		sde_fence_timeline_value_str(fence, timeline_str,
+				TIMELINE_VAL_LENGTH);
 
+		/* the names of foreign fences are only valid under RCU */
+		rcu_read_lock();
 		SDE_ERROR(
 			"fence driver name:%s timeline name:%s seqno:0x%llx timeline:%s signaled:0x%x\n",
-			fence->ops->get_driver_name(fence),
-			fence->ops->get_timeline_name(fence),
+			(const char __force *)dma_fence_driver_name(fence),
+			(const char __force *)dma_fence_timeline_name(fence),
 			fence->seqno, timeline_str,
-			fence->ops->signaled ?
-				fence->ops->signaled(fence) : 0xffffffff);
+			dma_fence_test_signaled_flag(fence));
+		rcu_read_unlock();
 	}
 
 	return rc;
@@ -63,13 +67,13 @@ uint32_t sde_sync_get_name_prefix(void *fence)
 	if (!fence)
 		return 0;
 
-	name = f->ops->get_driver_name(f);
-	if (!name)
-		return 0;
-
 	prefix = 0x0;
-	for (i = 0; i < sizeof(uint32_t) && name[i]; ++i)
+
+	rcu_read_lock();
+	name = (const char __force *)dma_fence_driver_name(f);
+	for (i = 0; name && i < sizeof(uint32_t) && name[i]; ++i)
 		prefix = (prefix << CHAR_BIT) | name[i];
+	rcu_read_unlock();
 
 	return prefix;
 }
@@ -144,27 +148,8 @@ static void sde_fence_release(struct dma_fence *fence)
 	if (fence) {
 		f = to_sde_fence(fence);
 		kref_put(&f->ctx->kref, sde_fence_destroy);
-		kfree(f);
+		kfree_rcu(f, base.rcu);
 	}
-}
-
-static void sde_fence_value_str(struct dma_fence *fence, char *str, int size)
-{
-	if (!fence || !str)
-		return;
-
-	snprintf(str, size, "%llu", fence->seqno);
-}
-
-static void sde_fence_timeline_value_str(struct dma_fence *fence, char *str,
-		int size)
-{
-	struct sde_fence *f = to_sde_fence(fence);
-
-	if (!fence || !f->ctx || !str)
-		return;
-
-	snprintf(str, size, "%d", f->ctx->done_count);
 }
 
 static struct dma_fence_ops sde_fence_ops = {
@@ -174,9 +159,18 @@ static struct dma_fence_ops sde_fence_ops = {
 	.signaled = sde_fence_signaled,
 	.wait = dma_fence_default_wait,
 	.release = sde_fence_release,
-	.fence_value_str = sde_fence_value_str,
-	.timeline_value_str = sde_fence_timeline_value_str,
 };
+
+static void sde_fence_timeline_value_str(struct dma_fence *fence, char *str,
+		int size)
+{
+	if (rcu_access_pointer(fence->ops) != &sde_fence_ops) {
+		strscpy(str, "n/a", size);
+		return;
+	}
+
+	snprintf(str, size, "%d", to_sde_fence(fence)->ctx->done_count);
+}
 
 /**
  * _sde_fence_create_fd - create fence object and return an fd for it
@@ -431,16 +425,15 @@ void sde_fence_list_dump(struct dma_fence *fence, struct seq_file **s)
 {
 	char timeline_str[TIMELINE_VAL_LENGTH];
 
-	if (fence->ops->timeline_value_str)
-		fence->ops->timeline_value_str(fence,
-		timeline_str, TIMELINE_VAL_LENGTH);
+	sde_fence_timeline_value_str(fence, timeline_str, TIMELINE_VAL_LENGTH);
 
+	rcu_read_lock();
 	seq_printf(*s, "fence name:%s timeline name:%s seqno:0x%llx timeline:%s signaled:0x%x\n",
-		fence->ops->get_driver_name(fence),
-		fence->ops->get_timeline_name(fence),
+		(const char __force *)dma_fence_driver_name(fence),
+		(const char __force *)dma_fence_timeline_name(fence),
 		fence->seqno, timeline_str,
-		fence->ops->signaled ?
-		fence->ops->signaled(fence) : 0xffffffff);
+		dma_fence_test_signaled_flag(fence));
+	rcu_read_unlock();
 }
 
 void sde_debugfs_timeline_dump(struct sde_fence_context *ctx,

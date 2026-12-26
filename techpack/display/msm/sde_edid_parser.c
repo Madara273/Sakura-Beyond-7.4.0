@@ -215,7 +215,7 @@ struct drm_connector *connector, struct sde_edid_ctrl *edid_ctrl)
 		}
 	}
 
-	disp_info->edid_hdmi_dc_modes |= hdmi_dc_yuv_modes;
+	disp_info->hdmi.y420_dc_modes |= hdmi_dc_yuv_modes;
 
 	SDE_EDID_DEBUG("%s -\n", __func__);
 }

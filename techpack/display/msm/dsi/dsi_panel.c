@@ -4,6 +4,7 @@
  * Copyright (c) 2016-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/pinctrl/consumer.h>
 #include <linux/delay.h>
 #include <linux/slab.h>
 #include <linux/gpio.h>
@@ -137,7 +138,7 @@ static int dsi_panel_vreg_get(struct dsi_panel *panel)
 	for (i = 0; i < panel->power_info.count; i++) {
 		vreg = devm_regulator_get(panel->parent,
 					  panel->power_info.vregs[i].vreg_name);
-		rc = PTR_RET(vreg);
+		rc = PTR_ERR_OR_ZERO(vreg);
 		if (rc) {
 			DSI_ERR("failed to get %s regulator\n",
 			       panel->power_info.vregs[i].vreg_name);
@@ -1064,7 +1065,7 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 							rc = iris_update_backlight(1, 3538);
 						else
 					#endif
-							mipi_dsi_dcs_set_display_brightness(dsi, 3538);
+							mipi_dsi_dcs_set_display_brightness_large(dsi, 3538);
 					}
 
 					rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_HBM_ENTER_SWITCH);
@@ -1078,7 +1079,7 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 								rc = iris_update_backlight(1, 2047);
 							else
 						#endif
-								mipi_dsi_dcs_set_display_brightness(dsi, 2047);
+								mipi_dsi_dcs_set_display_brightness_large(dsi, 2047);
 							}
 							payload[1] = 0x20;
 							memset(&msg, 0, sizeof(msg));
@@ -1240,7 +1241,7 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 		rc = iris_update_backlight(1, bl_lvl);
 	else
 #endif
-	rc = mipi_dsi_dcs_set_display_brightness(dsi, bl_lvl);
+	rc = mipi_dsi_dcs_set_display_brightness_large(dsi, bl_lvl);
 	if (rc < 0)
 		DSI_ERR("failed to update dcs backlight:%d\n", bl_lvl);
 
@@ -1400,7 +1401,8 @@ static int dsi_panel_pwm_register(struct dsi_panel *panel)
 	int rc = 0;
 	struct dsi_backlight_config *bl = &panel->bl_config;
 
-	bl->pwm_bl = devm_of_pwm_get(panel->parent, panel->panel_of_node, NULL);
+	bl->pwm_bl = devm_fwnode_pwm_get(panel->parent,
+			of_fwnode_handle(panel->panel_of_node), NULL);
 	if (IS_ERR_OR_NULL(bl->pwm_bl)) {
 		rc = PTR_ERR(bl->pwm_bl);
 		DSI_ERR("[%s] failed to request pwm, rc=%d\n", panel->name,
@@ -1452,7 +1454,8 @@ static void dsi_panel_pwm_unregister(struct dsi_panel *panel)
 {
 	struct dsi_backlight_config *bl = &panel->bl_config;
 
-	devm_pwm_put(panel->parent, bl->pwm_bl);
+	/* the reference is dropped together with the device */
+	bl->pwm_bl = NULL;
 }
 
 static int dsi_panel_bl_unregister(struct dsi_panel *panel)
@@ -4663,13 +4666,11 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	}
 
 	panel->power_mode = SDE_MODE_DPMS_OFF;
-	drm_panel_init(&panel->drm_panel);
-	panel->drm_panel.dev = &panel->mipi_device.dev;
+	msm_drm_panel_init(&panel->drm_panel, &panel->mipi_device.dev,
+			DRM_MODE_CONNECTOR_DSI);
 	panel->mipi_device.dev.of_node = of_node;
 
-	rc = drm_panel_add(&panel->drm_panel);
-	if (rc)
-		goto error_vreg_put;
+	drm_panel_add(&panel->drm_panel);
 
 	mutex_init(&panel->panel_lock);
 	if (!strcmp(panel->name, "samsung ams662zs01 dvt dsc cmd mode panel")
@@ -4678,8 +4679,6 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	}
 
 	return panel;
-error_vreg_put:
-	(void)dsi_panel_vreg_put(panel);
 error:
 	kfree(panel);
 	return ERR_PTR(rc);
@@ -6126,9 +6125,9 @@ int dsi_panel_unprepare(struct dsi_panel *panel)
 	}
 
 #ifdef OPLUS_BUG_STABILITY
+#if IS_ENABLED(CONFIG_TOUCHPANEL_OPLUS)
 	if (!strcmp(panel->name, "21075 ds ili7807s fhd tft lcd panel with dsc") \
 		&& (!IS_ERR_OR_NULL(tp_gesture_enable_notifier))) {
-#if IS_ENABLED(CONFIG_TOUCHPANEL_OPLUS)
 		if ((1 != tp_gesture_enable_notifier(0)) || (shutdown_flag == 1)) {
 			if (!strcmp(panel->name, "21075 ds ili7807s fhd tft lcd panel with dsc") && gpio_is_valid(441)) {
 				gpio_set_value(441, 0);
@@ -6139,8 +6138,8 @@ int dsi_panel_unprepare(struct dsi_panel *panel)
 				gpio_set_value(panel->reset_config.reset_gpio, 0);
 			usleep_range(5000, 6000);
 		}
-#endif
 	}
+#endif
 #endif /*OPLUS_BUG_STABILITY*/
 
 error:

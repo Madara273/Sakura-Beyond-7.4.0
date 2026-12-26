@@ -87,7 +87,7 @@ static int msm_fbdev_create(struct drm_fb_helper *helper,
 
 	bo = msm_framebuffer_bo(fb, 0);
 
-	mutex_lock(&dev->struct_mutex);
+	mutex_lock(msm_struct_mutex(dev));
 
 	/*
 	 * NOTE: if we can be guaranteed to be able to map buffer
@@ -130,12 +130,12 @@ static int msm_fbdev_create(struct drm_fb_helper *helper,
 	DBG("par=%pK, %dx%d", fbi->par, fbi->var.xres, fbi->var.yres);
 	DBG("allocated %dx%d fb", fbdev->fb->width, fbdev->fb->height);
 
-	mutex_unlock(&dev->struct_mutex);
+	mutex_unlock(msm_struct_mutex(dev));
 
 	return 0;
 
 fail_unlock:
-	mutex_unlock(&dev->struct_mutex);
+	mutex_unlock(msm_struct_mutex(dev));
 	drm_framebuffer_remove(fb);
 	return ret;
 }

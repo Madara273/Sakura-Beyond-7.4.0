@@ -1374,9 +1374,10 @@ static void dsi_pll_disable(struct dsi_pll_vco_clk *vco)
 	rsc->pll_on = false;
 }
 
-long vco_5nm_round_rate(struct clk_hw *hw, unsigned long rate,
-				unsigned long *parent_rate)
+static int vco_5nm_determine_rate(struct clk_hw *hw,
+		struct clk_rate_request *req)
 {
+	unsigned long rate = req->rate;
 	unsigned long rrate = rate;
 	struct dsi_pll_vco_clk *vco = to_vco_clk_hw(hw);
 
@@ -1385,9 +1386,10 @@ long vco_5nm_round_rate(struct clk_hw *hw, unsigned long rate,
 	if (rate > vco->max_rate)
 		rrate = vco->max_rate;
 
-	*parent_rate = rrate;
+	req->best_parent_rate = rrate;
+	req->rate = rrate;
 
-	return rrate;
+	return 0;
 }
 
 static void vco_5nm_unprepare(struct clk_hw *hw)
@@ -1642,7 +1644,7 @@ static struct regmap_bus bitclk_src_regmap_bus = {
 static const struct clk_ops clk_ops_vco_5nm = {
 	.recalc_rate = vco_5nm_recalc_rate,
 	.set_rate = vco_5nm_set_rate,
-	.round_rate = vco_5nm_round_rate,
+	.determine_rate = vco_5nm_determine_rate,
 	.prepare = vco_5nm_prepare,
 	.unprepare = vco_5nm_unprepare,
 };
@@ -1650,7 +1652,7 @@ static const struct clk_ops clk_ops_vco_5nm = {
 static const struct clk_ops clk_ops_shadow_vco_5nm = {
 	.recalc_rate = vco_5nm_recalc_rate,
 	.set_rate = shadow_vco_5nm_set_rate,
-	.round_rate = vco_5nm_round_rate,
+	.determine_rate = vco_5nm_determine_rate,
 };
 
 static struct regmap_bus dsi_mux_regmap_bus = {

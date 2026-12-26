@@ -324,17 +324,10 @@ static int dsi_ctrl_debugfs_init(struct dsi_ctrl *dsi_ctrl,
 		goto error_remove_dir;
 	}
 
-	cmd_dma_logs = debugfs_create_bool("enable_cmd_dma_stats",
+	debugfs_create_bool("enable_cmd_dma_stats",
 				       0600,
 				       dir,
 				       &dsi_ctrl->enable_cmd_dma_stats);
-	if (IS_ERR_OR_NULL(cmd_dma_logs)) {
-		rc = PTR_ERR(cmd_dma_logs);
-		DSI_CTRL_ERR(dsi_ctrl,
-				"enable cmd dma stats failed, rc=%d\n",
-				rc);
-		goto error_remove_dir;
-	}
 
 	cmd_dma_logs = debugfs_create_file("cmd_dma_stats",
 				       0444,
@@ -2095,9 +2088,9 @@ static int dsi_ctrl_buffer_deinit(struct dsi_ctrl *dsi_ctrl)
 
 		msm_gem_put_iova(dsi_ctrl->tx_cmd_buf, aspace);
 
-		mutex_lock(&dsi_ctrl->drm_dev->struct_mutex);
+		mutex_lock(msm_struct_mutex(dsi_ctrl->drm_dev));
 		msm_gem_free_object(dsi_ctrl->tx_cmd_buf);
-		mutex_unlock(&dsi_ctrl->drm_dev->struct_mutex);
+		mutex_unlock(msm_struct_mutex(dsi_ctrl->drm_dev));
 		dsi_ctrl->tx_cmd_buf = NULL;
 	}
 

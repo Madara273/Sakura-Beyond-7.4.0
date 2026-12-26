@@ -52,7 +52,7 @@
  */
 #define SDE_DEBUG(fmt, ...)                                                \
 	do {                                                               \
-		if (unlikely(drm_debug & DRM_UT_KMS))                      \
+		if (unlikely(drm_debug_enabled(DRM_UT_KMS)))                      \
 			DRM_DEBUG(fmt, ##__VA_ARGS__); \
 		else                                                       \
 			pr_debug(fmt, ##__VA_ARGS__);                      \
@@ -64,7 +64,7 @@
  */
 #define SDE_INFO(fmt, ...)                                                \
 	do {                                                               \
-		if (unlikely(drm_debug & DRM_UT_KMS))                      \
+		if (unlikely(drm_debug_enabled(DRM_UT_KMS)))                      \
 			DRM_INFO(fmt, ##__VA_ARGS__); \
 		else                                                       \
 			pr_info(fmt, ##__VA_ARGS__);                      \
@@ -76,7 +76,7 @@
  */
 #define SDE_DEBUG_DRIVER(fmt, ...)                                         \
 	do {                                                               \
-		if (unlikely(drm_debug & DRM_UT_DRIVER))                   \
+		if (unlikely(drm_debug_enabled(DRM_UT_DRIVER)))                   \
 			DRM_ERROR(fmt, ##__VA_ARGS__); \
 		else                                                       \
 			pr_debug(fmt, ##__VA_ARGS__);                      \
@@ -289,7 +289,7 @@ struct sde_kms {
 	struct sde_core_perf perf;
 
 	/* saved atomic state during system suspend */
-	struct drm_atomic_state *suspend_state;
+	struct drm_atomic_commit *suspend_state;
 	bool suspend_block;
 
 	struct sde_rm rm;
@@ -720,7 +720,7 @@ int sde_kms_get_io_resources(struct sde_kms *kms, struct msm_io_res *io_res);
  * return: 0 on success; error code otherwise
  */
 int sde_kms_vm_trusted_resource_init(struct sde_kms *sde_kms,
-		struct drm_atomic_state *state);
+		struct drm_atomic_commit *state);
 
 /**
  * sde_kms_vm_trusted_resource_deinit - release the HW/SW resources
@@ -736,7 +736,7 @@ void sde_kms_vm_trusted_resource_deinit(struct sde_kms *sde_kms);
  * @state: current frames atomic commit state
  */
 int sde_kms_vm_trusted_post_commit(struct sde_kms *sde_kms,
-	struct drm_atomic_state *state);
+	struct drm_atomic_commit *state);
 
 /**
  * sde_kms_vm_primary_post_commit - function to prepare the VM after the
@@ -746,7 +746,7 @@ int sde_kms_vm_trusted_post_commit(struct sde_kms *sde_kms,
  * @state: current frames atomic commit state
  */
 int sde_kms_vm_primary_post_commit(struct sde_kms *sde_kms,
-	struct drm_atomic_state *state);
+	struct drm_atomic_commit *state);
 
 /**
  * sde_kms_vm_trusted_prepare_commit - function to prepare the VM before the
@@ -756,7 +756,7 @@ int sde_kms_vm_primary_post_commit(struct sde_kms *sde_kms,
  * @state: current frame's atomic commit state
  */
 int sde_kms_vm_trusted_prepare_commit(struct sde_kms *sde_kms,
-					   struct drm_atomic_state *state);
+					   struct drm_atomic_commit *state);
 /**
  * sde_kms_vm_primary_prepare_commit - function to prepare the VM before the
  *				       the first commit after the reclaming
@@ -765,5 +765,5 @@ int sde_kms_vm_trusted_prepare_commit(struct sde_kms *sde_kms,
  * @state: current frame's atomic commit state
  */
 int sde_kms_vm_primary_prepare_commit(struct sde_kms *sde_kms,
-					   struct drm_atomic_state *state);
+					   struct drm_atomic_commit *state);
 #endif /* __sde_kms_H__ */

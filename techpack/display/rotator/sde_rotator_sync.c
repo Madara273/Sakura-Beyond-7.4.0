@@ -67,7 +67,7 @@ static struct sde_rot_fence *to_sde_rot_fence(struct dma_fence *fence)
  */
 static struct sde_rot_timeline *to_sde_rot_timeline(struct dma_fence *fence)
 {
-	return container_of(fence->lock, struct sde_rot_timeline, lock);
+	return container_of(fence->extern_lock, struct sde_rot_timeline, lock);
 }
 
 /*
@@ -143,26 +143,12 @@ static void sde_rot_fence_release(struct dma_fence *fence)
 	struct sde_rot_fence *f = to_sde_rot_fence(fence);
 	unsigned long flags;
 
-	spin_lock_irqsave(fence->lock, flags);
+	spin_lock_irqsave(dma_fence_spinlock(fence), flags);
 	if (!list_empty(&f->fence_list))
 		list_del(&f->fence_list);
-	spin_unlock_irqrestore(fence->lock, flags);
+	spin_unlock_irqrestore(dma_fence_spinlock(fence), flags);
 	sde_rotator_put_timeline(to_sde_rot_timeline(fence));
-	kfree(f);
-}
-
-static void sde_rot_fence_value_str(struct dma_fence *fence, char *str,
-		int size)
-{
-	snprintf(str, size, "%u", fence->seqno);
-}
-
-static void sde_rot_fence_timeline_value_str(struct dma_fence *fence,
-		char *str, int size)
-{
-	struct sde_rot_timeline *tl = to_sde_rot_timeline(fence);
-
-	snprintf(str, size, "%u", tl->curr_value);
+	kfree_rcu(f, base.rcu);
 }
 
 static struct dma_fence_ops sde_rot_fence_ops = {
@@ -172,8 +158,6 @@ static struct dma_fence_ops sde_rot_fence_ops = {
 	.signaled = sde_rot_fence_signaled,
 	.wait = dma_fence_default_wait,
 	.release = sde_rot_fence_release,
-	.fence_value_str = sde_rot_fence_value_str,
-	.timeline_value_str = sde_rot_fence_timeline_value_str,
 };
 
 /*

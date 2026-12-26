@@ -62,6 +62,20 @@ struct sde_connector_ops {
 			void *display);
 
 	/**
+	 * detect_ctx - as detect, for connectors that have to take modeset
+	 *	locks for it
+	 * @connector: Pointer to drm connector structure
+	 * @ctx: Context of the modeset locks
+	 * @force: Force detection of the connector
+	 * @display: Pointer to private display handle
+	 * Returns: Connector 'is connected' status or -EDEADLK
+	 */
+	int (*detect_ctx)(struct drm_connector *connector,
+			struct drm_modeset_acquire_ctx *ctx,
+			bool force,
+			void *display);
+
+	/**
 	 * get_modes - add drm modes via drm_mode_probed_add()
 	 * @connector: Pointer to drm connector structure
 	 * @display: Pointer to private display handle
@@ -91,7 +105,7 @@ struct sde_connector_ops {
 	 * Returns: Validity status for specified mode
 	 */
 	enum drm_mode_status (*mode_valid)(struct drm_connector *connector,
-			struct drm_display_mode *mode,
+			const struct drm_display_mode *mode,
 			void *display,
 			const struct msm_resource_caps_info *avail_res);
 
@@ -308,7 +322,7 @@ struct sde_connector_ops {
 	 */
 	int (*atomic_check)(struct drm_connector *connector,
 			void *display,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 
 	/**
 	 * pre_destroy - handle pre destroy operations for the connector
@@ -781,7 +795,7 @@ static inline uint64_t sde_connector_get_lp(
  * Returns: Zero on success
  */
 int sde_connector_set_property_for_commit(struct drm_connector *connector,
-		struct drm_atomic_state *atomic_state,
+		struct drm_atomic_commit *atomic_state,
 		uint32_t property_idx, uint64_t value);
 
 /**
