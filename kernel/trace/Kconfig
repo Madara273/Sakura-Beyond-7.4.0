@@ -208,6 +208,16 @@ menuconfig FTRACE
 	help
 	  Enable the kernel tracing infrastructure.
 
+config ANDROID_BPF_EVENT_TRACING
+	bool "Android BPF event tracing"
+	depends on ANDROID_BINDER_IPC && BPF_SYSCALL && PERF_EVENTS
+	depends on TRACING_SUPPORT
+	select TRACING
+	help
+	  Keep tracepoint events, tracefs and BPF event attachment available
+	  for Android's BPF loader and services when FTRACE is disabled.
+	  Function tracers are controlled separately under FTRACE.
+
 if FTRACE
 
 config TRACEFS_AUTOMOUNT_DEPRECATED
@@ -791,6 +801,10 @@ config PROBE_EVENTS_DUMP_FETCHARG
 	  it might be a security risk. Only enable it if you need to debug
 	  probe events themselves.
 
+endif # FTRACE
+
+if FTRACE || ANDROID_BPF_EVENT_TRACING
+
 config KPROBE_EVENTS
 	depends on KPROBES
 	depends on HAVE_REGS_AND_STACK_ACCESS_API
@@ -850,7 +864,7 @@ config UPROBE_EVENTS
 
 config EPROBE_EVENTS
 	bool "Enable event-based dynamic events"
-	depends on TRACING
+	depends on FTRACE && TRACING
 	depends on HAVE_REGS_AND_STACK_ACCESS_API
 	select PROBE_EVENTS
 	select DYNAMIC_EVENTS
@@ -864,7 +878,8 @@ config EPROBE_EVENTS
 
 config BPF_EVENTS
 	depends on BPF_SYSCALL
-	depends on (KPROBE_EVENTS || UPROBE_EVENTS) && PERF_EVENTS
+	depends on PERF_EVENTS
+	depends on KPROBE_EVENTS || UPROBE_EVENTS || ANDROID_BPF_EVENT_TRACING
 	bool
 	default y
 	help
@@ -876,6 +891,10 @@ config DYNAMIC_EVENTS
 
 config PROBE_EVENTS
 	def_bool n
+
+endif # FTRACE || ANDROID_BPF_EVENT_TRACING
+
+if FTRACE
 
 config BPF_KPROBE_OVERRIDE
 	bool "Enable BPF programs to override a kprobed function"
