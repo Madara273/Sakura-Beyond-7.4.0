@@ -573,7 +573,17 @@ int cnss_pci_get_iommu_addr(struct cnss_pci_data *pci_priv,
 	struct device_node *of_node;
 	const u32 *maps;
 	const u32 *end;
+	u32 addr_win[2];
 	int size;
+
+	/* The window that the SMMU driver of the SM8350 takes as well */
+	if (!of_property_read_u32_array(iommu_group_node,
+					"qcom,iommu-dma-addr-pool",
+					addr_win, ARRAY_SIZE(addr_win))) {
+		pci_priv->smmu_iova_start = addr_win[0];
+		pci_priv->smmu_iova_len = addr_win[1];
+		return 0;
+	}
 
 	of_node = of_find_node_by_name(of_node_get(pci_dev->dev.of_node),
 				       "cnss_pci0_iommu_region_partition");
