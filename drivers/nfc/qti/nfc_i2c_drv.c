@@ -270,6 +270,7 @@ static const struct file_operations nfc_i2c_dev_fops = {
 int nfc_i2c_dev_probe(struct i2c_client *client)
 {
 	int ret = 0;
+	int retry;
 	struct nfc_dev *nfc_dev = NULL;
 	struct i2c_dev *i2c_dev = NULL;
 	struct platform_gpio nfc_gpio;
@@ -365,9 +366,16 @@ int nfc_i2c_dev_probe(struct i2c_client *client)
 		goto err_ldo_config_failed;
 	}
 
-	ret = nfcc_hw_check(nfc_dev);
-	if (ret) {
+	for (retry = 0; retry < MAX_RETRY_COUNT; retry++) {
+		ret = nfcc_hw_check(nfc_dev);
+		if (!ret)
+			break;
 		pr_err("nfc hw check failed ret %d\n", ret);
+	}
+	if (ret) {
+		/* The HAL expects a running chip and does not power it on. */
+		gpio_set_ven(nfc_dev, 1);
+		nfc_dev->nfc_ven_enabled = true;
 	}
 
 	nfc_dev->nqx_info.info.chip_type = NFCC_SN100_B;
