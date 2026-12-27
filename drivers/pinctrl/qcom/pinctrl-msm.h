@@ -183,6 +183,9 @@ struct msm_gpio_wakeirq_map {
  * @wakeirq_dual_edge_errata: If true then GPIOs using the wakeirq_map need
  *                            to be aware that their parent can't handle dual
  *                            edge interrupts.
+ * @irq_keeps_mux: If true then an interrupt does not change the function of its
+ *                 pin. The drivers of Linux 5.4 listen to pins that work for a
+ *                 peripheral, like the UART RX and the TE signal of the panel.
  * @gpio_func: Which function number is GPIO (usually 0).
  * @egpio_func: If non-zero then this SoC supports eGPIO. Even though in
  *              hardware this is a mux 1-level above the TLMM, we'll treat
@@ -213,6 +216,7 @@ struct msm_pinctrl_soc_data {
 	const struct msm_gpio_wakeirq_map *wakeirq_map;
 	unsigned int nwakeirq_map;
 	bool wakeirq_dual_edge_errata;
+	bool irq_keeps_mux;
 	unsigned int gpio_func;
 	unsigned int egpio_func;
 	const unsigned int *no_wake_gpios;

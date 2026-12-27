@@ -1852,6 +1852,7 @@ static const struct msm_pinctrl_soc_data yupik_pinctrl = {
 	.nqup_regs = ARRAY_SIZE(yupik_qup_regs),
 	.wakeirq_map = yupik_pdc_map,
 	.nwakeirq_map = ARRAY_SIZE(yupik_pdc_map),
+	.irq_keeps_mux = true,
 };
 
 /* By default, all the gpios that are mpm wake capable are enabled.
