@@ -102,6 +102,12 @@
 #include <uapi/linux/lsm.h>
 #include <trace/events/oom.h>
 #include "internal.h"
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+#include <linux/susfs_hooks.h>
+#endif
 #include "fd.h"
 
 #include "../../lib/kstrtox.h"
@@ -910,6 +916,22 @@ static ssize_t mem_rw(struct file *file, char __user *buf,
 			break;
 		}
 
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		{
+			struct vm_area_struct *vma;
+			bool hide;
+
+			mmap_read_lock(mm);
+			vma = find_vma(mm, addr);
+			hide = vma && vma->vm_file &&
+			       SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file));
+			mmap_read_unlock(mm);
+			if (hide) {
+				copied = write ? -EFAULT : -EIO;
+				break;
+			}
+		}
+#endif
 		this_len = access_remote_vm(mm, addr, page, this_len, flags);
 		if (!this_len) {
 			if (!copied)
@@ -1822,6 +1844,16 @@ static int do_proc_readlink(const struct path *path, char __user *buffer, int bu
 	if (!tmp)
 		return -ENOMEM;
 
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+	if (SUSFS_IS_INODE_OPEN_REDIRECT(d_inode(path->dentry)) &&
+	    !susfs_open_redirect_spoof_do_proc_readlink(d_inode(path->dentry),
+							tmp, buflen)) {
+		len = strlen(tmp);
+		if (copy_to_user(buffer, tmp, len))
+			len = -EFAULT;
+		goto out;
+	}
+#endif
 	pathname = d_path(path, tmp, PATH_MAX);
 	len = PTR_ERR(pathname);
 	if (IS_ERR(pathname))
@@ -2426,6 +2458,10 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 	for_each_vma(vmi, vma) {
 		if (!vma->vm_file)
 			continue;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+			continue;
+#endif
 		if (++pos <= ctx->pos)
 			continue;
 
