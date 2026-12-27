@@ -115,6 +115,7 @@ struct sched_avg_stats *sched_get_nr_running_avg(void)
 				cpu, curr_time, curr_time, per_cpu(last_time, cpu),
 				per_cpu(last_time, cpu), per_cpu(last_time_cpu, cpu));
 			WALT_PANIC(1);
+			diff = 0;
 		}
 
 		tmp_nr = per_cpu(nr_prod_sum, cpu);
@@ -329,6 +330,7 @@ void sched_update_nr_prod(int cpu, int enq)
 			cpu, curr_time, curr_time, per_cpu(last_time, cpu),
 			per_cpu(last_time, cpu), per_cpu(last_time_cpu, cpu));
 		WALT_PANIC(1);
+		diff = 0;
 	}
 	per_cpu(last_time, cpu) = curr_time;
 	per_cpu(last_time_cpu, cpu) = raw_smp_processor_id();

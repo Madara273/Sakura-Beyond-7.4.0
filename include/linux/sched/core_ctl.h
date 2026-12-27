@@ -8,6 +8,9 @@
 
 #include <linux/types.h>
 
+#ifdef CONFIG_SCHED_WALT
+#include <linux/sched/walt.h>
+#else
 #define MAX_CPUS_PER_CLUSTER 6
 #define MAX_CLUSTERS 3
 
@@ -20,16 +23,11 @@ struct core_ctl_notif_data {
 
 struct notifier_block;
 
-#ifdef CONFIG_SCHED_WALT
-extern int core_ctl_set_boost(bool boost);
-extern void core_ctl_notifier_register(struct notifier_block *n);
-extern void core_ctl_notifier_unregister(struct notifier_block *n);
-#else
 static inline int core_ctl_set_boost(bool boost)
 {
 	return 0;
 }
 static inline void core_ctl_notifier_register(struct notifier_block *n) {}
 static inline void core_ctl_notifier_unregister(struct notifier_block *n) {}
-#endif
+#endif /* CONFIG_SCHED_WALT */
 #endif

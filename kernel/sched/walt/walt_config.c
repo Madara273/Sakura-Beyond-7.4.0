@@ -5,7 +5,6 @@
 
 #include "walt.h"
 #include "trace.h"
-#include <soc/qcom/socinfo.h>
 
 unsigned long __read_mostly soc_flags;
 unsigned int trailblazer_floor_freq[MAX_CLUSTERS];
@@ -25,7 +24,7 @@ unsigned int min_demand_for_activity_cnt;
 void walt_config(void)
 {
 	int i, j, cpu;
-	const char *name = socinfo_get_id_string();
+	const char *name = NULL;	/* the SM8350 needs none of the settings below */
 
 	sysctl_sched_group_upmigrate_pct = 100;
 	sysctl_sched_group_downmigrate_pct = 95;
@@ -282,10 +281,13 @@ void walt_config(void)
 
 void early_walt_config(void)
 {
-	const char *name = socinfo_get_id_string();
+	const char *name = NULL;	/* there is no table for the SM8350 */
 
 	memset(soc_cluster_freq_table_size, 0, sizeof(soc_cluster_freq_table_size));
 	memset(soc_cluster_freq_table, 0, sizeof(soc_cluster_freq_table));
+	if (!name)
+		return;
+
 	if (!strcmp(name, "SUN") || !strcmp(name, "SUNP")) {
 		soc_cluster_freq_table_size[0] = 16;
 		soc_cluster_freq_table_size[1] = 16;

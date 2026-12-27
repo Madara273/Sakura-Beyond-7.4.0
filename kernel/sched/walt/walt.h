@@ -435,6 +435,9 @@ extern void walt_init_background_tg(struct task_group *tg);
 extern void walt_init_topapp_tg(struct task_group *tg);
 extern void walt_init_foreground_tg(struct task_group *tg);
 extern int register_walt_callback(void);
+extern void remove_heavy(struct walt_task_struct *wts);
+struct trace_seq;
+extern const char *__window_print(struct trace_seq *p, const u32 *buf, int buf_len);
 extern int input_boost_init(void);
 extern int core_ctl_init(void);
 extern void rebuild_sched_domains(void);
@@ -1573,27 +1576,19 @@ enum WALT_DEBUG_FEAT {
 	WALT_DEBUG_FEAT_NR,
 };
 
-#define WALT_PANIC(condition)				\
-({							\
-	if (unlikely(!!(condition)) && !in_sched_bug) {	\
-		in_sched_bug = 1;			\
-		walt_dump();				\
-		BUG_ON(condition);			\
-	}						\
-})
-
 /* the least significant byte is the bitmask for features and printk */
 #define WALT_PANIC_SENTINEL	0x4544DE00
 
 #define walt_debug_bitmask_panic(x) (1UL << x)
 #define walt_debug_bitmask_print(x) (1UL << (x + WALT_DEBUG_FEAT_NR))
 
-/* setup initial values, bug and print on upstream and walt, ignore noncritical */
+/*
+ * Print on upstream and walt, ignore noncritical. A wrong load value is no
+ * reason to take the phone down, walt/panic_on_walt_bug can change it.
+ */
 #define walt_debug_initial_values()			\
 	(WALT_PANIC_SENTINEL |				\
-	 walt_debug_bitmask_panic(WALT_BUG_UPSTREAM) |	\
 	 walt_debug_bitmask_print(WALT_BUG_UPSTREAM) |	\
-	 walt_debug_bitmask_panic(WALT_BUG_WALT) |	\
 	 walt_debug_bitmask_print(WALT_BUG_WALT))
 
 /* least significant nibble is the bug feature itself */
@@ -1609,6 +1604,20 @@ static inline bool is_walt_sentinel(void)
 		return true;
 	return false;
 }
+
+/*
+ * Wrong statistics must not stop the phone: dump the state once and go on, the
+ * callers have a value to go on with. walt/panic_on_walt_bug makes it a BUG().
+ */
+#define WALT_PANIC(condition)				\
+({							\
+	if (unlikely(!!(condition)) && !in_sched_bug) {	\
+		in_sched_bug = 1;			\
+		walt_dump();				\
+		BUG_ON(is_walt_sentinel() &&		\
+		       walt_debug_feat_panic(WALT_BUG_WALT));	\
+	}						\
+})
 
 /* if the sentinel is properly set, print and/or panic as configured */
 #define WALT_BUG(feat, p, format, args...)					\

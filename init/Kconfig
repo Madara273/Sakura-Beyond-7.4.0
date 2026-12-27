@@ -442,6 +442,8 @@ config SCHED_CASS
 	  Pick the CPU of waking fair and RT tasks by ranking the eligible
 	  CPUs by relative load, capacity and idle latency.
 
+source "kernel/sched/walt/Kconfig"
+
 config SCHED_HW_PRESSURE
 	bool
 	default y if ARM && ARM_CPU_TOPOLOGY
