@@ -451,6 +451,14 @@ config HAVE_SCHED_AVG_IRQ
 	depends on IRQ_TIME_ACCOUNTING || PARAVIRT_TIME_ACCOUNTING
 	depends on SMP
 
+config POST_BOOT_SCRIPT
+	bool "Post boot script of the kernel"
+	depends on KSU=y && ARCH_LAHAINA
+	help
+	  Put scripts/init.kernel.post_boot-lahaina.sh into the kernel and
+	  let init run it in place of the post boot script of the ROM. The
+	  latter sets up the kernel of the ROM and does not fit this one.
+
 config SCHED_CASS
 	bool "Capacity Aware Superset Scheduler"
 	depends on SMP && ARM64

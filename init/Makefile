@@ -38,6 +38,17 @@ filechk_uts_version = \
 	echo '$(pound)'define UTS_VERSION \""$${utsver}"\"
 
 #
+# The post boot script goes into the kernel as it is
+#
+obj-$(CONFIG_POST_BOOT_SCRIPT)	+= post_boot.o
+
+$(obj)/post_boot.o: $(obj)/post_boot.sh
+
+targets += post_boot.sh
+$(obj)/post_boot.sh: $(srctree)/scripts/init.kernel.post_boot-lahaina.sh FORCE
+	$(call if_changed,copy)
+
+#
 # Build version.c with temporary UTS_VERSION
 #
 
