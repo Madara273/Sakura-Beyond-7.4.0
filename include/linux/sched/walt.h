@@ -221,6 +221,7 @@ extern int walt_get_cpus_in_state1(struct cpumask *cpus);
 extern int walt_set_enforce_high_irq_cpus(struct cpumask *set);
 extern int walt_unset_enforce_high_irq_cpus(struct cpumask *unset);
 cpumask_t walt_get_enforce_high_irq_cpus(void);
+extern unsigned long walt_sugov_util(int cpu);
 
 extern void sched_walt_oscillate(unsigned int busy_cpu);
 extern int walt_pause_cpus(struct cpumask *cpus, enum pause_client client);
@@ -330,6 +331,11 @@ static inline cpumask_t walt_get_enforce_high_irq_cpus(void)
 {
 	cpumask_t t = { CPU_BITS_NONE };
 	return t;
+}
+
+static inline unsigned long walt_sugov_util(int cpu)
+{
+	return 0;
 }
 #endif
 

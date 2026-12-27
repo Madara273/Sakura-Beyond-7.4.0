@@ -12,7 +12,6 @@
 
 #include <linux/tracepoint.h>
 
-#include "voter.h"
 #include "walt.h"
 
 struct rq;
@@ -20,7 +19,6 @@ struct group_cpu_time;
 struct walt_task_struct;
 struct walt_rq;
 struct walt_related_thread_group;
-struct votable;
 
 extern const char *task_event_names[];
 
@@ -2107,80 +2105,6 @@ TRACE_EVENT(walt_oscillate,
 	TP_printk("pid=%d src_cpu=%d dst_cpu=%d oscillate_cpu=%d reason=%d",
 		__entry->pid, __entry->src_cpu, __entry->dst_cpu,
 		__entry->oscillate_cpu, __entry->reason)
-);
-
-TRACE_EVENT(sched_client_vote,
-
-	TP_PROTO(const char *votable_name, int client_id, bool enabled, int val),
-
-	TP_ARGS(votable_name, client_id, enabled, val),
-
-	TP_STRUCT__entry(
-		__array(char,		votable_name, TASK_COMM_LEN)
-		__field(int,		client_id)
-		__field(bool,		enabled)
-		__field(int,		val)
-		),
-
-	TP_fast_assign(
-		memcpy(__entry->votable_name, votable_name, TASK_COMM_LEN);
-		__entry->client_id	= client_id;
-		__entry->enabled	= enabled;
-		__entry->val		= val;
-		),
-
-	TP_printk("votable_name=%s client=%d enable=%d val=%d",
-			__entry->votable_name, __entry->client_id, __entry->enabled, __entry->val)
-);
-
-TRACE_EVENT(sched_votable_result,
-
-	TP_PROTO(struct votable *votable),
-
-	TP_ARGS(votable),
-
-	TP_STRUCT__entry(
-		__array(char,		votable_name, TASK_COMM_LEN)
-		__field(int,		effective_client_id)
-		__field(int,		effective_result)
-		__array(int,		enable, NUM_MAX_CLIENTS)
-		__array(int,		vote, NUM_MAX_CLIENTS)
-		),
-
-	TP_fast_assign(
-		memcpy(__entry->votable_name, votable->name, TASK_COMM_LEN);
-		__entry->effective_client_id	= votable->effective_client_id;
-		__entry->effective_result	= votable->effective_result;
-		__entry->enable[0]		= votable->votes[0].enabled;
-		__entry->vote[0]		= votable->votes[0].value;
-		__entry->enable[1]		= votable->votes[1].enabled;
-		__entry->vote[1]		= votable->votes[1].value;
-		__entry->enable[2]		= votable->votes[2].enabled;
-		__entry->vote[2]		= votable->votes[2].value;
-		__entry->enable[3]		= votable->votes[3].enabled;
-		__entry->vote[3]		= votable->votes[3].value;
-		__entry->enable[4]		= votable->votes[4].enabled;
-		__entry->vote[4]		= votable->votes[4].value;
-		__entry->enable[5]		= votable->votes[5].enabled;
-		__entry->vote[5]		= votable->votes[5].value;
-		__entry->enable[6]		= votable->votes[6].enabled;
-		__entry->vote[6]		= votable->votes[6].value;
-		__entry->enable[7]		= votable->votes[7].enabled;
-		__entry->vote[7]		= votable->votes[7].value;
-		),
-
-	TP_printk("votable_name=%s eff_client=%d eff_result=%d (client's vote: %d:%d,  %d:%d %d:%d %d:%d %d:%d %d:%d %d:%d %d:%d)",
-			__entry->votable_name, __entry->effective_client_id,
-			__entry->effective_result,
-			__entry->enable[0], __entry->vote[0],
-			__entry->enable[1], __entry->vote[1],
-			__entry->enable[2], __entry->vote[2],
-			__entry->enable[3], __entry->vote[3],
-			__entry->enable[4], __entry->vote[4],
-			__entry->enable[5], __entry->vote[5],
-			__entry->enable[6], __entry->vote[6],
-			__entry->enable[7], __entry->vote[7]
-		 )
 );
 
 TRACE_EVENT(freq_qos_request,

@@ -294,8 +294,6 @@ static int __init androidboot_startupmode(char *p)
 }
 early_param("androidboot.startupmode", androidboot_startupmode);
 
-#define ANDROID_TASK_STRUCT_VENDOR_SIZE_MAX 512
-
 static u8 android_init_task_vendor_data_pad[ANDROID_TASK_STRUCT_VENDOR_SIZE_MAX]
 	__aligned(L1_CACHE_BYTES);
 
@@ -322,6 +320,9 @@ static int __init android_task_struct_size_setup(char *str)
 		return -EINVAL;
 	}
 
+	if (IS_ENABLED(CONFIG_SCHED_WALT))
+		return 0;
+
 	arch_task_struct_size = sizeof(struct task_struct) + size;
 
 	return 0;
@@ -347,6 +348,9 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	 */
 	jump_label_init();
 	arch_task_struct_size = sizeof(struct task_struct);
+	/* WALT keeps its data there, do not depend on the command line */
+	if (IS_ENABLED(CONFIG_SCHED_WALT))
+		arch_task_struct_size += ANDROID_TASK_STRUCT_VENDOR_SIZE_MAX;
 	parse_early_param();
 
 	dynamic_scs_init();
