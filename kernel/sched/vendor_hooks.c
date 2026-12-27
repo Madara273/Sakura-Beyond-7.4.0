@@ -112,3 +112,7 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_task_cmdline_prio_restore);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_uclamp_validate);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_update_topology_flags_workfn);
 /* keep-sorted end */
+
+/* used by WALT */
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_rvh_find_new_ilb);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_rvh_replace_next_task_fair);

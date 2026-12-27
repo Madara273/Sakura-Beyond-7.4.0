@@ -10605,6 +10605,7 @@ again:
 		goto again;
 
 	p = task_of(se);
+	trace_android_rvh_replace_next_task_fair(rq, &p, rq->donor);
 	return p;
 
 idle:
@@ -14693,8 +14694,13 @@ static inline int find_new_ilb(void)
 {
 	struct cpumask *ilb_cpus;
 	int ilb_cpu, fallback = -1;
+	int new_ilb = nr_cpu_ids;
 
 	lockdep_assert_irqs_disabled();
+
+	trace_android_rvh_find_new_ilb(nohz.idle_cpus_mask, &new_ilb);
+	if (new_ilb != nr_cpu_ids)
+		return new_ilb;
 
 	/*
 	 * Reuse the per-CPU select_rq_mask, which is protected from concurrent
