@@ -367,7 +367,7 @@ struct oplus_chg_mod {
 	struct device dev;
 	struct work_struct changed_work;
 	struct delayed_work deferred_register_work;
-	struct atomic_notifier_head *notifier;
+	struct srcu_notifier_head *notifier;
 	spinlock_t changed_lock;
 	bool changed;
 	bool initialized;
@@ -399,8 +399,8 @@ struct oplus_chg_mod {
 	.store = __name##_store,			\
 }
 
-extern struct atomic_notifier_head oplus_chg_event_notifier;
-extern struct atomic_notifier_head oplus_chg_changed_notifier;
+extern struct srcu_notifier_head oplus_chg_event_notifier;
+extern struct srcu_notifier_head oplus_chg_changed_notifier;
 extern void oplus_chg_mod_changed(struct oplus_chg_mod *ocm);
 extern struct oplus_chg_mod *oplus_chg_mod_get_by_name(const char *name);
 extern void oplus_chg_mod_put(struct oplus_chg_mod *ocm);
