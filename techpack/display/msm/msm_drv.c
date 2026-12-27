@@ -1094,7 +1094,10 @@ static void msm_lastclose(struct drm_device *dev)
 			DRM_INFO("wait for crtc mask 0x%x failed, commit anyway...\n",
 				priv->pending_crtcs);
 
-#ifndef OPLUS_FEATURE_PXLW_IRIS5
+#ifdef OPLUS_FEATURE_PXLW_IRIS5
+		/* nothing is committed yet, the splash screen has to stay */
+		return;
+#else
 		rc = kms->funcs->trigger_null_flush(kms);
 		if (rc)
 			return;
