@@ -486,7 +486,11 @@ static void __exit sensors_ssc_exit(void)
 	platform_driver_unregister(&sensors_ssc_driver);
 }
 
-module_init(sensors_ssc_init);
+/*
+ * The vddio supply pulls the ID pin of the fingerprint sensor high. Start after
+ * the deferred drivers, so that oplus_fp_common has read the pin before.
+ */
+late_initcall_sync(sensors_ssc_init);
 module_exit(sensors_ssc_exit);
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("Sensors SSC driver");
