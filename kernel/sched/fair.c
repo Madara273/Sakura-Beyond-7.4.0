@@ -1269,6 +1269,12 @@ found:
 	if (!best || (curr && entity_before(curr, best)))
 		best = curr;
 
+	/* None is eligible: take the leftmost one, a NULL here is a crash */
+	if (unlikely(!best)) {
+		best = __pick_first_entity(cfs_rq);
+		printk_deferred_once("EEVDF found no task, picking the leftmost\n");
+	}
+
 	return best;
 }
 
@@ -6845,7 +6851,7 @@ pick_next_entity(struct rq *rq, bool protect)
 	struct sched_entity *se;
 
 	se = pick_eevdf(cfs_rq, protect);
-	if (se->sched_delayed) {
+	if (se && se->sched_delayed) {
 		__dequeue_task(rq, task_of(se), DEQUEUE_SLEEP | DEQUEUE_DELAYED);
 		/*
 		 * Must not reference @se again, see __block_task().
