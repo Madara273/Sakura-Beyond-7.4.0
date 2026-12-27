@@ -653,6 +653,21 @@ config CRYPTO_DEV_QCOM_MSM_QCE
 	  CE5.0 functionalities. To compile this driver as a module, choose
 	  M here. The module will be called QCE50.
 
+config CRYPTO_DEV_QCRYPTO
+	tristate "QTI Crypto accelerator"
+	depends on CRYPTO_DEV_QCOM_MSM_QCE
+	select CRYPTO_LIB_DES
+	select CRYPTO_ALGAPI
+	select CRYPTO_AUTHENC
+	select CRYPTO_AEAD
+	select CRYPTO_HASH
+	select CRYPTO_SKCIPHER
+	help
+	  This driver supports QTI crypto acceleration
+	  for kernel clients. To compile this driver as a module,
+	  choose M here: the module will be called qcrypto. Please
+	  select Y here to enable.
+
 config CRYPTO_DEV_QCEDEV
 	tristate "QCEDEV Interface to CE module"
 	depends on CRYPTO_DEV_QCOM_MSM_QCE
