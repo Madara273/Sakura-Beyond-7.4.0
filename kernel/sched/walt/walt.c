@@ -541,6 +541,7 @@ update_window_start(struct rq *rq, u64 wallclock, int event)
 				rq->cpu, wallclock, wallclock, wrq->latest_clock,
 				wrq->latest_clock);
 		WALT_PANIC(1);
+		wallclock = wrq->latest_clock;
 	}
 	delta = wallclock - wrq->window_start;
 	if (delta < 0) {
@@ -548,6 +549,7 @@ update_window_start(struct rq *rq, u64 wallclock, int event)
 				rq->cpu, wallclock, wallclock,
 				wrq->window_start, wrq->window_start);
 		WALT_PANIC(1);
+		delta = 0;
 	}
 	wrq->latest_clock = wallclock;
 	if (delta < sched_ravg_window)
@@ -659,18 +661,6 @@ int walt_giant_tasks(int cpu)
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu);
 
 	return wrq->walt_stats.nr_giant_tasks;
-}
-
-bool trailblazer_on_prime(void)
-{
-	int cpu;
-
-	for_each_cpu(cpu, &cpu_array[0][num_sched_clusters - 1]) {
-		if (walt_trailblazer_tasks(cpu))
-			return true;
-	}
-
-	return false;
 }
 
 static void clear_walt_request(int cpu)
@@ -858,7 +848,7 @@ __cpu_util_freq_walt(int cpu, struct walt_cpu_load *walt_load, unsigned int *rea
 #define PIPELINE_SYNC_VAL(first, second, x)       \
 	(max(first, mult_frac(second, x, 100)))
 
-int other_sync_pct(unsigned long util_other)
+static int other_sync_pct(unsigned long util_other)
 {
 	int pct;
 
@@ -882,7 +872,7 @@ int other_sync_pct(unsigned long util_other)
 	return pct;
 }
 
-int prime_sync_pct(unsigned long util_prime)
+static int prime_sync_pct(unsigned long util_prime)
 {
 	int pct;
 
@@ -2741,6 +2731,7 @@ update_task_rq_cpu_cycles(struct task_struct *p, struct rq *rq, int event,
 					 p->pid, rq->cpu, wallclock, wallclock,
 					 wts->mark_start, wts->mark_start, event, irqtime);
 			WALT_PANIC((s64)time_delta < 0);
+			time_delta = 0;
 		}
 
 		wrq->task_exec_scale = DIV64_U64_ROUNDUP(cycles_delta *
@@ -3115,7 +3106,6 @@ static void init_new_task_load(struct task_struct *p)
 	walt_flag_set(p, WALT_GIANT_BIT, 0);
 }
 
-int remove_heavy(struct walt_task_struct *wts);
 static int __sched_set_group_id(struct task_struct *p, unsigned int group_id);
 static void walt_task_dead(struct task_struct *p)
 {
@@ -3556,7 +3546,13 @@ static void walt_init_cycle_counter(void)
 		walt_cycle_counter_init();
 	} else {
 		np = of_find_node_by_path(walt_cycle_cntr_path);
-		of_platform_populate(np, NULL, NULL, NULL);
+		if (np)
+			of_platform_populate(np, NULL, NULL, NULL);
+		of_node_put(np);
+		if (!walt_get_cycle_counts_cb) {
+			pr_info("walt: no cycle counter, using the CPU frequency\n");
+			walt_cycle_counter_init();
+		}
 	}
 
 	wait_for_completion_interruptible(&walt_get_cycle_counts_cb_completion);
@@ -3731,8 +3727,9 @@ static int alloc_related_thread_groups(void)
 
 	/* groupd_id = 0 is invalid as it's special id to remove group. */
 	for (i = 1; i < MAX_NUM_CGROUP_COLOC_ID; i++) {
-		grp = kzalloc(sizeof(*grp), GFP_ATOMIC | GFP_NOWAIT);
-		BUG_ON(!grp);
+		grp = kzalloc(sizeof(*grp), GFP_KERNEL);
+		if (!grp)
+			return -ENOMEM;
 
 		grp->id = i;
 		INIT_LIST_HEAD(&grp->tasks);
@@ -5022,6 +5019,24 @@ static void walt_init_once(void)
 	walt_init_window_dep();
 }
 
+/* Not in the stop handler: it holds the locks of all the run queues */
+static int walt_alloc_top_tasks(void)
+{
+	int cpu, j;
+
+	for_each_possible_cpu(cpu) {
+		for (j = 0; j < NUM_TRACKED_WINDOWS; j++) {
+			u8 *table = kcalloc(NUM_LOAD_INDICES, sizeof(u8), GFP_KERNEL);
+
+			if (!table)
+				return -ENOMEM;
+			per_cpu(walt_rq, cpu).top_tasks[j] = table;
+		}
+	}
+
+	return 0;
+}
+
 static void walt_sched_init_rq(struct rq *rq)
 {
 	int j;
@@ -5061,10 +5076,6 @@ static void walt_sched_init_rq(struct rq *rq)
 	for (j = 0; j < NUM_TRACKED_WINDOWS; j++) {
 		memset(&wrq->load_subs[j], 0,
 				sizeof(struct load_subtractions));
-		wrq->top_tasks[j] = kcalloc(NUM_LOAD_INDICES,
-				sizeof(u8), GFP_ATOMIC | GFP_NOWAIT);
-		/* No other choice */
-		BUG_ON(!wrq->top_tasks[j]);
 		clear_top_tasks_bitmap(wrq->top_tasks_bitmap[j]);
 	}
 	wrq->notif_pending = false;
@@ -6081,8 +6092,6 @@ static int walt_init_stop_handler(void *data)
 
 	atomic64_set(&walt_irq_work_lastq_ws, tick_sched_clock);
 
-	create_default_coloc_group();
-
 	walt_disabled = false;
 
 	for_each_possible_cpu(cpu) {
@@ -6090,6 +6099,18 @@ static int walt_init_stop_handler(void *data)
 	}
 	read_unlock(&tasklist_lock);
 	return 0;
+}
+
+/* The load of the last window on the capacity scale, 0 until WALT runs */
+unsigned long walt_sugov_util(int cpu)
+{
+	struct walt_cpu_load load = {};
+	unsigned int reason = 0;
+
+	if (unlikely(walt_disabled))
+		return 0;
+
+	return cpu_util_freq_walt(cpu, &load, &reason);
 }
 
 static void walt_init_tg_pointers(void)
@@ -6152,8 +6173,12 @@ static void walt_init(struct work_struct *work)
 	if (atomic_cmpxchg(&already_inited, 0, 1))
 		return;
 
+	if (alloc_related_thread_groups() || walt_alloc_top_tasks()) {
+		pr_err("walt: no memory, staying off\n");
+		return;
+	}
+
 	register_syscore(&walt_syscore_ops);
-	BUG_ON(alloc_related_thread_groups());
 	init_clusters();
 	walt_init_tg_pointers();
 
@@ -6182,6 +6207,7 @@ static void walt_init(struct work_struct *work)
 	walt_config();
 	walt_init_cycle_counter();
 
+	create_default_coloc_group();
 	stop_machine(walt_init_stop_handler, NULL, NULL);
 
 	/*

@@ -28,27 +28,6 @@
 #endif
 #include "walt.h"
 
-#define input_boost_attr_rw(_name)		\
-static struct kobj_attribute _name##_attr =	\
-__ATTR(_name, 0644, show_##_name, store_##_name)
-
-#define show_one(file_name)			\
-static ssize_t show_##file_name			\
-(struct kobject *kobj, struct kobj_attribute *attr, char *buf)	\
-{								\
-	return scnprintf(buf, PAGE_SIZE, "%u\n", file_name);	\
-}
-
-#define store_one(file_name)					\
-static ssize_t store_##file_name				\
-(struct kobject *kobj, struct kobj_attribute *attr,		\
-const char *buf, size_t count)					\
-{								\
-								\
-	sscanf(buf, "%u", &file_name);				\
-	return count;						\
-}
-
 struct cpu_sync {
 	int		cpu;
 	unsigned int	input_boost_min;
@@ -103,12 +82,13 @@ static void update_policy_online(void)
 		if (!policy) {
 			pr_err("%s: cpufreq policy not found for cpu%d\n",
 							__func__, i);
-			return;
+			break;
 		}
 
 		cpumask_andnot(&online_cpus, &online_cpus,
 						policy->related_cpus);
 		boost_adjust_notify(policy);
+		cpufreq_cpu_put(policy);
 	}
 	cpus_read_unlock();
 }
@@ -301,7 +281,95 @@ static struct input_handler inputboost_input_handler = {
 	.id_table	= inputboost_ids,
 };
 
-struct kobject *input_boost_kobj;
+/*
+ * The interface of the 5.4 cpu-boost driver, which the vendor scripts of
+ * these phones use: "cpu:freq" pairs, a single number is for all CPUs. A
+ * frequency given for one CPU is used for its whole cluster.
+ */
+static ssize_t input_boost_freq_show(struct kobject *kobj,
+				     struct kobj_attribute *attr, char *buf)
+{
+	int cpu, len = 0;
+
+	for_each_possible_cpu(cpu)
+		len += sysfs_emit_at(buf, len, "%d:%u ", cpu,
+				     sysctl_input_boost_freq[cpu]);
+
+	return len + sysfs_emit_at(buf, len, "\n");
+}
+
+static ssize_t input_boost_freq_store(struct kobject *kobj,
+				      struct kobj_attribute *attr,
+				      const char *buf, size_t count)
+{
+	struct cpufreq_policy *policy;
+	unsigned int freq;
+	int cpu, i, len;
+
+	if (!strchr(buf, ':')) {
+		if (kstrtouint(buf, 10, &freq))
+			return -EINVAL;
+		for_each_possible_cpu(cpu)
+			sysctl_input_boost_freq[cpu] = freq;
+		return count;
+	}
+
+	while (sscanf(buf, "%d:%u%n", &cpu, &freq, &len) == 2) {
+		if (cpu < 0 || cpu >= WALT_NR_CPUS || !cpu_possible(cpu))
+			return -EINVAL;
+
+		sysctl_input_boost_freq[cpu] = freq;
+		policy = cpufreq_cpu_get(cpu);
+		if (policy) {
+			for_each_cpu(i, policy->related_cpus)
+				sysctl_input_boost_freq[i] = freq;
+			cpufreq_cpu_put(policy);
+		}
+		buf = skip_spaces(buf + len);
+	}
+
+	return *buf ? -EINVAL : count;
+}
+
+static ssize_t input_boost_ms_show(struct kobject *kobj,
+				   struct kobj_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", sysctl_input_boost_ms);
+}
+
+static ssize_t input_boost_ms_store(struct kobject *kobj,
+				    struct kobj_attribute *attr,
+				    const char *buf, size_t count)
+{
+	return kstrtouint(buf, 10, &sysctl_input_boost_ms) ? -EINVAL : count;
+}
+
+static struct kobj_attribute input_boost_freq_attr =
+	__ATTR_RW_MODE(input_boost_freq, 0644);
+static struct kobj_attribute input_boost_ms_attr =
+	__ATTR_RW_MODE(input_boost_ms, 0644);
+
+static struct attribute *cpu_boost_attrs[] = {
+	&input_boost_freq_attr.attr,
+	&input_boost_ms_attr.attr,
+	NULL,
+};
+ATTRIBUTE_GROUPS(cpu_boost);
+
+static void cpu_boost_sysfs_init(void)
+{
+	struct device *root = bus_get_dev_root(&cpu_subsys);
+	struct kobject *kobj;
+
+	if (!root)
+		return;
+
+	kobj = kobject_create_and_add("cpu_boost", &root->kobj);
+	put_device(root);
+	if (kobj && sysfs_create_groups(kobj, cpu_boost_groups))
+		kobject_put(kobj);
+}
+
 int input_boost_init(void)
 {
 	int cpu, ret;
@@ -328,7 +396,8 @@ int input_boost_init(void)
 		}
 
 		ret = freq_qos_add_request(&policy->constraints, req,
-						FREQ_QOS_MIN, policy->min);
+						FREQ_QOS_MIN, 0);
+		cpufreq_cpu_put(policy);
 		if (ret < 0) {
 			pr_err("%s: Failed to add freq constraint (%d)\n",
 							__func__, ret);
@@ -336,6 +405,7 @@ int input_boost_init(void)
 		}
 	}
 
-	ret = input_register_handler(&inputboost_input_handler);
-	return 0;
+	cpu_boost_sysfs_init();
+
+	return input_register_handler(&inputboost_input_handler);
 }
