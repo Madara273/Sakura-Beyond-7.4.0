@@ -83,6 +83,7 @@ struct ffs_function {
 
 	struct usb_function		function;
 	int				cur_alt[MAX_CONFIG_INTERFACES];
+	bool				hold_awake;
 };
 
 
@@ -3864,10 +3865,6 @@ static int ffs_func_bind(struct usb_configuration *c,
 	if (ret && !--ffs_opts->refcnt)
 		functionfs_unbind(func->ffs);
 
-	/* Disable USB LPM later on bus_suspend for adb */
-	if (!ret && !strcmp(ffs_opts->dev->name, "adb"))
-		usb_gadget_autopm_get_async(c->cdev->gadget);
-
 	return ret;
 }
 
@@ -3879,6 +3876,22 @@ static void ffs_reset_work(struct work_struct *work)
 	struct ffs_data *ffs = container_of(work,
 		struct ffs_data, reset_work);
 	ffs_data_reset(ffs);
+}
+
+/* No low power mode of the controller on bus suspend while a host uses adb */
+static void ffs_func_hold_awake(struct ffs_function *func, bool hold)
+{
+	struct f_fs_opts *opts =
+		container_of(func->function.fi, struct f_fs_opts, func_inst);
+
+	if (func->hold_awake == hold || strcmp(opts->dev->name, "adb"))
+		return;
+
+	func->hold_awake = hold;
+	if (hold)
+		usb_gadget_autopm_get_async(func->gadget);
+	else
+		usb_gadget_autopm_put_async(func->gadget);
 }
 
 static int ffs_func_get_alt(struct usb_function *f,
@@ -3925,6 +3938,7 @@ static int ffs_func_set_alt(struct usb_function *f,
 	if (ret >= 0) {
 		ffs_event_add(ffs, FUNCTIONFS_ENABLE);
 		func->cur_alt[interface] = alt;
+		ffs_func_hold_awake(func, true);
 	}
 	return ret;
 }
@@ -3934,6 +3948,8 @@ static void ffs_func_disable(struct usb_function *f)
 	struct ffs_function *func = ffs_func_from_usb(f);
 	struct ffs_data *ffs = func->ffs;
 	unsigned long flags;
+
+	ffs_func_hold_awake(func, false);
 
 	if (ffs->func)
 		ffs_func_eps_disable(ffs->func);
@@ -4228,9 +4244,7 @@ static void ffs_func_unbind(struct usb_configuration *c,
 		ffs->func = NULL;
 	}
 
-	/* matching put to allow LPM on disconnect */
-	if (!strcmp(opts->dev->name, "adb"))
-		usb_gadget_autopm_put_async(c->cdev->gadget);
+	ffs_func_hold_awake(func, false);
 
 	/* Drain any pending AIO completions */
 	drain_workqueue(ffs->io_completion_wq);
