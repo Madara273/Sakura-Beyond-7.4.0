@@ -228,7 +228,7 @@ static int msm_pinmux_set_mux(struct pinctrl_dev *pctldev,
 	 * that disable_irq() refcounts and interrupts are disabled as long as
 	 * at least one disable_irq() has been called.
 	 */
-	if (d && i != gpio_func &&
+	if (d && i != gpio_func && !pctrl->soc->irq_keeps_mux &&
 	    !test_and_set_bit(d->hwirq, pctrl->disabled_for_mux))
 		disable_irq_nosync(irq);
 
@@ -1251,6 +1251,20 @@ static int msm_gpio_irq_set_wake(struct irq_data *d, unsigned int on)
 	return irq_set_irq_wake(pctrl->irq, on);
 }
 
+static bool msm_gpio_irq_keeps_mux(struct msm_pinctrl *pctrl,
+				   const struct msm_pingroup *g)
+{
+	u32 mask;
+
+	if (!pctrl->soc->irq_keeps_mux || !g->nfuncs)
+		return false;
+
+	mask = GENMASK(g->mux_bit + order_base_2(g->nfuncs) - 1, g->mux_bit);
+
+	return (msm_readl_ctl(pctrl, g) & mask) >> g->mux_bit !=
+		pctrl->soc->gpio_func;
+}
+
 static int msm_gpio_irq_reqres(struct irq_data *d)
 {
 	struct gpio_chip *gc = irq_data_get_irq_chip_data(d);
@@ -1262,10 +1276,12 @@ static int msm_gpio_irq_reqres(struct irq_data *d)
 	if (!try_module_get(gc->owner))
 		return -ENODEV;
 
-	ret = msm_pinmux_request_gpio(pctrl->pctrl, NULL, d->hwirq);
-	if (ret)
-		goto out;
-	msm_gpio_direction_input(gc, d->hwirq);
+	if (!msm_gpio_irq_keeps_mux(pctrl, g)) {
+		ret = msm_pinmux_request_gpio(pctrl->pctrl, NULL, d->hwirq);
+		if (ret)
+			goto out;
+		msm_gpio_direction_input(gc, d->hwirq);
+	}
 
 	if (gpiochip_lock_as_irq(gc, d->hwirq)) {
 		dev_err(gc->parent,
