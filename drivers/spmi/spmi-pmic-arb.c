@@ -322,7 +322,6 @@ static int pmic_arb_check_chnl_status_v1(struct spmi_controller *ctrl,
 	if (status & BIT(1)) {
 		dev_err(&ctrl->dev, "%s: %#x %#x: transaction failed (%#x) reg: 0x%x\n",
 			__func__, sid, addr, status, offset);
-		WARN_ON(1);
 		return -EIO;
 	}
 
