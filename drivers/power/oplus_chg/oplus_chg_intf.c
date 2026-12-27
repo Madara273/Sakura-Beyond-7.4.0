@@ -511,6 +511,20 @@ __maybe_unused static const enum oplus_chg_usb_type oplus_type_to_oplus_chg_usb_
 };
 static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
 			enum oplus_chg_mod_property prop,
+			union oplus_chg_mod_propval *pval);
+
+static int oplus_chg_intf_usb_type(struct oplus_chg_mod *ocm)
+{
+	union oplus_chg_mod_propval val = { 0 };
+
+	if (oplus_chg_intf_usb_get_prop(ocm, OPLUS_CHG_PROP_USB_TYPE, &val) < 0)
+		return OPLUS_CHG_USB_TYPE_UNKNOWN;
+
+	return val.intval;
+}
+
+static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
+			enum oplus_chg_mod_property prop,
 			union oplus_chg_mod_propval *pval)
 {
 	struct oplus_chg_device *oplus_dev = oplus_chg_mod_get_drvdata(ocm);
@@ -579,7 +593,20 @@ static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
 #endif
 		break;
 	case OPLUS_CHG_PROP_VOLTAGE_MAX:
-		pval->intval = 9000000;
+		switch (oplus_chg_intf_usb_type(ocm)) {
+		case OPLUS_CHG_USB_TYPE_SDP:
+		case OPLUS_CHG_USB_TYPE_DCP:
+		case OPLUS_CHG_USB_TYPE_CDP:
+		case OPLUS_CHG_USB_TYPE_WARP:
+			pval->intval = 5000000;
+			break;
+		case OPLUS_CHG_USB_TYPE_SWARP:
+			pval->intval = 10000000;
+			break;
+		default:
+			pval->intval = 9000000;
+			break;
+		}
 		break;
 	case OPLUS_CHG_PROP_VOLTAGE_MIN:
 		pval->intval = 5000000;
@@ -588,6 +615,17 @@ static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
 		pval->intval = chip->ibus * 1000;
 		break;
 	case OPLUS_CHG_PROP_CURRENT_MAX:
+		/* The input limit does not cover the current of Warp Charge */
+		switch (oplus_chg_intf_usb_type(ocm)) {
+		case OPLUS_CHG_USB_TYPE_WARP:
+			pval->intval = 6000000;
+			return 0;
+		case OPLUS_CHG_USB_TYPE_SWARP:
+			pval->intval = 6500000;
+			return 0;
+		default:
+			break;
+		}
 		rc = chip->chg_ops->get_input_current_max(&curr_ua);
 		if (rc < 0) {
 			rc = 0;
