@@ -42,6 +42,7 @@
 #include <linux/gfp.h>
 #include <linux/syscore_ops.h>
 #include <linux/version.h>
+#include <linux/android_bpf_compat.h>
 #include <linux/ctype.h>
 #include <linux/syscall_user_dispatch.h>
 
@@ -1321,6 +1322,33 @@ DECLARE_RWSEM(uts_sem);
 #define override_architecture(name)	0
 #endif
 
+static void ensure_android_bpf_release(struct new_utsname *name)
+{
+	const char *release = UTS_RELEASE;
+	char comm[TASK_COMM_LEN];
+	unsigned int major, minor;
+
+	if (!IS_ENABLED(CONFIG_ANDROID_BPF_LEGACY_KVER) ||
+	    LINUX_VERSION_MAJOR < 5 ||
+	    (LINUX_VERSION_MAJOR == 5 && LINUX_VERSION_PATCHLEVEL < 15) ||
+	    (current->personality & UNAME26) ||
+	    !uid_eq(current_euid(), GLOBAL_ROOT_UID))
+		return;
+
+	get_task_comm(comm, current->group_leader);
+	if (strcmp(comm, "netbpfload") && strcmp(comm, "bpfloader"))
+		return;
+
+	if (sscanf(name->release, "%u.%u", &major, &minor) == 2 &&
+	    !android_bpf_release_needs_override(major, minor))
+		return;
+
+	if (android_bpf_use_compat_release())
+		release = ANDROID_BPF_COMPAT_RELEASE;
+	strscpy_pad(name->release, release, sizeof(name->release));
+	pr_notice_once("Android BPF loader: reporting kernel release %s\n", release);
+}
+
 /*
  * Work around broken programs that cannot handle "Linux 3.0".
  * Instead we map 3.x to 2.6.40+x, so e.g. 3.0 would be 2.6.40
@@ -1360,6 +1388,8 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
+
+	ensure_android_bpf_release(&tmp);
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 

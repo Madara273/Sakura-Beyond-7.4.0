@@ -14,6 +14,15 @@ config ANDROID_BINDER_IPC
 	  Android process, using Binder to identify, invoke and pass arguments
 	  between said processes.
 
+config ANDROID_BPF_LEGACY_KVER
+	bool "Report a compatible kernel version to Android BPF loaders"
+	depends on ANDROID_BINDER_IPC
+	help
+	  Correct incompatible BPF version overrides in the product properties
+	  read by Android init and in uname replies to root BPF loaders.
+	  Use the 6.12 BPF program range on 7.3 so Android releases before
+	  27Q2 can select their netd programs.
+
 config ANDROID_BINDER_IPC_RUST
 	bool "Rust version of Android Binder IPC Driver"
 	depends on RUST && MMU && NET && !ANDROID_BINDER_IPC
