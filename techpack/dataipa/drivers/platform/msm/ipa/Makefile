@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+# Profile-guided inlining puts ipa3_ioctl() over the stack frame limit.
+AUTOFDO_PROFILE_ipa_v3/ipa.o := n
+
 ipam-y += \
 	ipa_rm.o ipa_rm_dependency_graph.o ipa_rm_peers_list.o ipa_rm_resource.o ipa_rm_inactivity_timer.o \
 	ipa_v3/ipa.o \
