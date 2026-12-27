@@ -12,11 +12,13 @@
 
 /* keep-sorted start */
 #include <trace/hooks/avc.h>
+#include <trace/hooks/binder.h>
 #include <trace/hooks/cgroup.h>
 #include <trace/hooks/cpufreq.h>
 #include <trace/hooks/cpuidle.h>
 #include <trace/hooks/cpuidle_psci.h>
 #include <trace/hooks/debug.h>
+#include <trace/hooks/dtask.h>
 #include <trace/hooks/epoch.h>
 #include <trace/hooks/gic.h>
 #include <trace/hooks/gic_v3.h>
@@ -24,6 +26,7 @@
 #include <trace/hooks/mpam.h>
 #include <trace/hooks/net.h>
 #include <trace/hooks/pm_domain.h>
+#include <trace/hooks/power.h>
 #include <trace/hooks/printk.h>
 #include <trace/hooks/reboot.h>
 #include <trace/hooks/remoteproc.h>
@@ -33,6 +36,7 @@
 #include <trace/hooks/syscall_check.h>
 #include <trace/hooks/sysrqcrash.h>
 #include <trace/hooks/timer.h>
+#include <trace/hooks/topology.h>
 #include <trace/hooks/ufshcd.h>
 #include <trace/hooks/oplus_ufs.h>
 #include <trace/hooks/vmscan.h>
@@ -92,3 +96,11 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_ufs_send_tm_command);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_ufs_send_uic_command);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_ufs_update_sysfs);
 /* keep-sorted end */
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_binder_set_priority);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_binder_restore_priority);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_rvh_cpu_capacity_show);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_rvh_cpufreq_transition);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_alter_mutex_list_add);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_freq_qos_add_request);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_freq_qos_update_request);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_freq_qos_remove_request);

@@ -10358,6 +10358,7 @@ static void wakeup_preempt_fair(struct rq *rq, struct task_struct *p, int wake_f
 	struct task_struct *donor = rq->donor;
 	struct sched_entity *nse, *se = &donor->se, *pse = &p->se;
 	struct cfs_rq *cfs_rq = &rq->cfs;
+	bool preempt = false, ignore = false;
 	int cse_is_idle, pse_is_idle;
 
 	/*
@@ -10424,6 +10425,13 @@ static void wakeup_preempt_fair(struct rq *rq, struct task_struct *p, int wake_f
 	 * EEVDF to forcibly queue an ineligible task.
 	 */
 	if (pse->sched_delayed)
+		goto update;
+
+	trace_android_rvh_check_preempt_wakeup_fair(rq, p, &preempt, &ignore,
+						    wake_flags, se, pse);
+	if (preempt)
+		goto preempt;
+	if (ignore)
 		goto update;
 
 	/*
@@ -10529,6 +10537,7 @@ again:
 		goto again;
 
 	p = task_of(se);
+	trace_android_rvh_replace_next_task_fair(rq, &p, rq->donor);
 	return p;
 
 idle:
@@ -14623,8 +14632,13 @@ static inline int find_new_ilb(void)
 {
 	struct cpumask *ilb_cpus;
 	int ilb_cpu, fallback = -1;
+	int new_ilb = nr_cpu_ids;
 
 	lockdep_assert_irqs_disabled();
+
+	trace_android_rvh_find_new_ilb(nohz.idle_cpus_mask, &new_ilb);
+	if (new_ilb != nr_cpu_ids)
+		return new_ilb;
 
 	/*
 	 * Reuse the per-CPU select_rq_mask, which is protected from concurrent

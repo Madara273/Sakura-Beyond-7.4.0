@@ -31,6 +31,7 @@
 #include <linux/osq_lock.h>
 #include <linux/hung_task.h>
 
+#include <trace/hooks/dtask.h>
 #define CREATE_TRACE_POINTS
 #include <trace/events/lock.h>
 
@@ -228,7 +229,11 @@ __mutex_add_waiter(struct mutex *lock, struct mutex_waiter *waiter,
 	}
 
 	if (first) {
-		list_add_tail(&waiter->list, &first->list);
+		bool already_on_list = false;
+
+		trace_android_vh_alter_mutex_list_add(lock, waiter, &already_on_list);
+		if (!already_on_list)
+			list_add_tail(&waiter->list, &first->list);
 		return;
 	}
 
