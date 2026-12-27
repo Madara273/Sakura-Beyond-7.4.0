@@ -518,10 +518,11 @@ bool update_other_load_avgs(struct rq *rq)
 		update_irq_load_avg(rq, 0);
 }
 
-__read_mostly unsigned int sched_pelt_lshift;
+/* A multiplier of 2: a half-life of 16 ms, so that the load ramps up sooner. */
+__read_mostly unsigned int sched_pelt_lshift = 1;
 
 #ifdef CONFIG_SYSCTL
-static unsigned int sysctl_sched_pelt_multiplier = 1;
+static unsigned int sysctl_sched_pelt_multiplier = 2;
 
 static int sched_pelt_multiplier(const struct ctl_table *table, int write,
 				 void *buffer, size_t *lenp, loff_t *ppos)
