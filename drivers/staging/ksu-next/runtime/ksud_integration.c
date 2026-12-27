@@ -48,6 +48,11 @@ static const char KERNEL_SU_RC[] =
     "on property:sys.boot_completed=1\n"
     "    exec u:r:" KERNEL_SU_DOMAIN ":s0 root -- " KSUD_PATH " boot-completed\n"
     "\n"
+#ifdef CONFIG_POST_BOOT_SCRIPT
+    "on post-fs-data\n"
+    "    exec_background u:r:" KERNEL_SU_DOMAIN ":s0 root -- /system/bin/sh /sys/kernel/post_boot.sh\n"
+    "\n"
+#endif
     "\n";
 // clang-format on
 
