@@ -174,13 +174,13 @@ int ion_hyp_unassign_sg(struct sg_table *sgt, int *source_vm_list,
 
 	if (clear_page_private)
 		for_each_sg(sgt->sgl, sg, sgt->nents, i)
-			ClearPagePrivate(sg_page(sg));
+			set_page_private(sg_page(sg), 0);
 out:
 	return ret;
 }
 
 int ion_hyp_assign_sg(struct sg_table *sgt, int *dest_vm_list,
-		      int dest_nelems, bool set_page_private)
+		      int dest_nelems, bool mark_secure)
 {
 	u32 source_vmid = VMID_HLOS;
 	struct scatterlist *sg;
@@ -212,9 +212,9 @@ int ion_hyp_assign_sg(struct sg_table *sgt, int *dest_vm_list,
 		       __func__);
 		goto out_free_dest;
 	}
-	if (set_page_private)
+	if (mark_secure)
 		for_each_sg(sgt->sgl, sg, sgt->nents, i)
-			SetPagePrivate(sg_page(sg));
+			set_page_private(sg_page(sg), 1);
 
 out_free_dest:
 	kfree(dest_perms);

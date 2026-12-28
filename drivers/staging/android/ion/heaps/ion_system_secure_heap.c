@@ -403,11 +403,11 @@ struct page *split_page_from_secure_pool(struct ion_msm_system_heap *heap,
 	}
 	/*
 	 * Return the remaining order-0 pages to the pool.
-	 * SetPagePrivate flag to mark memory as secure.
+	 * Set page->private to mark memory as secure.
 	 */
 	if (!IS_ERR(page)) {
 		for (j = 1; j < (1 << order); j++) {
-			SetPagePrivate(page + j);
+			set_page_private(page + j, 1);
 			free_buffer_page(heap, buffer, page + j, 0);
 		}
 	}

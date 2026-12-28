@@ -3162,7 +3162,7 @@ skip_access_check:
 		 * flag.
 		 */
 
-		if (PagePrivate(sg_page(s)) != priv) {
+		if (!!page_private(sg_page(s)) != priv) {
 			ret = -EPERM;
 			goto out;
 		}
