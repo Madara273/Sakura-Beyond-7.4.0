@@ -5960,7 +5960,7 @@ static void aw8697_op_clean_status(struct aw8697 *aw8697)
 }
 
 
-const static struct firmware *aw8697_old_work_file_load_accord_f0(struct aw8697 *aw8697)
+static const struct firmware *aw8697_old_work_file_load_accord_f0(struct aw8697 *aw8697)
 {
     const struct firmware *rtp_file;
     unsigned int f0_file_num = 1024;
@@ -6104,7 +6104,7 @@ const static struct firmware *aw8697_old_work_file_load_accord_f0(struct aw8697 
     return NULL;
 }
 
-const static struct firmware *aw8697_rtp_load_file_accord_f0(struct aw8697 *aw8697)
+static const struct firmware *aw8697_rtp_load_file_accord_f0(struct aw8697 *aw8697)
 {
     const struct firmware *rtp_file;
     unsigned int f0_file_num = 1024;
