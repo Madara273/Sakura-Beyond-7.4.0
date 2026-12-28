@@ -18,6 +18,8 @@
 static DEFINE_SPINLOCK(channel_lock);
 static LIST_HEAD(usb_qdss_ch_list);
 
+void *_qdss_ipc_log;
+
 static struct usb_interface_descriptor qdss_data_intf_desc = {
 	.bLength            =	sizeof(qdss_data_intf_desc),
 	.bDescriptorType    =	USB_DT_INTERFACE,
