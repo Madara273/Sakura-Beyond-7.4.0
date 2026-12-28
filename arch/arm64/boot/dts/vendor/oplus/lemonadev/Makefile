@@ -6,6 +6,11 @@ LAHAINA_OVERLAYS := lemonadep-19815-overlay.dtbo lemonadep-19815-overlay-t0.dtbo
 # The SELinux labels of the ROM need the PCIe node name "qcom,pcie"
 DTC_FLAGS += -Wno-pci_bridge
 
+# An overlay alone does not know the parents of its nodes, skip the checks
+# that depend on them
+$(addprefix $(obj)/,$(LAHAINA_OVERLAYS)): DTC_FLAGS += -Wno-reg_format \
+	-Wno-avoid_default_addr_size -Wno-interrupts_property -Wno-spi_bus_reg
+
 # Apply every overlay to every base to find errors at build time
 add-overlays = $(foreach o,$1,$(foreach b,$2,$(eval $(basename $b)-$(basename $o)-dtbs = $b $o) $(basename $b)-$(basename $o).dtb))
 
