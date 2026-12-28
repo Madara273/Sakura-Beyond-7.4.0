@@ -2657,6 +2657,16 @@ static int tfa98xx_check_speaker_status(struct tfa98xx *tfa98xx)
 
 		pr_debug("%s: ret=%d, get value=%d\n", __func__, err, buffer[2]);
 
+		/*
+		 * Once the stream is torn down (a call ends) the host DSP does not
+		 * answer, and the read returns the request we wrote (speaker select,
+		 * module, FW_PAR_ID_GET_STATUS_CHANGE). There is no status to check.
+		 */
+		if (err == Tfa98xx_Error_Ok &&
+		    (unsigned char)buffer[1] == MODULE_FRAMEWORK + 128 &&
+		    (unsigned char)buffer[2] == FW_PAR_ID_GET_STATUS_CHANGE)
+			return err;
+
 		if (err == Tfa98xx_Error_Ok) {
 			if (buffer[2] & 0x6) {
 				scnprintf(fd_buf, sizeof(fd_buf) - 1, "payload@@");
