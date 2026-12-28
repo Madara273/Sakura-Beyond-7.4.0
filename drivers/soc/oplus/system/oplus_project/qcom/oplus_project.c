@@ -311,7 +311,8 @@ bool is_confidential(void)
 {
     init_project_version();
 
-    return g_project?g_project->nDataECDT.Is_confidential:-EINVAL;
+    /* Without the project data treat the device as confidential */
+    return g_project ? g_project->nDataECDT.Is_confidential : true;
 }
 EXPORT_SYMBOL(is_confidential);
 

@@ -1842,7 +1842,7 @@ static void qti_flash_led_remove(struct platform_device *pdev)
 		led_classdev_flash_unregister(&led->fnode[i].fdev);
 }
 
-const static struct of_device_id qti_flash_led_match_table[] = {
+static const struct of_device_id qti_flash_led_match_table[] = {
 	{ .compatible = "qcom,pm8350c-flash-led", .data = (void *)4, },
 	{ },
 };
