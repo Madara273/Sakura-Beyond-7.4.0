@@ -300,6 +300,7 @@ struct oplus_warp_chip {
 	int soc_range;
 #ifdef OPLUS_CHG_OP_DEF
 	unsigned int adapter_sid;
+	unsigned int report_sid;
 #endif
 };
 

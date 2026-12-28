@@ -72,7 +72,8 @@ static int oplus_warp_convert_fast_chg_type(int fast_chg_type);
 static int oplus_chg_swarp_curr_table[CURR_LIMIT_MAX] = {2500, 2000, 3000, 4000, 5000, 6500};
 static int oplus_chg_warp_curr_table[CURR_LIMIT_MAX] = {3600, 2500, 3000, 4000, 5000, 6000};
 
-static struct oplus_adapter_struct adapter_id_table[] = {
+/* The legacy charge policy uses these IDs to select current and float limits. */
+static const struct oplus_adapter_struct adapter_id_table[] = {
 	{ 0x11, 0x11, 25, 50, ADAPTER_TYPE_AC,      CHARGER_TYPE_SWARP },
 	{ 0x12, 0x12, 25, 50, ADAPTER_TYPE_AC,      CHARGER_TYPE_SWARP },
 	{ 0x13, 0x13, 20, 0,  ADAPTER_TYPE_AC,      CHARGER_TYPE_WARP },
@@ -92,32 +93,88 @@ static struct oplus_adapter_struct adapter_id_table[] = {
 	{ 0x62, 0x66, 0,  0,  ADAPTER_TYPE_UNKNOWN, CHARGER_TYPE_SWARP },
 	{ 0x61, 0x61, 30, 65, ADAPTER_TYPE_AC,      CHARGER_TYPE_SWARP },
 	{ 0x69, 0x6e, 0,  0,  ADAPTER_TYPE_UNKNOWN, CHARGER_TYPE_SWARP },
-	{ },
 };
 
-static unsigned int oplus_get_adapter_sid(unsigned char id)
-{
-	struct oplus_adapter_struct *adapter_info;
-	unsigned int sid;
+/*
+ * OnePlus SM8350 Android 14, charger/v2/oplus_chg_vooc.c. Keep the
+ * advertised adapter capabilities independent of the legacy MCU policy.
+ */
+static const struct oplus_adapter_struct report_adapter_table[] = {
+	{ 0x01, 0x01, 20,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x11, 0x12, 30,  50, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x13, 0x13, 20,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x14, 0x14, 30,  65, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x15, 0x16, 20,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x17, 0x19, 30,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x1a, 0x1b, 15,  33, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x1c, 0x1e, 22,  44, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x21, 0x21, 30,  50, ADAPTER_TYPE_CAR, CHARGER_TYPE_SWARP },
+	{ 0x22, 0x22, 22,  44, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x23, 0x23, 30,  50, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x24, 0x27, 30,  55, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x28, 0x28, 30,  65, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x29, 0x29, 30,   0, ADAPTER_TYPE_CAR, CHARGER_TYPE_WARP },
+	{ 0x2a, 0x2a, 30,  65, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x2b, 0x2b, 30,  66, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x2c, 0x2e, 30,  67, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x31, 0x31, 30,  50, ADAPTER_TYPE_PB,  CHARGER_TYPE_SWARP },
+	{ 0x32, 0x32, 30, 120, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x33, 0x33, 30,  50, ADAPTER_TYPE_PB,  CHARGER_TYPE_SWARP },
+	{ 0x34, 0x34, 20,  20, ADAPTER_TYPE_PB,  CHARGER_TYPE_NORMAL },
+	{ 0x35, 0x35, 30,  65, ADAPTER_TYPE_PB,  CHARGER_TYPE_SWARP },
+	{ 0x36, 0x36, 30,  66, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x37, 0x3a, 30,  88, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x3b, 0x3e, 30, 100, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x41, 0x44, 30,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x45, 0x45, 20,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x46, 0x46, 30,   0, ADAPTER_TYPE_AC,  CHARGER_TYPE_WARP },
+	{ 0x47, 0x48, 30, 120, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x49, 0x4a, 15,  33, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x4b, 0x4e, 30,  80, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x51, 0x51, 30, 125, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x61, 0x61, 15,  33, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x62, 0x62, 30,  50, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x63, 0x63, 30,  65, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x64, 0x64, 30,  66, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x65, 0x65, 30,  80, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x66, 0x66, 30,  65, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x67, 0x68, 30, 125, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x69, 0x6a, 30, 100, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x6b, 0x6b, 30, 120, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x6c, 0x6d, 30,  67, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+	{ 0x6e, 0x6e, 30,  65, ADAPTER_TYPE_AC,  CHARGER_TYPE_SWARP },
+};
 
-	adapter_info = adapter_id_table;
-	while (adapter_info->id_min != 0 && adapter_info->id_max != 0) {
-	 	if (adapter_info->id_min > adapter_info->id_max) {
-			adapter_info++;
-			continue;
-		}
-		if (id >= adapter_info->id_min && id <= adapter_info->id_max) {
-			sid = adapter_info_to_sid(id, adapter_info->power_warp,
-				adapter_info->power_swarp, adapter_info->adapter_type,
-				adapter_info->adapter_chg_type);
-			pr_info("sid = 0x%08x\n", sid);
-			return sid;
-		}
-		adapter_info++;
+static unsigned int oplus_lookup_adapter_sid(const struct oplus_adapter_struct *table,
+					     size_t count, u8 id)
+{
+	const struct oplus_adapter_struct *entry;
+	size_t i;
+
+	for (i = 0; i < count; i++) {
+		entry = &table[i];
+		if (id >= entry->id_min && id <= entry->id_max)
+			return adapter_info_to_sid(id, entry->power_warp, entry->power_swarp,
+						   entry->adapter_type, entry->adapter_chg_type);
 	}
 
-	chg_err("unsupported adapter ID\n");
 	return 0;
+}
+
+static void oplus_warp_set_adapter_id(struct oplus_warp_chip *chip, u8 id)
+{
+	unsigned int control_sid = 0, sid = 0;
+
+	if (id) {
+		control_sid = oplus_lookup_adapter_sid(adapter_id_table,
+						       ARRAY_SIZE(adapter_id_table), id);
+		sid = oplus_lookup_adapter_sid(report_adapter_table,
+					       ARRAY_SIZE(report_adapter_table), id);
+		if (!sid)
+			chg_err("unsupported adapter ID %#x\n", id);
+	}
+	chip->adapter_sid = control_sid;
+	WRITE_ONCE(chip->report_sid, sid);
 }
 #endif
 
@@ -227,7 +284,7 @@ static void oplus_warp_watchdog(struct timer_list *unused)
 #ifdef OPLUS_CHG_OP_DEF
 	chip->fastchg_ignore_event = false;
 #endif
-	chip->adapter_sid = 0;
+	oplus_warp_set_adapter_id(chip, 0);
 	chip->fastchg_to_warm = false;
 	chip->fastchg_low_temp_full = false;
 	chip->btb_temp_over = false;
@@ -990,6 +1047,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 		data, chip->fw_data_version, chip->fw_mcu_version);
 
 	if (data == WARP_NOTIFY_FAST_PRESENT) {
+		WRITE_ONCE(chip->report_sid, 0);
 		oplus_warp_set_awake(chip, true);
 		oplus_set_fg_i2c_err_occured(false);
 		chip->need_to_up = 0;
@@ -1101,7 +1159,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 				chip->fastchg_dummy_started = false;
 				chip->fast_chg_type = FASTCHG_CHARGER_TYPE_UNKOWN;
 #ifdef OPLUS_CHG_OP_DEF
-				chip->adapter_sid = 0;
+				oplus_warp_set_adapter_id(chip, 0);
 #endif
 				oplus_chg_clear_chargerid_info();
 				warp_xlog_printk(CHG_LOG_CRTI,
@@ -1110,7 +1168,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 		} else {
 			chip->fast_chg_type = FASTCHG_CHARGER_TYPE_UNKOWN;
 #ifdef OPLUS_CHG_OP_DEF
-			chip->adapter_sid = 0;
+			oplus_warp_set_adapter_id(chip, 0);
 #endif
 			oplus_chg_clear_chargerid_info();
 		}
@@ -1163,7 +1221,7 @@ static void oplus_warp_fastchg_func(struct work_struct *work)
 			chip->fast_chg_type = oplus_warp_convert_fast_chg_type(data);
 		}
 #ifdef OPLUS_CHG_OP_DEF
-		chip->adapter_sid = oplus_get_adapter_sid((unsigned char)data);
+		oplus_warp_set_adapter_id(chip, data);
 		if (chg_chip) {
 			if (!((chg_chip->vbatt_num == 2) &&
 			    (sid_to_adapter_chg_type(chip->adapter_sid) !=
@@ -1752,7 +1810,7 @@ out:
 			&& chip->fastchg_to_warm == false){
 		chip->fast_chg_type = FASTCHG_CHARGER_TYPE_UNKOWN;
 #ifdef OPLUS_CHG_OP_DEF
-		chip->adapter_sid = 0;
+		oplus_warp_set_adapter_id(chip, 0);
 #endif
 	}
 
@@ -2205,7 +2263,7 @@ void oplus_warp_set_fastchg_type_unknow(void)
 	} else {
 		g_warp_chip->fast_chg_type = FASTCHG_CHARGER_TYPE_UNKOWN;
 #ifdef OPLUS_CHG_OP_DEF
-		g_warp_chip->adapter_sid = 0;
+		oplus_warp_set_adapter_id(g_warp_chip, 0);
 #endif
 	}
 }
@@ -2471,7 +2529,7 @@ unsigned int oplus_warp_get_adapter_sid(void)
 	if (!chip) {
 		return 0;
 	} else {
-		return chip->adapter_sid;
+		return READ_ONCE(chip->report_sid);
 	}
 }
 #endif
@@ -2634,7 +2692,7 @@ void oplus_warp_turn_off_fastchg(void)
 #ifdef OPLUS_CHG_OP_DEF
 		chip->ffc_chg_start = false;
 		chip->fastchg_ignore_event = false;
-		chip->adapter_sid = 0;
+		oplus_warp_set_adapter_id(chip, 0);
 #endif
 		chip->fastchg_to_warm = false;
 		chip->fastchg_ing = false;
@@ -2877,7 +2935,7 @@ static void oplus_warp_param_init(struct oplus_warp_chip *chip)
 	chip->ffc_chg_start = false;
 	chip->fastchg_ignore_event = false;
 #endif
-	chip->adapter_sid = 0;
+	oplus_warp_set_adapter_id(chip, 0);
 	chip->fastchg_to_warm = false;
 	chip->fastchg_allow = false;
 	chip->fastchg_low_temp_full = false;

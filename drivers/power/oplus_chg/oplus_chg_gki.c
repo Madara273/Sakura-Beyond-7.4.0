@@ -4,6 +4,7 @@
 #include <linux/delay.h>
 #include <linux/slab.h>
 #include <linux/of_platform.h>
+#include <linux/overflow.h>
 #include <linux/power_supply.h>
 #include <linux/platform_device.h>
 #ifdef CONFIG_OPLUS_CHG_OOS
@@ -259,7 +260,7 @@ static int usb_psy_get_prop(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
 		rc = oplus_chg_mod_get_property(ogdev->usb_ocm,
-			OPLUS_CHG_PROP_CURRENT_MAX,
+			OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT,
 			(union oplus_chg_mod_propval *)pval);
 		break;
 	case POWER_SUPPLY_PROP_USB_TYPE:
@@ -362,6 +363,33 @@ void oplus_chg_gki_set_usb_type(enum power_supply_type type)
 	usb_psy_desc.type = type;
 }
 
+static int battery_current_ua(struct oplus_chg_mod *ocm, int *ua)
+{
+	union oplus_chg_mod_propval ibat, cells;
+	int rc, scale;
+
+	rc = oplus_chg_mod_get_property(ocm, OPLUS_CHG_PROP_CELL_NUM, &cells);
+	if (rc)
+		return rc;
+	if (cells.intval < 1 || cells.intval > 2)
+		return -ENODATA;
+
+	rc = oplus_chg_mod_get_property(ocm, OPLUS_CHG_PROP_CURRENT_NOW, &ibat);
+	if (rc)
+		return rc;
+
+	/*
+	 * Oplus counts discharge as positive. Match the single-cell voltage
+	 * and combined capacity exported by this supply. Only OOS uses uA
+	 * internally, the other gauge clients consume mA.
+	 */
+	scale = IS_ENABLED(CONFIG_OPLUS_CHG_OOS) ? 1 : 1000;
+	if (check_mul_overflow(ibat.intval, -cells.intval * scale, ua))
+		return -ERANGE;
+
+	return 0;
+}
+
 static int battery_psy_get_prop(struct power_supply *psy,
 		enum power_supply_property prop,
 		union power_supply_propval *pval)
@@ -446,9 +474,7 @@ static int battery_psy_get_prop(struct power_supply *psy,
 			(union oplus_chg_mod_propval *)pval);
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_NOW:
-		rc = oplus_chg_mod_get_property(ogdev->batt_ocm,
-			OPLUS_CHG_PROP_CURRENT_NOW,
-			(union oplus_chg_mod_propval *)pval);
+		rc = battery_current_ua(ogdev->batt_ocm, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
 		rc = oplus_chg_mod_get_property(ogdev->batt_ocm,
