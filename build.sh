@@ -382,7 +382,7 @@ generate_flashable() {
 	echo -e "${YELLOW}------------------------------${NC}"
 	echo -e "${YELLOW} Packing flashable kernel ${NC}"
 	"$KERNEL_DIR/scripts/pack-anykernel.sh" "$TARGET_OUT/arch/arm64/boot" \
-		"$archive" --original-template || return 1
+		"$archive" || return 1
 
 	if [[ -f "$KEYSTORE" && -f "$PASSFILE" && -f "$ALIASFILE" ]]; then
 		echo -e "${YELLOW} Signing ZIP file securely... ${NC}"
