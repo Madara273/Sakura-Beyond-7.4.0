@@ -8038,7 +8038,7 @@ pick_again:
 			 * on_cpu.
 			 */
 			donor->sched_class->put_prev_task(rq, donor, donor);
-			donor->sched_class->set_next_task(rq, donor, true);
+			donor->sched_class->set_next_task(rq, donor, SNT_PICK);
 		}
 		scx_proxy_donor_start(rq);
 		scx_proxy_reenqueue_retry(rq, next);
