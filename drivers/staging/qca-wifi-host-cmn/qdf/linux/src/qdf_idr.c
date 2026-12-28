@@ -110,6 +110,24 @@ QDF_STATUS qdf_idr_alloc(qdf_idr *idp, void *ptr, int32_t *id)
 
 qdf_export_symbol(qdf_idr_alloc);
 
+QDF_STATUS qdf_idr_alloc_id(qdf_idr *idp, void *ptr, int32_t id)
+{
+	int local_id;
+
+	if (!idp || !ptr || id <= 0 || id == INT_MAX)
+		return QDF_STATUS_E_INVAL;
+
+	qdf_spinlock_acquire(&idp->lock);
+	local_id = __qdf_idr_alloc(idp, ptr, id, id + 1);
+	qdf_spinlock_release(&idp->lock);
+	if (local_id != id)
+		return QDF_STATUS_E_FAILURE;
+
+	return QDF_STATUS_SUCCESS;
+}
+
+qdf_export_symbol(qdf_idr_alloc_id);
+
 QDF_STATUS qdf_idr_remove(qdf_idr *idp, int32_t id)
 {
 	if (!idp || id < QDF_IDR_START)

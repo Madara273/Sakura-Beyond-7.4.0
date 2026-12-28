@@ -37368,26 +37368,35 @@ static int hdd_op_change_station(struct wiphy *wiphy, struct wireless_dev *wdev,
 }
 
 static int hdd_op_add_key(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
-		u8 key_index, bool pairwise, const u8 *mac,
+		u8 key_index, enum nl80211_key_type type, const u8 *mac,
 		struct key_params *params)
 {
+	if (type == NL80211_KEYTYPE_CIGTK)
+		return -EOPNOTSUPP;
+
 	return wlan_hdd_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_index,
-			pairwise, mac, params);
+			type == NL80211_KEYTYPE_PAIRWISE, mac, params);
 }
 
 static int hdd_op_get_key(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
-		u8 key_index, bool pairwise, const u8 *mac, void *cookie,
+		u8 key_index, enum nl80211_key_type type, const u8 *mac, void *cookie,
 		void (*callback)(void *cookie, struct key_params *))
 {
+	if (type == NL80211_KEYTYPE_CIGTK)
+		return -EOPNOTSUPP;
+
 	return wlan_hdd_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_index,
-			pairwise, mac, cookie, callback);
+			type == NL80211_KEYTYPE_PAIRWISE, mac, cookie, callback);
 }
 
 static int hdd_op_del_key(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
-		u8 key_index, bool pairwise, const u8 *mac)
+		u8 key_index, enum nl80211_key_type type, const u8 *mac)
 {
+	if (type == NL80211_KEYTYPE_CIGTK)
+		return -EOPNOTSUPP;
+
 	return wlan_hdd_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index,
-			pairwise, mac);
+			type == NL80211_KEYTYPE_PAIRWISE, mac);
 }
 
 static int hdd_op_set_wiphy_params(struct wiphy *wiphy, int radio_idx, u32 changed)
@@ -37409,9 +37418,15 @@ static int hdd_op_get_tx_power(struct wiphy *wiphy, struct wireless_dev *wdev, i
 
 static int hdd_op_remain_on_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
 		struct ieee80211_channel *chan, unsigned int duration,
-		u64 *cookie, const u8 *rx_addr)
+		u64 cookie, const u8 *rx_addr)
 {
-	return wlan_hdd_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, cookie);
+	return wlan_hdd_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, &cookie);
+}
+
+static int hdd_op_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
+		struct cfg80211_mgmt_tx_params *params, u64 cookie)
+{
+	return wlan_hdd_mgmt_tx(wiphy, wdev, params, &cookie);
 }
 
 static int hdd_op_set_default_mgmt_key(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
@@ -37481,7 +37496,7 @@ static struct cfg80211_ops wlan_hdd_cfg80211_ops = {
 	.get_tx_power = hdd_op_get_tx_power,
 	.remain_on_channel = hdd_op_remain_on_channel,
 	.cancel_remain_on_channel = wlan_hdd_cfg80211_cancel_remain_on_channel,
-	.mgmt_tx = wlan_hdd_mgmt_tx,
+	.mgmt_tx = hdd_op_mgmt_tx,
 	.mgmt_tx_cancel_wait = wlan_hdd_cfg80211_mgmt_tx_cancel_wait,
 	.set_default_mgmt_key = hdd_op_set_default_mgmt_key,
 #if defined (CFG80211_BIGTK_CONFIGURATION_SUPPORT) || \
