@@ -231,7 +231,7 @@ const char *cam_get_module_name(unsigned int module_id)
 	return name;
 }
 
-const static char *cam_get_tag_name(unsigned int tag_id)
+static const char *cam_get_tag_name(unsigned int tag_id)
 {
 	const char *name = NULL;
 
