@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 <standalone-build-dir> <output.zip> [--original-template] [--legacy-dtb-migration]" >&2
+    echo "Usage: $0 <standalone-build-dir> <output.zip> [--legacy-dtb-migration]" >&2
     exit 2
 }
 
@@ -16,12 +16,10 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(realpath -m "${ANYKERNEL_WORK:-$root/../SAKURA_ANYKERNEL}")
 template="$work/AnyKernel3"
 repository=https://github.com/Madara273/AnyKernel3.git
-branch=lemonadep-6.12
-revision=30e8be09502fad80c874c643826f0247709e1b80
-original_template=false
+branch=sakura-beyond-7.3
+revision=a5ea66d34bc1c7c8ea25bacfb5c65953028622bd
 for option in "$@"; do
     case "$option" in
-        --original-template) original_template=true ;;
         --legacy-dtb-migration) revision=24fbd1de7027421bd6db40020eb52a24d75077c9 ;;
         *) usage ;;
     esac
@@ -46,10 +44,6 @@ stage=$(mktemp -d)
 trap 'find "$stage" -depth -delete' EXIT
 git -C "$template" archive "$revision" LICENSE META-INF anykernel.sh banner tools |
     tar -xf - -C "$stage"
-if ! "$original_template"; then
-    # Keep the device check aligned with the retail OnePlus 9 and 9 Pro overlays.
-    sed -Ei '/^device\.name([34789]|10)=/d; s/^kernel.string=.*/kernel.string=Sakura-6.12/; s/^kernel.compiler=.*/kernel.compiler=Android Clang/; s/^supported.versions=.*/supported.versions=/' "$stage/anykernel.sh"
-fi
 install -m644 "$assets/Image" "$assets/dtbo.img" "$stage/"
 install -m644 "$assets/dtb.img" "$stage/dtb"
 install -m644 "$assets/dtb.img" "$stage/dtb.img"
