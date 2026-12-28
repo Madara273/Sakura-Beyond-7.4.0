@@ -174,7 +174,7 @@ void a_register_module_debug_info(ATH_DEBUG_MODULE_DBG_INFO *pInfo);
 /* NON DEBUG */
 #define ATH_DEBUG_INSTANTIATE_MODULE_VAR(s, name, moddesc, initmask, count, descriptions)
 #define AR_DEBUG_LVL_CHECK(lvl) 0
-#define AR_DEBUG_PRINTBUF(buffer, length, desc)
+#define AR_DEBUG_PRINTBUF(buffer, length, desc) do { } while (0)
 #define AR_DEBUG_ASSERT(test)
 #define ATH_DEBUG_DECLARE_EXTERN(s)
 #define ATH_DEBUG_SET_DEBUG_MASK(s, lvl)
