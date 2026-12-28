@@ -6,6 +6,15 @@
 
 #include <sound/soc.h>
 
+/*
+ * The machine drivers of several SoCs share these links and each of them
+ * uses only its own part of the list.
+ */
+#pragma push_macro("SND_SOC_DAILINK_DEF")
+#undef SND_SOC_DAILINK_DEF
+#define SND_SOC_DAILINK_DEF(name, def...)		\
+	static struct snd_soc_dai_link_component name[] __maybe_unused = { def }
+
 /* FE dai-links */
 SND_SOC_DAILINK_DEFS(multimedia1,
 	DAILINK_COMP_ARRAY(COMP_CPU("MultiMedia1")),
@@ -1466,3 +1475,5 @@ SND_SOC_DAILINK_DEFS(voicemmode2_hostless,
 	DAILINK_COMP_ARRAY(COMP_CPU("VoiceMMode2")),
 	DAILINK_COMP_ARRAY(COMP_CODEC("snd-soc-dummy", "snd-soc-dummy-dai")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-hostless")));
+
+#pragma pop_macro("SND_SOC_DAILINK_DEF")
