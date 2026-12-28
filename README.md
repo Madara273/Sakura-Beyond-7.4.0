@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>OnePlus 9 and 9 Pro · SM8350 / Lahaina</strong><br>
-  Linux 7.3.6 · Android 17
+  Linux 7.4 · Android 17
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 </p>
 
 Sakura Beyond is a custom kernel for the OnePlus 9 (`lemonade`) and 9 Pro (`lemonadep`).
-The phones ship with Linux 5.4, this kernel runs **Linux 7.3.6** on them. The Qualcomm
+The phones ship with Linux 5.4, this kernel runs **Linux 7.4** on them. The Qualcomm
 platform code, the OnePlus drivers and the device trees come from the 5.4 kernel, were
 ported to the new one and keep their paths in the Android common kernel. So far the
 kernel was only tested on the 9 Pro.

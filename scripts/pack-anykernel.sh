@@ -16,8 +16,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(realpath -m "${ANYKERNEL_WORK:-$root/../SAKURA_ANYKERNEL}")
 template="$work/AnyKernel3"
 repository=https://github.com/Madara273/AnyKernel3.git
-branch=sakura-beyond-7.3
-revision=a5ea66d34bc1c7c8ea25bacfb5c65953028622bd
+branch=sakura-beyond
+revision=b4fc305e575ef85bae5d815c7f48fee073f8eb9d
 for option in "$@"; do
     case "$option" in
         --legacy-dtb-migration) revision=24fbd1de7027421bd6db40020eb52a24d75077c9 ;;
