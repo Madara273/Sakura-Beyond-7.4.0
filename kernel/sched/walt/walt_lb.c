@@ -938,6 +938,7 @@ static void walt_newidle_balance(struct rq *this_rq,
 	int first_idle;
 	int has_misfit = 0;
 	int i;
+	bool rt_pulled;
 	struct task_struct *pulled_task_struct = NULL;
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
@@ -984,8 +985,10 @@ static void walt_newidle_balance(struct rq *this_rq,
 	 * check if any tasks are queued on this and bail out
 	 * early.
 	 */
-	if (walt_balance_rt(this_rq) || this_rq->nr_running)
-		goto rt_pulled;
+	rq_modified_begin(this_rq, &fair_sched_class);
+	rt_pulled = walt_balance_rt(this_rq);
+	if (rt_pulled || this_rq->nr_running)
+		goto check_queued;
 
 	if (!force_overload && !READ_ONCE(this_rq->rd->overloaded))
 		goto repin;
@@ -1057,12 +1060,15 @@ found_busy_cpu:
 
 unlock:
 	raw_spin_lock(&this_rq->__lock);
-rt_pulled:
+check_queued:
 	if (this_rq->cfs.h_nr_queued && !*pulled_task)
 		*pulled_task = 1;
 
-	/* Is there a task of a high priority class? */
-	if (this_rq->nr_running != this_rq->cfs.h_nr_queued)
+	/*
+	 * Restart the pick only for a higher class task that arrived during it.
+	 * One that was already queued is picked after the fair server stops.
+	 */
+	if (rt_pulled || rq_modified_above(this_rq, &fair_sched_class))
 		*pulled_task = -1;
 
 	/* reset the idle time stamp if we pulled any task */
