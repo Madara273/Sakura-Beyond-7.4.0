@@ -31,9 +31,11 @@
 #include <linux/osq_lock.h>
 #include <linux/hung_task.h>
 
-#include <trace/hooks/dtask.h>
 #define CREATE_TRACE_POINTS
 #include <trace/events/lock.h>
+
+#undef CREATE_TRACE_POINTS
+#include <trace/hooks/dtask.h>
 
 #ifndef CONFIG_PREEMPT_RT
 #include "mutex.h"
