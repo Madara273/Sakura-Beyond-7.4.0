@@ -726,7 +726,7 @@ static int _sde_crtc_set_roi_v1(struct drm_crtc_state *state,
 	return 0;
 }
 
-static int _sde_crtc_set_crtc_roi(struct drm_crtc *crtc,
+static noinline_for_stack int _sde_crtc_set_crtc_roi(struct drm_crtc *crtc,
 		struct drm_crtc_state *state)
 {
 	struct drm_connector *conn;
@@ -1092,7 +1092,7 @@ static int _sde_crtc_check_planes_within_crtc_roi(struct drm_crtc *crtc,
 #ifdef OPLUS_BUG_STABILITY
 #endif
 
-static int _sde_crtc_check_rois(struct drm_crtc *crtc,
+static noinline_for_stack int _sde_crtc_check_rois(struct drm_crtc *crtc,
 		struct drm_crtc_state *state)
 {
 	struct sde_crtc *sde_crtc;
