@@ -1222,17 +1222,20 @@ static int spi_geni_mas_setup(struct spi_controller *spi)
 					FIFO_IF_DISABLE);
 
 	if (mas->gsi_mode) {
-		mas->tx = dma_request_slave_channel(mas->dev, "tx");
+		mas->tx = dma_request_chan(mas->dev, "tx");
 		if (IS_ERR_OR_NULL(mas->tx)) {
 			dev_info(mas->dev, "Failed to get tx DMA ch %ld\n",
 						PTR_ERR(mas->tx));
+			mas->tx = NULL;
 			goto setup_ipc;
 		}
-		mas->rx = dma_request_slave_channel(mas->dev, "rx");
+		mas->rx = dma_request_chan(mas->dev, "rx");
 		if (IS_ERR_OR_NULL(mas->rx)) {
 			dev_info(mas->dev, "Failed to get rx DMA ch %ld\n",
 						PTR_ERR(mas->rx));
 			dma_release_channel(mas->tx);
+			mas->tx = NULL;
+			mas->rx = NULL;
 			goto setup_ipc;
 		}
 		mas->gsi = devm_kzalloc(mas->dev,

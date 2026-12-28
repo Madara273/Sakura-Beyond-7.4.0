@@ -542,8 +542,10 @@ static int geni_i2c_gsi_request_channel(struct geni_i2c_dev *gi2c)
 	int ret = 0;
 
 	if (!gi2c->tx_c) {
-		gi2c->tx_c = dma_request_slave_channel(gi2c->dev, "tx");
-		if (!gi2c->tx_c) {
+		gi2c->tx_c = dma_request_chan(gi2c->dev, "tx");
+		if (IS_ERR(gi2c->tx_c)) {
+			ret = PTR_ERR(gi2c->tx_c);
+			gi2c->tx_c = NULL;
 			GENI_SE_ERR(gi2c->ipcl, true, gi2c->dev,
 				    "tx dma req slv chan ret :%d\n", ret);
 			return -EIO;
@@ -551,8 +553,10 @@ static int geni_i2c_gsi_request_channel(struct geni_i2c_dev *gi2c)
 	}
 
 	if (!gi2c->rx_c) {
-		gi2c->rx_c = dma_request_slave_channel(gi2c->dev, "rx");
-		if (!gi2c->rx_c) {
+		gi2c->rx_c = dma_request_chan(gi2c->dev, "rx");
+		if (IS_ERR(gi2c->rx_c)) {
+			ret = PTR_ERR(gi2c->rx_c);
+			gi2c->rx_c = NULL;
 			GENI_SE_ERR(gi2c->ipcl, true, gi2c->dev,
 				    "rx dma req slv chan ret :%d\n", ret);
 			dma_release_channel(gi2c->tx_c);
