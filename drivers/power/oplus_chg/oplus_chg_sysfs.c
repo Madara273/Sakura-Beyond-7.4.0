@@ -438,6 +438,7 @@ static struct device_attribute oplus_chg_mod_attrs[] = {
 	OPLUS_CHG_MOD_ATTR(real_type),
 	OPLUS_CHG_MOD_ATTR(charge_now),
 #endif /* CONFIG_OPLUS_CHG_OOS */
+	OPLUS_CHG_MOD_ATTR(input_current_limit),
 
 	/* extended attr */
 	OPLUS_CHG_MOD_EXTERN_ATTR(upgrade_firmware),

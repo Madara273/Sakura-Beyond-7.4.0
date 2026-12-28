@@ -925,7 +925,7 @@ struct oplus_chg_operations {
 	int (*input_current_ctrl_by_warp_write)(int cur);
 	void (*set_aicl_point)(int vbatt);
 	int (*input_current_write)(int cur);
-	int (*get_input_current_max)(int *curr_ua);
+	int (*get_charger_property)(enum oplus_chg_mod_property prop, int *value);
 	int (*debug_disable_chg)(bool disable);
 	int (*float_voltage_write)(int cur);
 	int (*term_current_set)(int cur);

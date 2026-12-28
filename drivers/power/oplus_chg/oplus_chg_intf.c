@@ -4,6 +4,7 @@
 #include <linux/delay.h>
 #include <linux/slab.h>
 #include <linux/of_platform.h>
+#include <linux/overflow.h>
 #include <linux/interrupt.h>
 #ifdef CONFIG_OPLUS_CHG_OOS
 #include <linux/oem/oplus_chg.h>
@@ -308,6 +309,14 @@ static void oplus_chg_batt_update_work(struct work_struct *work)
 	dev->batt_update_count = 0;
 }
 
+static void oplus_chg_clear_usb_type(struct oplus_chg_device *dev, struct oplus_chg_chip *chip)
+{
+	dev->sid_backup = 0;
+	if (chip)
+		WRITE_ONCE(chip->oplus_usb_type, OPLUS_CHG_USB_TYPE_UNKNOWN);
+	oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_UNKNOWN);
+}
+
 static void oplus_chg_connect_check_work(struct work_struct *work)
 {
 	struct delayed_work *dwork = to_delayed_work(work);
@@ -316,7 +325,7 @@ static void oplus_chg_connect_check_work(struct work_struct *work)
 	struct oplus_chg_chip *chip = oplus_chg_get_chg_struct();
 
 	if (atomic_read(&dev->usb_online) == 0) {
-		dev->sid_backup = 0;
+		oplus_chg_clear_usb_type(dev, chip);
 		pr_info("sid_backup clean\n");
 		if (chip != NULL) {
 			chip->reconnect_count = 0;
@@ -454,6 +463,7 @@ static enum oplus_chg_mod_property oplus_chg_intf_usb_props[] = {
 	OPLUS_CHG_PROP_VOLTAGE_MIN,
 	OPLUS_CHG_PROP_CURRENT_NOW,
 	OPLUS_CHG_PROP_CURRENT_MAX,
+	OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT,
 	OPLUS_CHG_PROP_USB_TYPE,
 	OPLUS_CHG_PROP_FASTCHG_STATUS,
 	OPLUS_CHG_PROP_ADAPTER_SID,
@@ -495,32 +505,123 @@ static struct oplus_chg_exten_prop oplus_chg_intf_usb_exten_props[] = {
 };
 #endif
 
-__maybe_unused static const enum oplus_chg_usb_type oplus_type_to_oplus_chg_usb_type[] = {
-	OPLUS_CHG_USB_TYPE_UNKNOWN,
-	OPLUS_CHG_USB_TYPE_UNKNOWN,
-	OPLUS_CHG_USB_TYPE_UNKNOWN,
-	OPLUS_CHG_USB_TYPE_UNKNOWN,
-	OPLUS_CHG_USB_TYPE_SDP,
-	OPLUS_CHG_USB_TYPE_DCP,
-	OPLUS_CHG_USB_TYPE_CDP,
-	OPLUS_CHG_USB_TYPE_ACA,
-	OPLUS_CHG_USB_TYPE_C,
-	OPLUS_CHG_USB_TYPE_PD,
-	OPLUS_CHG_USB_TYPE_PD_DRP,
-	OPLUS_CHG_USB_TYPE_APPLE_BRICK_ID,
-};
-static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
-			enum oplus_chg_mod_property prop,
-			union oplus_chg_mod_propval *pval);
-
-static int oplus_chg_intf_usb_type(struct oplus_chg_mod *ocm)
+static bool oplus_chg_intf_usb_present(struct oplus_chg_device *dev,
+				       struct oplus_chg_chip *chip)
 {
-	union oplus_chg_mod_propval val = { 0 };
+	if (chip->usb_chg_disable)
+		return false;
 
-	if (oplus_chg_intf_usb_get_prop(ocm, OPLUS_CHG_PROP_USB_TYPE, &val) < 0)
+	return (atomic_read(&dev->usb_online) &&
+		(chip->charger_exist_delay || chip->charger_exist)) ||
+	       (!chip->mmi_chg && chip->charger_volt > CHG_VUSBIN_VOL_THR) ||
+	       dev->icon_debounce;
+}
+
+static enum oplus_chg_usb_type oplus_chg_intf_usb_type(struct oplus_chg_device *dev,
+						       struct oplus_chg_chip *chip)
+{
+	unsigned int sid;
+
+	if (!oplus_chg_intf_usb_present(dev, chip))
 		return OPLUS_CHG_USB_TYPE_UNKNOWN;
 
-	return val.intval;
+	/* An Oplus PD identity alone does not mean Warp is running. */
+	if (oplus_warp_get_fastchg_started()) {
+		sid = oplus_warp_get_adapter_sid();
+		switch (sid_to_adapter_chg_type(sid)) {
+		case CHARGER_TYPE_WARP:
+			dev->sid_backup = sid;
+			return OPLUS_CHG_USB_TYPE_WARP;
+		case CHARGER_TYPE_SWARP:
+			dev->sid_backup = sid;
+			return OPLUS_CHG_USB_TYPE_SWARP;
+		default:
+			break;
+		}
+	}
+	if (!dev->icon_debounce)
+		dev->sid_backup = 0;
+
+	return READ_ONCE(chip->oplus_usb_type);
+}
+
+/*
+ * Direct charging bypasses the PMIC input path. Report the identified
+ * VOOC/SUPERVOOC profile only during a live transfer. Never program it.
+ */
+static bool oplus_warp_supply_limit(unsigned int sid, enum oplus_chg_mod_property prop,
+				    int *value)
+{
+	int volts, watts;
+
+	switch (sid_to_adapter_chg_type(sid)) {
+	case CHARGER_TYPE_WARP:
+		watts = sid_to_adapter_power_warp(sid);
+		volts = 5;
+		break;
+	case CHARGER_TYPE_SWARP:
+		/* The OnePlus 9 series supports at most Warp Charge 65T. */
+		watts = min_t(int, sid_to_adapter_power_swarp(sid), 65);
+		volts = watts == 33 || watts == 44 || watts == 55 ? 11 : 10;
+		break;
+	default:
+		return false;
+	}
+	if (!watts)
+		return false;
+
+	if (prop == OPLUS_CHG_PROP_VOLTAGE_MAX)
+		*value = volts * 1000000;
+	else
+		*value = watts * 1000000 / volts;
+	return true;
+}
+
+static int oplus_chg_intf_usb_limit(struct oplus_chg_device *dev,
+				    struct oplus_chg_chip *chip,
+				    enum oplus_chg_mod_property prop, int *value)
+{
+	enum oplus_chg_usb_type type;
+	int rc;
+
+	*value = 0;
+	if (!oplus_chg_intf_usb_present(dev, chip))
+		return 0;
+
+	if (prop != OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT &&
+	    oplus_warp_get_fastchg_started() && oplus_warp_get_fastchg_ing() &&
+	    oplus_warp_supply_limit(oplus_warp_get_adapter_sid(), prop, value))
+		return 0;
+
+	if (!chip->chg_ops || !chip->chg_ops->get_charger_property)
+		return -ENODATA;
+
+	type = READ_ONCE(chip->oplus_usb_type);
+	if (prop == OPLUS_CHG_PROP_VOLTAGE_MAX) {
+		switch (type) {
+		case OPLUS_CHG_USB_TYPE_SDP:
+		case OPLUS_CHG_USB_TYPE_DCP:
+		case OPLUS_CHG_USB_TYPE_CDP:
+		case OPLUS_CHG_USB_TYPE_ACA:
+		case OPLUS_CHG_USB_TYPE_C:
+		case OPLUS_CHG_USB_TYPE_APPLE_BRICK_ID:
+			*value = 5000000;
+			return 0;
+		default:
+			break;
+		}
+	}
+
+	/* On USB data ports the configured limit follows enumeration. */
+	if (prop == OPLUS_CHG_PROP_CURRENT_MAX &&
+	    (type == OPLUS_CHG_USB_TYPE_SDP || type == OPLUS_CHG_USB_TYPE_CDP))
+		prop = OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT;
+
+	rc = chip->chg_ops->get_charger_property(prop, value);
+	if (prop == OPLUS_CHG_PROP_CURRENT_MAX && (rc || !*value))
+		rc = chip->chg_ops->get_charger_property(OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT,
+							  value);
+	return rc;
 }
 
 static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
@@ -532,8 +633,7 @@ static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
 #ifndef CONFIG_OPLUS_CHG_OOS
 	union oplus_chg_mod_propval temp_val;
 #endif
-	unsigned int sid;
-	int curr_ua, ibus_ma;
+	int ibus_ma;
 	int rc = 0;
 	int boot_mode = get_boot_mode();
 
@@ -566,20 +666,7 @@ static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
 		}
 		break;
 	case OPLUS_CHG_PROP_PRESENT:
-		if (chip->usb_chg_disable) {
-			pval->intval = false;
-		} else {
-			/*
-			 * The usb present signal is prone to glitches, here we no longer
-			 * use usb present, use usb present instead.
-			 */
-			pval->intval = atomic_read(&oplus_dev->usb_online) &&
-				(chip->charger_exist_delay ? 1 : chip->charger_exist);
-			if (!chip->mmi_chg && (chip->charger_volt > CHG_VUSBIN_VOL_THR))
-				pval->intval = true;
-			if (oplus_dev->icon_debounce)
-				pval->intval = true;
-		}
+		pval->intval = oplus_chg_intf_usb_present(oplus_dev, chip);
 		break;
 	case OPLUS_CHG_PROP_VOLTAGE_NOW:
 		pval->intval = chip->charger_volt * 1000;
@@ -593,97 +680,19 @@ static int oplus_chg_intf_usb_get_prop(struct oplus_chg_mod *ocm,
 #endif
 		break;
 	case OPLUS_CHG_PROP_VOLTAGE_MAX:
-		switch (oplus_chg_intf_usb_type(ocm)) {
-		case OPLUS_CHG_USB_TYPE_SDP:
-		case OPLUS_CHG_USB_TYPE_DCP:
-		case OPLUS_CHG_USB_TYPE_CDP:
-		case OPLUS_CHG_USB_TYPE_WARP:
-			pval->intval = 5000000;
-			break;
-		case OPLUS_CHG_USB_TYPE_SWARP:
-			pval->intval = 10000000;
-			break;
-		default:
-			pval->intval = 9000000;
-			break;
-		}
+	case OPLUS_CHG_PROP_CURRENT_MAX:
+	case OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT:
+		rc = oplus_chg_intf_usb_limit(oplus_dev, chip, prop, &pval->intval);
 		break;
 	case OPLUS_CHG_PROP_VOLTAGE_MIN:
 		pval->intval = 5000000;
 		break;
 	case OPLUS_CHG_PROP_CURRENT_NOW:
-		pval->intval = chip->ibus * 1000;
-		break;
-	case OPLUS_CHG_PROP_CURRENT_MAX:
-		/* The input limit does not cover the current of Warp Charge */
-		switch (oplus_chg_intf_usb_type(ocm)) {
-		case OPLUS_CHG_USB_TYPE_WARP:
-			pval->intval = 6000000;
-			return 0;
-		case OPLUS_CHG_USB_TYPE_SWARP:
-			pval->intval = 6500000;
-			return 0;
-		default:
-			break;
-		}
-		rc = chip->chg_ops->get_input_current_max(&curr_ua);
-		if (rc < 0) {
-			rc = 0;
-			curr_ua = 0;
-		}
-		pval->intval = curr_ua;
+		pval->intval = oplus_chg_intf_usb_present(oplus_dev, chip) ?
+			       max(chip->ibus, 0) * 1000 : 0;
 		break;
 	case OPLUS_CHG_PROP_USB_TYPE:
-#if 0 /* Do not use oplus's original charger type temporarily */
-		if (chip->charger_type < sizeof(oplus_type_to_oplus_chg_usb_type))
-			pval->intval = oplus_type_to_oplus_chg_usb_type[chip->charger_type];
-		else
-			pval->intval = OPLUS_CHG_USB_TYPE_UNKNOWN;
-		if ((pval->intval == OPLUS_CHG_USB_TYPE_DCP) &&
-		    (chip->chg_ops->get_charger_subtype() == CHARGER_SUBTYPE_QC)) {
-			pval->intval = OPLUS_CHG_USB_TYPE_QC2;
-		}
-#endif
-
-#ifdef OPLUS_CHG_OP_DEF
-		if (oplus_warp_ignore_event() == true) {
-			pval->intval = OPLUS_CHG_USB_TYPE_SWARP;
-			break;
-		}
-		if (chip->is_oplus_svid && chip->charger_exist) {
-			pval->intval = OPLUS_CHG_USB_TYPE_SWARP;
-		} else
-#endif
-		if (oplus_warp_get_fast_chg_type() == CHARGER_SUBTYPE_FASTCHG_WARP) {
-			pval->intval = OPLUS_CHG_USB_TYPE_WARP;
-		} else if (oplus_warp_get_fast_chg_type() == CHARGER_SUBTYPE_FASTCHG_SWARP) {
-			pval->intval = OPLUS_CHG_USB_TYPE_SWARP;
-		} else {
-			sid = oplus_warp_get_adapter_sid();
-			if (sid == 0) {
-				if (atomic_read(&oplus_dev->usb_online) == 1 || oplus_dev->icon_debounce)
-					sid = oplus_dev->sid_backup;
-				else
-					oplus_dev->sid_backup = 0;
-			} else {
-				oplus_dev->sid_backup = sid;
-			}
-			if (sid == 0) {
-				pval->intval = chip->oplus_usb_type;
-			} else {
-				switch (sid_to_adapter_chg_type(sid))
-				{
-				case CHARGER_TYPE_UNKNOWN:
-				case CHARGER_TYPE_NORMAL:
-				case CHARGER_TYPE_WARP:
-					pval->intval = OPLUS_CHG_USB_TYPE_WARP;
-					break;
-				case CHARGER_TYPE_SWARP:
-					pval->intval = OPLUS_CHG_USB_TYPE_SWARP;
-					break;
-				}
-			}
-		}
+		pval->intval = oplus_chg_intf_usb_type(oplus_dev, chip);
 		break;
 	case OPLUS_CHG_PROP_FASTCHG_STATUS:
 		pval->intval = oplus_warp_get_fastchg_started();
@@ -1078,7 +1087,7 @@ static int oplus_chg_intf_usb_mod_notifier_call(struct notifier_block *nb,
 					chip->norchg_reconnect_count = 0;
 					op_dev->icon_debounce = false;
 					pr_info("sid_backup clean\n");
-					op_dev->sid_backup = 0;
+					oplus_chg_clear_usb_type(op_dev, chip);
 					oplus_warp_reset_fastchg_after_usbout();
 				}
 				atomic_set(&op_dev->usb_online, 0);
@@ -1131,7 +1140,7 @@ static int oplus_chg_intf_usb_mod_notifier_call(struct notifier_block *nb,
 					chip->reconnect_count = 0;
 					chip->norchg_reconnect_count = 0;
 					op_dev->icon_debounce = false;
-					op_dev->sid_backup = 0;
+					oplus_chg_clear_usb_type(op_dev, chip);
 				}
 				atomic_set(&op_dev->usb_present, 0);
 				chip->charger_exist_delay = false;
@@ -1544,7 +1553,15 @@ static int oplus_chg_intf_batt_get_prop(struct oplus_chg_mod *ocm,
 			pval->intval = oplus_chg_get_soc();
 		break;
 	case OPLUS_CHG_PROP_CHARGE_TYPE:
-		pval->intval = OPLUS_CHG_CHARGE_TYPE_UNKNOWN;
+		if (oplus_warp_get_fastchg_started() && oplus_warp_get_fastchg_ing()) {
+			pval->intval = OPLUS_CHG_CHARGE_TYPE_FAST;
+		} else if (chip->prop_status != POWER_SUPPLY_STATUS_CHARGING) {
+			pval->intval = OPLUS_CHG_CHARGE_TYPE_NONE;
+		} else if (!chip->chg_ops || !chip->chg_ops->get_charger_property ||
+			   chip->chg_ops->get_charger_property(prop, &pval->intval) ||
+			   (unsigned int)pval->intval > OPLUS_CHG_CHARGE_TYPE_CUSTOM) {
+			pval->intval = OPLUS_CHG_CHARGE_TYPE_UNKNOWN;
+		}
 		break;
 	case OPLUS_CHG_PROP_CELL_NUM:
 		pval->intval = chip->vbatt_num;
@@ -1622,7 +1639,11 @@ static int oplus_chg_intf_batt_get_prop(struct oplus_chg_mod *ocm,
 			pval->intval = (chip->batt_rm / rc) * 3600 * -1;
 		break;
 	case OPLUS_CHG_PROP_POWER_NOW:
-		pval->intval = 5000;
+		/* Series pack voltage in mV times signed gauge current in mA. */
+		pval->intval = chip->vbatt_num == 2 ?
+			       chip->batt_volt_max + chip->batt_volt_min : chip->batt_volt;
+		if (check_mul_overflow(pval->intval, -chip->icharging, &pval->intval))
+			return -ERANGE;
 		break;
 	case OPLUS_CHG_PROP_POWER_AVG:
 		pval->intval = 5000;

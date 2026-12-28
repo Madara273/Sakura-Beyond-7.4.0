@@ -1326,14 +1326,37 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 }
 
 
+/*
+ * SM8350 firmware uses the original USB IDs (0..9) and Qualcomm HVDCP
+ * extensions. The Linux USB type enum has since gained new PD modes.
+ */
+static enum oplus_chg_usb_type sm8350_usb_type(u32 type)
+{
+	switch (type) {
+	case OPLUS_CHG_USB_TYPE_UNKNOWN ... OPLUS_CHG_USB_TYPE_APPLE_BRICK_ID:
+		return type;
+	case 0x80: /* HVDCP */
+		return OPLUS_CHG_USB_TYPE_QC2;
+	case 0x81: /* HVDCP 3 */
+	case 0x82: /* HVDCP 3.5 */
+		return OPLUS_CHG_USB_TYPE_QC3;
+	default:
+		return OPLUS_CHG_USB_TYPE_UNKNOWN;
+	}
+}
+
 static void battery_chg_update_usb_type_work(struct work_struct *work)
 {
 	struct battery_chg_dev *bcdev = container_of(work,
 					struct battery_chg_dev, usb_type_work);
-	struct oplus_chg_chip *chip = g_oplus_chip;
-
 	struct ocm_state *pst = &bcdev->ocm_list[OCM_TYPE_USB];
+	struct oplus_chg_chip *chip = g_oplus_chip;
+	enum oplus_chg_usb_type type;
+	enum power_supply_type supply;
 	int rc;
+
+	if (!chip)
+		return;
 
 	rc = read_property_id(bcdev, pst, USB_ADAP_TYPE);
 	if (rc < 0) {
@@ -1341,38 +1364,45 @@ static void battery_chg_update_usb_type_work(struct work_struct *work)
 		return;
 	}
 
-	pr_debug("usb_adap_type: %u\n", pst->prop[USB_ADAP_TYPE]);
+	type = sm8350_usb_type(READ_ONCE(pst->prop[USB_ADAP_TYPE]));
+	if (!READ_ONCE(usb_present) && !READ_ONCE(usb_online) &&
+	    !oplus_chg_is_usb_online(bcdev))
+		type = OPLUS_CHG_USB_TYPE_UNKNOWN;
 
-	switch (pst->prop[USB_ADAP_TYPE]) {
-	case POWER_SUPPLY_USB_TYPE_SDP:
-		oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB);
+	switch (type) {
+	case OPLUS_CHG_USB_TYPE_SDP:
+		supply = POWER_SUPPLY_TYPE_USB;
 		break;
-	case POWER_SUPPLY_USB_TYPE_DCP:
-	case POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID:
-		oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB_DCP);
+	case OPLUS_CHG_USB_TYPE_DCP:
+	case OPLUS_CHG_USB_TYPE_APPLE_BRICK_ID:
+	case OPLUS_CHG_USB_TYPE_QC2:
+	case OPLUS_CHG_USB_TYPE_QC3:
+		supply = POWER_SUPPLY_TYPE_USB_DCP;
 		break;
-	case POWER_SUPPLY_USB_TYPE_CDP:
-		oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB_CDP);
+	case OPLUS_CHG_USB_TYPE_CDP:
+		supply = POWER_SUPPLY_TYPE_USB_CDP;
 		break;
-	case POWER_SUPPLY_USB_TYPE_ACA:
-		oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB_ACA);
+	case OPLUS_CHG_USB_TYPE_ACA:
+		supply = POWER_SUPPLY_TYPE_USB_ACA;
 		break;
-	case POWER_SUPPLY_USB_TYPE_C:
-		oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB_TYPE_C);
+	case OPLUS_CHG_USB_TYPE_C:
+		supply = POWER_SUPPLY_TYPE_USB_TYPE_C;
 		break;
-	case POWER_SUPPLY_USB_TYPE_PD:
-	case POWER_SUPPLY_USB_TYPE_PD_DRP:
-	case POWER_SUPPLY_USB_TYPE_PD_PPS:
-		if (chip && chip->usb_enum_status)
-			oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB);
-		else
-			oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_USB_PD);
+	case OPLUS_CHG_USB_TYPE_PD:
+	case OPLUS_CHG_USB_TYPE_PD_DRP:
+	case OPLUS_CHG_USB_TYPE_PD_PPS:
+		supply = chip->usb_enum_status ? POWER_SUPPLY_TYPE_USB :
+			 POWER_SUPPLY_TYPE_USB_PD;
 		break;
 	default:
-		if (!oplus_chg_is_usb_online(bcdev))
-			oplus_chg_gki_set_usb_type(POWER_SUPPLY_TYPE_UNKNOWN);
+		supply = POWER_SUPPLY_TYPE_UNKNOWN;
 		break;
 	}
+
+	WRITE_ONCE(chip->oplus_usb_type, type);
+	oplus_chg_gki_set_usb_type(supply);
+	if (is_usb_ocm_available(bcdev))
+		oplus_chg_mod_changed(pst->ocm);
 }
 
 static void handle_notification(struct battery_chg_dev *bcdev, void *data,
@@ -1418,6 +1448,7 @@ static void handle_notification(struct battery_chg_dev *bcdev, void *data,
 			smbchg_charging_disable();
 #endif
 		usb_online = true;
+		schedule_work(&bcdev->usb_type_work);
 		oplus_chg_wake_update_work();
 		break;
 	case BC_USB_STATUS_OFFLINE:
@@ -1464,6 +1495,7 @@ static void handle_notification(struct battery_chg_dev *bcdev, void *data,
 		oplus_chg_wake_update_work();
 		break;
 	case BC_USB_STATUS_APSD_DONE:
+		schedule_work(&bcdev->usb_type_work);
 		pst = &bcdev->ocm_list[OCM_TYPE_USB];
 		if (is_usb_ocm_available(bcdev))
 			oplus_chg_global_event(pst->ocm, OPLUS_CHG_EVENT_APSD_DONE);
@@ -2388,34 +2420,45 @@ static int oplus_chg_get_charge_counter(void)
        return prop_id;
 }
 
-static int smbchg_usb_get_input_current_limit(int *curr_ua)
+static int smbchg_get_charger_property(enum oplus_chg_mod_property prop, int *value)
 {
-	int rc = 0;
-	int prop_id = 0;
-	struct battery_chg_dev *bcdev = NULL;
-	struct ocm_state *pst = NULL;
 	struct oplus_chg_chip *chip = g_oplus_chip;
+	struct battery_chg_dev *bcdev;
+	struct ocm_state *pst;
+	int id, rc;
 
-	if(!probe_done) {
-		*curr_ua = 0;
-		return 0;
-	}
-
-	if (!chip) {
-		chg_err("chip is NULL!\n");
+	if (!probe_done || !chip)
 		return -ENODEV;
-	}
+
 	bcdev = chip->pmic_spmi.bcdev_chip;
+	if (!bcdev || atomic_read(&bcdev->state) == PMIC_GLINK_STATE_DOWN)
+		return -ENOTCONN;
+
 	pst = &bcdev->ocm_list[OCM_TYPE_USB];
+	switch (prop) {
+	case OPLUS_CHG_PROP_VOLTAGE_MAX:
+		id = USB_VOLT_MAX;
+		break;
+	case OPLUS_CHG_PROP_CURRENT_MAX:
+		id = USB_CURR_MAX;
+		break;
+	case OPLUS_CHG_PROP_INPUT_CURRENT_LIMIT:
+		id = USB_INPUT_CURR_LIMIT;
+		break;
+	case OPLUS_CHG_PROP_CHARGE_TYPE:
+		pst = &bcdev->ocm_list[OCM_TYPE_BATTERY];
+		id = BATT_CHG_TYPE;
+		break;
+	default:
+		return -EINVAL;
+	}
 
-	prop_id = USB_INPUT_CURR_LIMIT;
-	rc = read_property_id(bcdev, pst, prop_id);
+	rc = read_property_id(bcdev, pst, id);
 	if (rc)
-		chg_err("can't read input current limit, rc=%d\n", rc);
-	else
-		*curr_ua = pst->prop[prop_id];
+		return rc;
 
-	return rc;
+	*value = READ_ONCE(pst->prop[id]);
+	return *value < 0 ? -ENODATA : 0;
 }
 
 static int smbchg_debug_disable_chg(bool disable)
@@ -2632,7 +2675,7 @@ static int opchg_get_charger_type(void)
 		chg_err("read usb charger_type fail, rc=%d\n", rc);
 		return charger_type;
 	}
-	chip->oplus_usb_type = pst->prop[prop_id];
+	WRITE_ONCE(chip->oplus_usb_type, sm8350_usb_type(pst->prop[prop_id]));
 	switch (pst->prop[prop_id]) {
 		case POWER_SUPPLY_USB_TYPE_UNKNOWN:
 			charger_type = POWER_SUPPLY_TYPE_UNKNOWN;
@@ -2672,7 +2715,7 @@ static int qpnp_get_prop_charger_voltage_now(void)
 	bcdev = chip->pmic_spmi.bcdev_chip;
 	pst = &bcdev->ocm_list[OCM_TYPE_USB];
 
-	prop_id = WLS_VOLT_NOW;
+	prop_id = USB_VOLT_NOW;
 	rc = read_property_id(bcdev, pst, prop_id);
 	if (rc < 0) {
 		chg_err("read usb vbus_volt fail, rc=%d\n", rc);
@@ -2974,7 +3017,8 @@ static int oplus_chg_get_charger_subtype(void)
 				break;
 			case CHARGER_SUBTYPE_QC:
 				charg_subtype = CHARGER_SUBTYPE_QC;
-				chip->oplus_usb_type = OPLUS_CHG_USB_TYPE_QC2;
+				if (READ_ONCE(chip->oplus_usb_type) == OPLUS_CHG_USB_TYPE_DCP)
+					WRITE_ONCE(chip->oplus_usb_type, OPLUS_CHG_USB_TYPE_QC2);
 				break;
 			default:
 				charg_subtype = CHARGER_SUBTYPE_DEFAULT;
@@ -3457,7 +3501,7 @@ struct oplus_chg_operations  battery_chg_ops = {
 	.set_wls_boost_en = smbchg_set_wls_boost_en,
 	.set_aicl_point = smbchg_set_aicl_point,
 	.input_current_write = oplus_chg_set_input_current,
-	.get_input_current_max = smbchg_usb_get_input_current_limit,
+	.get_charger_property = smbchg_get_charger_property,
 	.debug_disable_chg = smbchg_debug_disable_chg,
 	.float_voltage_write = smbchg_float_voltage_set,
 	.term_current_set = smbchg_term_current_set,
