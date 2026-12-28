@@ -3,6 +3,7 @@
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/firmware/qcom/qcom_pas.h>
 #include "hfi_common.h"
 
 #define FIRMWARE_SIZE			0X00A00000
@@ -1041,7 +1042,7 @@ err_create_pkt:
 
 static int __tzbsp_set_video_state(enum tzbsp_video_state state, u32 sid)
 {
-	int tzbsp_rsp = qcom_scm_set_remote_state(state, 0);
+	int tzbsp_rsp = qcom_pas_set_remote_state(state, 0);
 
 	s_vpr_l(sid, "Set state %d, resp %d\n", state, tzbsp_rsp);
 	if (tzbsp_rsp) {
