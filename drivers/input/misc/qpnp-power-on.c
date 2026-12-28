@@ -19,9 +19,11 @@
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/power_supply.h>
+#include <linux/reboot.h>
 #include <linux/regmap.h>
 #include <linux/slab.h>
 #include <linux/spmi.h>
+#include <linux/string.h>
 #include <linux/input/qpnp-power-on.h>
 #include <linux/regulator/driver.h>
 #include <linux/regulator/machine.h>
@@ -216,6 +218,7 @@ struct qpnp_pon {
 	struct list_head	list;
 	struct mutex		restore_lock;
 	struct delayed_work	bark_work;
+	struct notifier_block	reboot_notifier;
 	struct dentry		*debugfs;
 	u16			base;
 	u16			pbs_base;
@@ -565,7 +568,7 @@ static DEVICE_ATTR_RW(debounce_us);
 static int qpnp_pon_reset_config(struct qpnp_pon *pon,
 				 enum pon_power_off_type type)
 {
-	int rc;
+	int enable_rc, rc;
 	bool disable = false;
 	u16 rst_en_reg;
 
@@ -617,17 +620,41 @@ static int qpnp_pon_reset_config(struct qpnp_pon *pon,
 
 	rc = qpnp_pon_masked_write(pon, QPNP_PON_PS_HOLD_RST_CTL(pon),
 				   QPNP_PON_POWER_OFF_MASK, type);
+	enable_rc = qpnp_pon_masked_write(pon, rst_en_reg, QPNP_PON_RESET_EN,
+					 QPNP_PON_RESET_EN);
 	if (rc)
 		return rc;
-
-	rc = qpnp_pon_masked_write(pon, rst_en_reg, QPNP_PON_RESET_EN,
-				   QPNP_PON_RESET_EN);
-	if (rc)
-		return rc;
+	if (enable_rc)
+		return enable_rc;
 
 	dev_dbg(pon->dev, "ps_hold power off type = 0x%02X\n", type);
 
 	return 0;
+}
+
+static int qpnp_pon_gen3_reboot(struct notifier_block *nb, unsigned long action,
+			       void *data)
+{
+	struct qpnp_pon *pon = container_of(nb, struct qpnp_pon, reboot_notifier);
+	const char *command = data;
+	int ret;
+
+	if (action != SYS_RESTART ||
+	    (command && (!strcmp(command, "edl") || !strcmp(command, "qcom_dload"))))
+		return NOTIFY_DONE;
+
+	/* Reset the PMIC so USB Type-C can detect devices after a reboot. */
+	ret = qpnp_pon_reset_config(pon, PON_POWER_OFF_HARD_RESET);
+	if (ret) {
+		dev_err(pon->dev, "failed to configure hard reset: %d\n", ret);
+		return NOTIFY_DONE;
+	}
+
+	/* PSCI must avoid the warm System Reset2 path as well. */
+	reboot_mode = REBOOT_COLD;
+	dev_info(pon->dev, "restart with a hard reset\n");
+
+	return NOTIFY_DONE;
 }
 
 static int qpnp_resin_pon_reset_config(struct qpnp_pon *pon,
@@ -2489,6 +2516,17 @@ static int qpnp_pon_probe(struct platform_device *pdev)
 	rc = qpnp_pon_config_init(pon, pdev);
 	if (rc)
 		return rc;
+
+	if (sys_reset && pon->subtype == PON_GEN3_PBS &&
+	    !pon->ps_hold_hard_reset_disable &&
+	    (pon->hard_reset_poff_type == -EINVAL ||
+	     pon->hard_reset_poff_type == PON_POWER_OFF_HARD_RESET)) {
+		pon->reboot_notifier.notifier_call = qpnp_pon_gen3_reboot;
+		rc = devm_register_reboot_notifier(dev, &pon->reboot_notifier);
+		if (rc)
+			return dev_err_probe(dev, rc,
+					     "failed to register reboot notifier\n");
+	}
 
 	rc = device_create_file(dev, &dev_attr_debounce_us);
 	if (rc) {
