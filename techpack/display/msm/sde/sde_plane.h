@@ -319,6 +319,13 @@ void sde_plane_secure_ctrl_xin_client(struct drm_plane *plane,
  */
 u32 sde_plane_get_ubwc_error(struct drm_plane *plane);
 
+/**
+ * sde_plane_reset - replace the state of the plane by a default one, unless its
+ *	crtc has stayed active during suspend
+ * @plane: Pointer to DRM plane object
+ */
+void sde_plane_reset(struct drm_plane *plane);
+
 /*
  * sde_plane_clear_ubwc_error - clears the ubwc error code
  * @plane: Pointer to DRM plane object

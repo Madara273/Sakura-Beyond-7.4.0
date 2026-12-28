@@ -44,7 +44,6 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_plane_helper.h>
-#include <drm/drm_fb_helper.h>
 #include <drm/msm_drm.h>
 #include <drm/sde_drm.h>
 #include <drm/drm_gem.h>
@@ -1002,11 +1001,21 @@ static inline void msm_drm_bridge_init(struct drm_bridge *bridge,
 static inline void msm_drm_panel_init(struct drm_panel *panel,
 		struct device *dev, int connector_type)
 {
+	static const struct drm_bridge_funcs bridge_funcs = { };
+
 	INIT_LIST_HEAD(&panel->list);
 	INIT_LIST_HEAD(&panel->followers);
 	BLOCKING_INIT_NOTIFIER_HEAD(&panel->nh);
 	mutex_init(&panel->follower_lock);
-	kref_init(&panel->refcount);
+	/*
+	 * drm_panel_add() registers the bridge of the panel and counts the
+	 * references there. The driver never drops its own reference, so the
+	 * panel, which is a part of a bigger object, is never freed by DRM.
+	 */
+	INIT_LIST_HEAD(&panel->bridge.list);
+	kref_init(&panel->bridge.refcount);
+	panel->bridge.container = panel;
+	panel->bridge.funcs = &bridge_funcs;
 	panel->dev = dev;
 	panel->connector_type = connector_type;
 }

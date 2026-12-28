@@ -21,6 +21,7 @@
 
 #include <linux/clk.h>
 #include <linux/regulator/consumer.h>
+#include <drm/drm_client.h>
 
 #include "msm_drv.h"
 
