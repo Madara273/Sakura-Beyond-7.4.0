@@ -967,6 +967,8 @@ ifdef CONFIG_CC_IS_GCC
 # -fno-allow-store-data-races.
 KBUILD_CFLAGS	+= $(call cc-option,--param=allow-store-data-races=0)
 KBUILD_CFLAGS	+= $(call cc-option,-fno-allow-store-data-races)
+# gcc-17 prints a single number by functions of libgcc, which the kernel lacks
+KBUILD_CFLAGS	+= $(call cc-option,--param=sprintf-fold-ltoa=0)
 endif
 
 ifdef CONFIG_READABLE_ASM
