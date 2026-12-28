@@ -14,6 +14,7 @@
 #include <sound/soc.h>
 
 #include "msm-compress-q6-v2.h"
+#include "platform_init.h"
 
 /* Conventional and unconventional sample rate supported */
 static unsigned int supported_sample_rates[] = {

@@ -21,6 +21,7 @@
 #include <linux/ion.h>
 #include <ipc/apr.h>
 #include <dsp/msm_audio_ion.h>
+#include "q6_init.h"
 
 #define MSM_AUDIO_ION_PROBED (1 << 0)
 

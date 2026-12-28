@@ -711,4 +711,24 @@ void afe_tdm_paired_rx_cfg_val(int intf_idx, int afe_port_id,
 	struct afe_param_id_tdm_lane_cfg tdm_lane);
 int afe_paired_rx_tdm_port_ops(int intf_idx, bool enable, atomic_t *dai_group_ref);
 
+#ifdef OPLUS_FEATURE_EAR_PROTECTION
+typedef struct {
+	unsigned int val_l;
+	unsigned int val_r;
+	unsigned int sample_rate;
+	unsigned int channels;
+} peak_val;
+
+int afe_ear_protection_get_peak_val(int port_id, peak_val *val);
+int afe_ear_protection_ctrl_set(int port_id, unsigned int val);
+#endif /* OPLUS_FEATURE_EAR_PROTECTION */
+
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+int send_tfa_cal_apr(void *buf, int cmd_size, bool bRead);
+int send_tfa_cal_in_band(void *buf, int cmd_size);
+void send_tfa_cal_unmap_memory(void);
+int send_tfa_cal_set_bypass(void *buf, int cmd_size);
+int send_tfa_cal_set_tx_enable(void *buf, int cmd_size);
+#endif /* OPLUS_FEATURE_TFA98XX_VI_FEEDBACK */
+
 #endif /* __Q6AFE_V2_H__ */
