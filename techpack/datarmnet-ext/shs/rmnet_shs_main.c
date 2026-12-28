@@ -135,7 +135,7 @@ sk_buff*DATARMNET6643e66666,*tmp;u16 gso_size=shinfo->gso_size;u16 gso_segs=
 shinfo->gso_segs;unsigned int gso_type=shinfo->gso_type;if(DATARMNETf8272cfb41>=
 gso_segs){return NULL;}shinfo->gso_segs=DIV_ROUND_UP(gso_segs,
 DATARMNETf8272cfb41);shinfo->gso_size=gso_size*DATARMNETf8272cfb41;
-DATARMNET6643e66666=__skb_gso_segment(skb,NETIF_F_SG,false);if(unlikely(
+DATARMNET6643e66666=__skb_gso_segment(skb,NETIF_F_SG,false,0);if(unlikely(
 IS_ERR_OR_NULL(DATARMNET6643e66666))){shinfo->gso_size=gso_size;shinfo->gso_segs
 =gso_segs;return NULL;}if(DATARMNETf8272cfb41<=(0xd26+209-0xdf6))return 
 DATARMNET6643e66666;for(tmp=DATARMNET6643e66666;tmp;tmp=tmp->next){struct 
