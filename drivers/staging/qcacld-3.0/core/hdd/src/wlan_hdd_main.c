@@ -22024,7 +22024,7 @@ static void hdd_inform_wifi_on(void)
 
 static int hdd_validate_wlan_string(const char __user *user_buf, size_t count)
 {
-	char buf[15];
+	char buf[15] = {};
 	char *command;
 	int i;
 	static const char * const wlan_str[] = {
