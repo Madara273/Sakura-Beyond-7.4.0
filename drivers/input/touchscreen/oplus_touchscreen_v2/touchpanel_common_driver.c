@@ -143,7 +143,7 @@ extern void primary_display_esd_check_enable(int enable);
 void display_esd_check_enable_bytouchpanel(bool enable);
 
 /*******Part3:Function  Area********************************/
-bool inline is_ftm_boot_mode(struct touchpanel_data *ts)
+inline bool is_ftm_boot_mode(struct touchpanel_data *ts)
 {
 #ifndef CONFIG_REMOVE_OPLUS_FUNCTION
 #ifdef CONFIG_TOUCHPANEL_MTK_PLATFORM
