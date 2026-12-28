@@ -140,8 +140,11 @@ static int fuse_backing_open_file(struct fuse_conn *fc, struct fuse_backing *fb,
 
 	switch (inode->i_mode & S_IFMT) {
 	case S_IFREG:
-		/* TODO: relax CAP_SYS_ADMIN once backing files are visible to lsof */
-		if (!fc->passthrough || !capable(CAP_SYS_ADMIN))
+		/*
+		 * Android restricts the access to /dev/fuse already, and the
+		 * daemon of the shared storage shall not get CAP_SYS_ADMIN.
+		 */
+		if (!fc->passthrough)
 			return -EPERM;
 
 		if (inode->i_sb->s_stack_depth >= fc->max_stack_depth)
