@@ -2982,7 +2982,7 @@ typedef struct {
 
 
 /*proc/touchpanel/debug_info*/
-static int init_debug_info_proc(struct touchpanel_data *ts)
+static noinline_for_stack int init_debug_info_proc(struct touchpanel_data *ts)
 {
 	int ret = 0;
 	int i = 0;
