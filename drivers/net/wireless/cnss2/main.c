@@ -3451,7 +3451,8 @@ void cnss_recovery_handler(struct cnss_plat_data *plat_priv)
 
 	if (subsys_info->subsys_device) {
 		set_bit(CNSS_DRIVER_RECOVERY, &plat_priv->driver_state);
-		subsys_set_crash_status(subsys_info->subsys_device, true);
+		subsys_set_crash_status(subsys_info->subsys_device,
+					CRASH_STATUS_ERR_FATAL);
 		subsystem_restart_dev(subsys_info->subsys_device);
 	}
 }

@@ -355,7 +355,7 @@ static inline void qdf_trace_msg(QDF_MODULE_ID module, QDF_TRACE_LEVEL level,
 {
 }
 
-#define QDF_ASSERT(_condition)
+#define QDF_ASSERT(_condition) do { } while (0)
 
 #endif
 
