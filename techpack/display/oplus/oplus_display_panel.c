@@ -23,6 +23,12 @@
 #include "oplus_aod.h"
 #include "oplus_adfr.h"
 
+static dev_t dev_num;
+static struct class *panel_class;
+static struct device *panel_dev;
+static int panel_ref;
+static struct cdev panel_cdev;
+
 struct oplus_apollo_backlight_list *p_apollo_backlight = NULL;
 static int oplus_display_set_apollo_backlight_value(void *data);
 
