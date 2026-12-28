@@ -20,6 +20,7 @@
 #include <linux/workqueue.h>
 #include <linux/platform_device.h>
 #include <linux/soc/qcom/llcc-qcom.h>
+#include <linux/firmware/qcom/qcom_pas.h>
 #include <linux/qcom_scm.h>
 #include <linux/soc/qcom/smem.h>
 #include <linux/dma-mapping.h>
@@ -1152,11 +1153,11 @@ static int __tzbsp_set_cvp_state(enum tzbsp_subsys_state state)
 {
 	int rc = 0;
 
-	rc = qcom_scm_set_remote_state(state, TZBSP_CVP_PAS_ID);
+	rc = qcom_pas_set_remote_state(state, TZBSP_CVP_PAS_ID);
 	dprintk(CVP_CORE, "Set state %d, resp %d\n", state, rc);
 
 	if (rc) {
-		dprintk(CVP_ERR, "Failed qcom_scm_set_remote_state %d\n", rc);
+		dprintk(CVP_ERR, "Failed qcom_pas_set_remote_state %d\n", rc);
 		return rc;
 	}
 

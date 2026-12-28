@@ -22,6 +22,7 @@
 #include <linux/interconnect.h>
 #include <dt-bindings/interconnect/qcom,lahaina.h>
 #include <linux/dma-mapping.h>
+#include <linux/firmware/qcom/qcom_pas.h>
 #include <linux/qcom_scm.h>
 
 #include <soc/qcom/subsystem_restart.h>
@@ -607,7 +608,7 @@ static int pil_init_image_trusted(struct pil_desc *pil,
 	if (ret)
 		return ret;
 
-	scm_ret = qcom_scm_pas_init_image(d->pas_id, metadata, size, NULL);
+	scm_ret = qcom_pas_init_image(d->pas_id, metadata, size, NULL);
 
 	scm_pas_disable_bw();
 	return scm_ret;
@@ -623,7 +624,7 @@ static int pil_mem_setup_trusted(struct pil_desc *pil, phys_addr_t addr,
 		return 0;
 
 	size += pil->extra_size;
-	scm_ret = qcom_scm_pas_mem_setup(d->pas_id, addr, size);
+	scm_ret = qcom_pas_mem_setup(d->pas_id, addr, size);
 
 	return scm_ret;
 }
@@ -650,7 +651,7 @@ static int pil_auth_and_reset(struct pil_desc *pil)
 	if (rc)
 		goto err_clks;
 
-	scm_ret = qcom_scm_pas_auth_and_reset(d->pas_id);
+	scm_ret = qcom_pas_auth_and_reset(d->pas_id);
 
 	pfn_start = pil->priv->region_start >> PAGE_SHIFT;
 	if (pfn_valid(pfn_start) && !scm_ret) {
@@ -697,7 +698,7 @@ static int pil_shutdown_trusted(struct pil_desc *pil)
 	if (rc)
 		goto err_clks;
 
-	scm_ret = qcom_scm_pas_shutdown(d->pas_id);
+	scm_ret = qcom_pas_shutdown(d->pas_id);
 
 	pfn_start = pil->priv->region_start >> PAGE_SHIFT;
 	if (pfn_valid(pfn_start) && !scm_ret) {
@@ -737,7 +738,7 @@ static int pil_deinit_image_trusted(struct pil_desc *pil)
 	if (d->subsys_desc.no_auth)
 		return 0;
 
-	scm_ret = qcom_scm_pas_shutdown(d->pas_id);
+	scm_ret = qcom_pas_shutdown(d->pas_id);
 	pfn_start = pil->priv->region_start >> PAGE_SHIFT;
 	if (pfn_valid(pfn_start) && !scm_ret) {
 		pfn_end = (PAGE_ALIGN(pil->priv->region_start +
