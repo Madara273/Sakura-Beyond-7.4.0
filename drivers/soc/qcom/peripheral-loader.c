@@ -774,11 +774,27 @@ static int pil_alloc_region(struct pil_priv *priv, phys_addr_t min_addr,
 		goto err;
 	}
 
+	if (size > resource_size(&res)) {
+		pil_err(priv->desc, "Image of size %#zx exceeds %pr\n",
+			size, &res);
+		ret = -EINVAL;
+		goto err;
+	}
+
 	priv->is_region_allocated = true;
 	priv->region_start = res.start;
 	priv->region_end = priv->region_start + size;
 	priv->base_addr = min_addr;
-	priv->region_size = aligned_size;
+
+	/*
+	 * ELF alignment can exceed the fixed DT reservation, as for a660_zap.
+	 * Keep the secure page markers inside the reserved memory on both
+	 * authentication and shutdown.
+	 */
+	priv->region_size = min(aligned_size, resource_size(&res));
+	if (priv->region_size < aligned_size)
+		pil_info(priv->desc, "Limiting secure page markers from %zu to %zu bytes\n",
+			 aligned_size, priv->region_size);
 
 	return 0;
 
