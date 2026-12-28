@@ -199,6 +199,8 @@
 	};
 
 	cam_cci0: qcom,cci0 {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		cell-index = <0>;
 		compatible = "qcom,cci", "simple-bus";
 		reg = <0xac4f000 0x1000>;
@@ -292,6 +294,8 @@
 	};
 
 	cam_cci1: qcom,cci1 {
+		#address-cells = <1>;
+		#size-cells = <0>;
 		cell-index = <1>;
 		compatible = "qcom,cci", "simple-bus";
 		reg = <0xac50000 0x1000>;
