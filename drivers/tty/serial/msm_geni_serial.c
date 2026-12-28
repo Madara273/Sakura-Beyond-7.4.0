@@ -2244,8 +2244,8 @@ static void msm_geni_serial_handle_isr(struct uart_port *uport,
 				"%s: sirq:0x%x mirq:0x%x dma_txirq:0x%x dma_rxirq:0x%x is_irq_masked:%d\n",
 				__func__, s_irq_status, m_irq_status,
 				dma_tx_status, dma_rx_status, is_irq_masked);
-			m_cmd_done = handle_tx_dma_xfer(m_irq_status, uport);
-			s_cmd_done = handle_rx_dma_xfer(s_irq_status, uport);
+		m_cmd_done = handle_tx_dma_xfer(m_irq_status, uport);
+		s_cmd_done = handle_rx_dma_xfer(s_irq_status, uport);
 		}
 
 exit_geni_serial_isr:
