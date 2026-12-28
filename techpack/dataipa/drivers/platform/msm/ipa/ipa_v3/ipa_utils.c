@@ -5866,7 +5866,7 @@ int ipa3_cfg_ep_ctrl(u32 clnt_hdl, const struct ipa_ep_cfg_ctrl *ep_ctrl)
 	return 0;
 }
 
-const static char *ipa3_get_mode_type_str(enum ipa_mode_type mode)
+static const char *ipa3_get_mode_type_str(enum ipa_mode_type mode)
 {
 	switch (mode) {
 	case (IPA_BASIC):
@@ -5959,7 +5959,7 @@ int ipa3_cfg_ep_mode(u32 clnt_hdl, const struct ipa_ep_cfg_mode *ep_mode)
 	return 0;
 }
 
-const static char *ipa3_get_aggr_enable_str(enum ipa_aggr_en_type aggr_en)
+static const char *ipa3_get_aggr_enable_str(enum ipa_aggr_en_type aggr_en)
 {
 	switch (aggr_en) {
 	case (IPA_BYPASS_AGGR):
@@ -5973,7 +5973,7 @@ const static char *ipa3_get_aggr_enable_str(enum ipa_aggr_en_type aggr_en)
 	return "undefined";
 }
 
-const static char *ipa3_get_aggr_type_str(enum ipa_aggr_type aggr_type)
+static const char *ipa3_get_aggr_type_str(enum ipa_aggr_type aggr_type)
 {
 	switch (aggr_type) {
 	case (IPA_MBIM_16):
