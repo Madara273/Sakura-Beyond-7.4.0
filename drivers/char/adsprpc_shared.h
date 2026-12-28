@@ -137,11 +137,14 @@ do {\
 
 #define K_COPY_TO_USER_WITHOUT_ERR(kernel, dst, src, size) \
 	do {\
-		if (!(kernel))\
-			(void)copy_to_user((void __user *)(dst),\
-			(src), (size));\
-		else\
+		if (!(kernel)) {\
+			if (copy_to_user((void __user *)(dst),\
+					(src), (size)))\
+				pr_debug("adsprpc: %s: performance data not copied\n",\
+					__func__);\
+		} else {\
 			memmove((dst), (src), (size));\
+		}\
 	} while (0)
 
 #define ADSPRPC_ERR(fmt, args...)\

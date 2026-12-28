@@ -24,7 +24,7 @@
 #define DEFAULT_UNISO_TIMEOUT_MS 8000
 #define NUM_RESERVED_CPUS 2
 
-const static struct {
+static const struct {
 	enum hh_vm_names val;
 	const char *str;
 } conversion[] = {
