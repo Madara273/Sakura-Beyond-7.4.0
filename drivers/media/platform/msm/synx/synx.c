@@ -72,7 +72,7 @@ static bool synx_fence_enable_signaling(struct dma_fence *fence)
 	return true;
 }
 
-const static char *synx_fence_driver_name(struct dma_fence *fence)
+static const char *synx_fence_driver_name(struct dma_fence *fence)
 {
 	return "Global Synx driver";
 }
