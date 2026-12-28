@@ -11,6 +11,7 @@
 #include <linux/platform_device.h>
 #include <linux/slab.h>
 #include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include "cam_debug_util.h"
 #include "cam_res_mgr_api.h"
 #include "cam_res_mgr_private.h"
@@ -679,19 +680,19 @@ int cam_res_mgr_gpio_set_value(unsigned int gpio, int value)
 	 * gpio_res_list, otherwise, need add ref count support
 	 **/
 	if (!found) {
-		gpio_set_value_cansleep(gpio, value);
+		gpiod_set_raw_value_cansleep(gpio_to_desc(gpio), value);
 	} else {
 		if (value) {
 			gpio_res->power_on_count++;
 			if (gpio_res->power_on_count < 2) {
-				gpio_set_value_cansleep(gpio, value);
+				gpiod_set_raw_value_cansleep(gpio_to_desc(gpio), value);
 				CAM_DBG(CAM_RES,
 					"Shared GPIO(%d) : HIGH", gpio);
 			}
 		} else {
 			gpio_res->power_on_count--;
 			if (gpio_res->power_on_count < 1) {
-				gpio_set_value_cansleep(gpio, value);
+				gpiod_set_raw_value_cansleep(gpio_to_desc(gpio), value);
 				CAM_DBG(CAM_RES,
 					"Shared GPIO(%d) : LOW", gpio);
 			}

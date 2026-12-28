@@ -16,6 +16,7 @@
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
 #include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/firmware.h>
@@ -4457,9 +4458,9 @@ static irqreturn_t tfa98xx_irq(int irq, void *data)
 static int tfa98xx_ext_reset(struct tfa98xx *tfa98xx)
 {
 	if (tfa98xx && gpio_is_valid(tfa98xx->reset_gpio)) {
-		gpio_set_value_cansleep(tfa98xx->reset_gpio, 1);
+		gpiod_set_raw_value_cansleep(gpio_to_desc(tfa98xx->reset_gpio), 1);
 		mdelay(5);
-		gpio_set_value_cansleep(tfa98xx->reset_gpio, 0);
+		gpiod_set_raw_value_cansleep(gpio_to_desc(tfa98xx->reset_gpio), 0);
 		mdelay(5);
 	}
 	return 0;
