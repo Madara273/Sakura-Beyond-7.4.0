@@ -172,8 +172,7 @@ static enum Tfa98xx_Error tfa9874_calibrate(struct tfa98xx *tfa98xx, int *speake
 #endif /* OPLUS_ARCH_EXTENDS */
 
 #ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
-extern int send_tfa_cal_apr(void *buf, int cmd_size, bool bRead);
-extern int send_tfa_cal_in_band(void *buf, int cmd_size);
+#include <dsp/q6afe-v2.h>
 #else /*OPLUS_FEATURE_TFA98XX_VI_FEEDBACK*/
 #define send_tfa_cal_apr(buf, cmd_size, bRead) (0)
 #define send_tfa_cal_in_band(buf, cmd_size) (0)
@@ -4079,7 +4078,7 @@ static int tfa98xx_hw_params(struct snd_pcm_substream *substream,
 
 static uint8_t bytes[3*3+1] = {0};
 
-enum Tfa98xx_Error tfa98xx_adsp_send_calib_values(void)
+static enum Tfa98xx_Error tfa98xx_adsp_send_calib_values(void)
 {
 	struct tfa98xx *tfa98xx;
 	int ret = 0;

@@ -74,6 +74,7 @@
 #include "msm-qti-pp-config.h"
 #include "msm-dolby-dap-config.h"
 #include "msm-ds2-dap-config.h"
+#include "platform_init.h"
 
 #define DRV_NAME "msm-pcm-routing-v2"
 
@@ -3299,7 +3300,7 @@ static int msm_routing_put_voice_stub_mixer(struct snd_kcontrol *kcontrol,
  * Return the mapping between port ID and backend ID to enable the AFE callback
  * to determine the acdb_dev_id from the port id
  */
-int msm_pcm_get_be_id_from_port_id(int port_id)
+static int msm_pcm_get_be_id_from_port_id(int port_id)
 {
 	int i;
 	int be_id = -EINVAL;
@@ -32490,45 +32491,6 @@ static const struct snd_kcontrol_new use_ffecns_freeze_event_controls[] = {
 	msm_routing_put_ffecns_freeze_event_control),
 };
 
-int msm_routing_get_rms_value_control(struct snd_kcontrol *kcontrol,
-				struct snd_ctl_elem_value *ucontrol) {
-	int rc = 0;
-	int be_idx = 0;
-	char *param_value;
-	int *update_param_value;
-	uint32_t param_size = (RMS_PAYLOAD_LEN + 1) * sizeof(uint32_t);
-	struct param_hdr_v3 param_hdr;
-
-	param_value = kzalloc(param_size, GFP_KERNEL);
-	if (!param_value)
-		return -ENOMEM;
-
-	memset(&param_hdr, 0, sizeof(param_hdr));
-	for (be_idx = 0; be_idx < MSM_BACKEND_DAI_MAX; be_idx++)
-		if (msm_bedais[be_idx].port_id == SLIMBUS_0_TX)
-			break;
-	if ((be_idx < MSM_BACKEND_DAI_MAX) && msm_bedais[be_idx].active) {
-		param_hdr.module_id = RMS_MODULEID_APPI_PASSTHRU;
-		param_hdr.instance_id = INSTANCE_ID_0;
-		param_hdr.param_id = RMS_PARAM_FIRST_SAMPLE;
-		param_hdr.param_size = param_size;
-		rc = adm_get_pp_params(SLIMBUS_0_TX, 0, ADM_CLIENT_ID_DEFAULT,
-				       NULL, &param_hdr, (u8 *) param_value);
-		if (rc) {
-			pr_err("%s: get parameters failed:%d\n", __func__, rc);
-			kfree(param_value);
-			return -EINVAL;
-		}
-		update_param_value = (int *)param_value;
-		ucontrol->value.integer.value[0] = update_param_value[0];
-
-		pr_debug("%s: FROM DSP value[0] 0x%x\n",
-			  __func__, update_param_value[0]);
-	}
-	kfree(param_value);
-	return 0;
-}
-
 static int msm_voc_session_id_put(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
@@ -43923,14 +43885,14 @@ static void snd_soc_dapm_add_routes_aux_pcm(struct snd_soc_component *component)
 
 
 #ifdef CONFIG_DOA_PARAMS_ENABLED
-void msm_routing_add_doa_control(struct snd_soc_component *component)
+static void msm_routing_add_doa_control(struct snd_soc_component *component)
 {
 	snd_soc_add_component_controls(component,
 				msm_source_doa_tracking_controls,
 				ARRAY_SIZE(msm_source_doa_tracking_controls));
 }
 #else
-void msm_routing_add_doa_control(struct snd_soc_component *component)
+static void msm_routing_add_doa_control(struct snd_soc_component *component)
 {
 	return;
 }
@@ -44048,13 +44010,13 @@ static int msm_routing_probe(struct snd_soc_component *component)
 	return 0;
 }
 
-int msm_routing_pcm_new(struct snd_soc_component *component,
+static int msm_routing_pcm_new(struct snd_soc_component *component,
 		struct snd_soc_pcm_runtime *runtime)
 {
 	return msm_pcm_routing_hwdep_new(runtime, msm_bedais);
 }
 
-void msm_routing_pcm_free(struct snd_soc_component *component,
+static void msm_routing_pcm_free(struct snd_soc_component *component,
 		struct snd_pcm *pcm)
 {
 	msm_pcm_routing_hwdep_free(pcm);

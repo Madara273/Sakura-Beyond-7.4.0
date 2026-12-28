@@ -66,6 +66,8 @@ int wcd938x_info_create_codec_entry(struct snd_info_entry *codec_root,
 				    struct snd_soc_component *component);
 
 int wcd938x_get_codec_variant(struct snd_soc_component *component);
+int wcd938x_codec_enable_standalone_micbias(struct snd_soc_component *component,
+					int micb_num, bool enable);
 int wcd938x_codec_force_enable_micbias_v2(struct snd_soc_component *wcd938x,
 					int event, int micb_num);
 int wcd938x_swr_dmic_register_notifier(struct snd_soc_component *wcd938x,

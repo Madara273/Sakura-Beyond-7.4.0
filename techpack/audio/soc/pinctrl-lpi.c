@@ -139,7 +139,7 @@ static const char *const lpi_gpio_functions[] = {
 	[LPI_GPIO_FUNC_INDEX_FUNC5]	= LPI_GPIO_FUNC_FUNC5,
 };
 
-int lpi_pinctrl_hw_vote(struct device *dev)
+static int lpi_pinctrl_hw_vote(struct device *dev)
 {
 	int ret = 0;
 	struct lpi_gpio_state *state = dev_get_drvdata(dev);
@@ -165,7 +165,7 @@ int lpi_pinctrl_hw_vote(struct device *dev)
 	return ret;
 }
 
-int lpi_pinctrl_hw_unvote(struct device *dev)
+static int lpi_pinctrl_hw_unvote(struct device *dev)
 {
 	struct lpi_gpio_state *state = dev_get_drvdata(dev);
 	struct clk *hw_vote = state->lpass_core_hw_vote;

@@ -25,6 +25,7 @@
 #include "adsp_err.h"
 #include <dsp/voice_mhi.h>
 #include <soc/qcom/secure_buffer.h>
+#include "q6_init.h"
 
 #define TIMEOUT_MS 1000
 
@@ -297,7 +298,7 @@ static void voice_set_cvp_handle(struct voice_data *v, u16 cvp_handle)
 	v->cvp_handle = cvp_handle;
 }
 
-char *voc_get_session_name(u32 session_id)
+static char *voc_get_session_name(u32 session_id)
 {
 	char *session_name = NULL;
 

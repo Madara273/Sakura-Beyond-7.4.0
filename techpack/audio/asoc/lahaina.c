@@ -1013,20 +1013,10 @@ static int dmic_2_3_gpio_cnt;
 static int dmic_4_5_gpio_cnt;
 
 #ifdef OPLUS_FEATURE_EAR_PROTECTION
-typedef struct {
-	unsigned int val_l;
-	unsigned int val_r;
-	unsigned int sample_rate;
-	unsigned int channels;
-} peak_val;
-
 static unsigned int ep_port_id = 0x400e; /* AFE_PORT_ID_SLIMBUS_MULTI_CHAN_7_RX */
 static char const* ep_ctrl_text[] = {"OFF", "ON"};
 static const struct soc_enum ep_ctrl_enum =
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(ep_ctrl_text), ep_ctrl_text);
-
-extern int afe_ear_protection_get_peak_val(int port_id, peak_val* val);
-extern int afe_ear_protection_ctrl_set(int port_id, unsigned int val);
 
 static int peak_value_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
@@ -6311,7 +6301,7 @@ static void msm_fe_qos_shutdown(struct snd_pcm_substream *substream)
 		msm_audio_update_qos_request(PM_QOS_CPU_LATENCY_DEFAULT_VALUE);
 }
 
-void mi2s_disable_audio_vote(struct snd_pcm_substream *substream)
+static void mi2s_disable_audio_vote(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
