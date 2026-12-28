@@ -2880,7 +2880,7 @@ static int mmap_validate_vma_flags(const vma_flags_t *flags)
 static int mmap_validate(unsigned long orig_start, unsigned long orig_end,
 			 unsigned long curr_start, unsigned long curr_end,
 			 const vma_flags_t *orig_flags,
-			 const vma_flags_t *curr_flags)
+			 const vma_flags_t *curr_flags, bool same_file)
 {
 	bool was_maywrite, is_maywrite;
 
@@ -2895,8 +2895,12 @@ static int mmap_validate(unsigned long orig_start, unsigned long orig_end,
 	if (WARN_ON_ONCE(!was_maywrite && is_maywrite))
 		return -EINVAL;
 
-	/* mm-managed mappings may not clear VMA_MAYWRITE_BIT. */
-	if (vma_flags_is_mm_managed(curr_flags) &&
+	/*
+	 * mm-managed mappings may not clear VMA_MAYWRITE_BIT, unless the driver
+	 * has put its own file behind the mapping, as ashmem does. It defines
+	 * the access to that file by itself.
+	 */
+	if (same_file && vma_flags_is_mm_managed(curr_flags) &&
 	    WARN_ON_ONCE(was_maywrite && !is_maywrite))
 		return -EINVAL;
 
@@ -2928,7 +2932,7 @@ int mmap_prepare_validate(const struct vm_area_desc *orig_desc,
 
 	return mmap_validate(orig_desc->start, orig_desc->end,
 			     desc->start, desc->end,
-			     &orig_desc->vma_flags, &desc->vma_flags);
+			     &orig_desc->vma_flags, &desc->vma_flags, true);
 }
 
 /**
@@ -2938,19 +2942,20 @@ int mmap_prepare_validate(const struct vm_area_desc *orig_desc,
  * @orig_end: The end of the mapping prior to the mmap hook.
  * @orig_flags: The VMA flags set for the VMA prior to the mmap hook.
  * @vma: The VMA after the hook has been applied.
+ * @same_file: Does the VMA still map the file whose hook was called?
  *
  * Returns: 0 on success, otherwise an error.
  */
 int mmap_hook_validate(unsigned long orig_start, unsigned long orig_end,
 		       const vma_flags_t *orig_flags,
-		       const struct vm_area_struct *vma)
+		       const struct vm_area_struct *vma, bool same_file)
 {
 	const unsigned long start = vma->vm_start;
 	const unsigned long end = vma->vm_end;
 	const vma_flags_t *flags = &vma->flags;
 
 	return mmap_validate(orig_start, orig_end, start, end, orig_flags,
-			     flags);
+			     flags, same_file);
 }
 
 static int call_action_prepare(struct mmap_state *map,
