@@ -5,6 +5,7 @@
  */
 
 #include <linux/backlight.h>
+#include <linux/fb.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/module.h>
 #include <linux/slab.h>

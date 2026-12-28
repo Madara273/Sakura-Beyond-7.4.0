@@ -4098,16 +4098,32 @@ static struct drm_crtc_state *sde_crtc_duplicate_state(struct drm_crtc *crtc)
 	return &cstate->base;
 }
 
-/**
- * sde_crtc_reset - reset hook for CRTCs
- * Resets the atomic state for @crtc by freeing the state pointer (which might
- * be NULL, e.g. at driver load time) and allocating a new empty state object.
- * @crtc: Pointer to drm crtc structure
- */
-static void sde_crtc_reset(struct drm_crtc *crtc)
+static struct drm_crtc_state *sde_crtc_create_state(struct drm_crtc *crtc)
 {
-	struct sde_crtc *sde_crtc;
+	struct sde_crtc *sde_crtc = to_sde_crtc(crtc);
 	struct sde_crtc_state *cstate;
+
+	cstate = msm_property_alloc_state(&sde_crtc->property_info);
+	if (!cstate) {
+		SDE_ERROR("failed to allocate state\n");
+		return ERR_PTR(-ENOMEM);
+	}
+
+	/* reset value helper */
+	msm_property_reset_state(&sde_crtc->property_info, cstate,
+			&cstate->property_state,
+			cstate->property_values);
+
+	_sde_crtc_set_input_fence_timeout(cstate);
+
+	cstate->base.crtc = crtc;
+
+	return &cstate->base;
+}
+
+void sde_crtc_reset(struct drm_crtc *crtc)
+{
+	struct drm_crtc_state *state;
 
 	if (!crtc) {
 		SDE_ERROR("invalid crtc\n");
@@ -4123,25 +4139,12 @@ static void sde_crtc_reset(struct drm_crtc *crtc)
 	/* remove previous state, if present */
 	if (crtc->state) {
 		sde_crtc_destroy_state(crtc, crtc->state);
-		crtc->state = 0;
+		crtc->state = NULL;
 	}
 
-	sde_crtc = to_sde_crtc(crtc);
-	cstate = msm_property_alloc_state(&sde_crtc->property_info);
-	if (!cstate) {
-		SDE_ERROR("failed to allocate state\n");
-		return;
-	}
-
-	/* reset value helper */
-	msm_property_reset_state(&sde_crtc->property_info, cstate,
-			&cstate->property_state,
-			cstate->property_values);
-
-	_sde_crtc_set_input_fence_timeout(cstate);
-
-	cstate->base.crtc = crtc;
-	crtc->state = &cstate->base;
+	state = sde_crtc_create_state(crtc);
+	if (!IS_ERR(state))
+		crtc->state = state;
 }
 
 static void sde_crtc_clear_cached_mixer_cfg(struct drm_crtc *crtc)
@@ -6753,7 +6756,7 @@ static const struct drm_crtc_funcs sde_crtc_funcs = {
 	.page_flip = drm_atomic_helper_page_flip,
 	.atomic_set_property = sde_crtc_atomic_set_property,
 	.atomic_get_property = sde_crtc_atomic_get_property,
-	.reset = sde_crtc_reset,
+	.atomic_create_state = sde_crtc_create_state,
 	.atomic_duplicate_state = sde_crtc_duplicate_state,
 	.atomic_destroy_state = sde_crtc_destroy_state,
 	.late_register = sde_crtc_late_register,

@@ -4193,6 +4193,35 @@ unlock:
 	return ret;
 }
 
+/*
+ * drm_mode_config_reset() replaces the state of each object since Linux 7.4,
+ * but the crtcs which stay active during suspend must keep theirs.
+ */
+static void _sde_kms_mode_config_reset(struct drm_device *ddev)
+{
+	struct drm_connector_list_iter conn_iter;
+	struct drm_connector *connector;
+	struct drm_encoder *encoder;
+	struct drm_plane *plane;
+	struct drm_crtc *crtc;
+
+	drm_for_each_plane(plane, ddev)
+		sde_plane_reset(plane);
+
+	drm_for_each_crtc(crtc, ddev)
+		sde_crtc_reset(crtc);
+
+	drm_for_each_encoder(encoder, ddev)
+		if (encoder->funcs && encoder->funcs->reset)
+			encoder->funcs->reset(encoder);
+
+	drm_connector_list_iter_begin(ddev, &conn_iter);
+	drm_for_each_connector_iter(connector, &conn_iter)
+		if (connector->funcs->reset)
+			connector->funcs->reset(connector);
+	drm_connector_list_iter_end(&conn_iter);
+}
+
 static int sde_kms_pm_resume(struct device *dev)
 {
 	struct drm_device *ddev;
@@ -4212,7 +4241,7 @@ static int sde_kms_pm_resume(struct device *dev)
 	SDE_EVT32(sde_kms->suspend_state != NULL);
 
 	if (sde_kms->suspend_state)
-		drm_mode_config_reset(ddev);
+		_sde_kms_mode_config_reset(ddev);
 
 	drm_modeset_acquire_init(&ctx, 0);
 retry:

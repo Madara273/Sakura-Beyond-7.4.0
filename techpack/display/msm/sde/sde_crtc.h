@@ -579,6 +579,13 @@ static inline void sde_crtc_set_needs_hw_reset(struct drm_crtc *crtc)
 }
 
 /**
+ * sde_crtc_reset - replace the state of the crtc by a default one, unless it
+ *	has stayed active during suspend
+ * @crtc: Pointer to DRM crtc object
+ */
+void sde_crtc_reset(struct drm_crtc *crtc);
+
+/**
  * sde_crtc_reset_hw - attempt hardware reset on errors
  * @crtc: Pointer to DRM crtc instance
  * @old_state: Pointer to crtc state for previous commit
