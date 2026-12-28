@@ -537,7 +537,7 @@ static int lock_sgt(struct sg_table *sgt, u64 size)
 
 	/* Set private bit for each sg to indicate that its secured */
 	for_each_sg(sgt->sgl, sg, sgt->nents, i)
-		SetPagePrivate(sg_page(sg));
+		set_page_private(sg_page(sg), 1);
 
 	return 0;
 }
@@ -559,7 +559,7 @@ static int unlock_sgt(struct sg_table *sgt)
 		return ret;
 
 	for_each_sg_page(sgt->sgl, &sg_iter, sgt->nents, 0)
-		ClearPagePrivate(sg_page_iter_page(&sg_iter));
+		set_page_private(sg_page_iter_page(&sg_iter), 0);
 	return 0;
 }
 #endif
