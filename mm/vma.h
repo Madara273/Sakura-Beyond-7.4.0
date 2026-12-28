@@ -822,7 +822,7 @@ int mmap_prepare_validate(const struct vm_area_desc *orig_desc,
 
 int mmap_hook_validate(unsigned long orig_start, unsigned long orig_end,
 		       const vma_flags_t *orig_flags,
-		       const struct vm_area_struct *vma);
+		       const struct vm_area_struct *vma, bool same_file);
 
 /* vma_exec.c */
 int create_init_stack_vma(struct mm_struct *mm, struct vm_area_struct **vmap,
@@ -887,7 +887,8 @@ static inline int mmap_prepare_validate(const struct vm_area_desc *orig_desc,
 static inline int mmap_hook_validate(unsigned long orig_start,
 				     unsigned long orig_end,
 				     const vma_flags_t *orig_flags,
-				     const struct vm_area_struct *vma)
+				     const struct vm_area_struct *vma,
+				     bool same_file)
 {
 	return 0;
 }

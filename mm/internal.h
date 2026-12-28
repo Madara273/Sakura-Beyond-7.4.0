@@ -264,7 +264,8 @@ static inline int mmap_file(struct file *file, struct vm_area_struct *vma)
 	if (unlikely(err))
 		return err;
 
-	err = mmap_hook_validate(orig_start, orig_end, &orig_flags, vma);
+	err = mmap_hook_validate(orig_start, orig_end, &orig_flags, vma,
+				 vma->vm_file == file);
 	if (unlikely(err)) {
 		vma->vm_start = orig_start;
 		vma->vm_end = orig_end;
