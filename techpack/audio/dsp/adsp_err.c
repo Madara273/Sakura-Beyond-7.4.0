@@ -7,6 +7,8 @@
 #include <linux/uaccess.h>
 #include <linux/debugfs.h>
 #include <dsp/apr_audio-v2.h>
+#include "adsp_err.h"
+#include "q6_init.h"
 
 
 /* ERROR STRING */

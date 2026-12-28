@@ -22,6 +22,7 @@
 #include <dsp/q6core.h>
 #include "msm-dai-q6-v2.h"
 #include <asoc/core.h>
+#include "platform_init.h"
 
 #define MSM_DAI_PRI_AUXPCM_DT_DEV_ID 1
 #define MSM_DAI_SEC_AUXPCM_DT_DEV_ID 2
@@ -641,7 +642,7 @@ static int msm_dai_q6_get_tdm_clk_ref(u16 id)
 	}
 }
 
-int msm_dai_q6_get_group_idx(u16 id)
+static int msm_dai_q6_get_group_idx(u16 id)
 {
 	switch (id) {
 	case AFE_GROUP_DEVICE_ID_PRIMARY_TDM_RX:
@@ -848,7 +849,7 @@ int msm_dai_q6_get_group_idx(u16 id)
 	}
 }
 
-int msm_dai_q6_get_port_idx(u16 id)
+static int msm_dai_q6_get_port_idx(u16 id)
 {
 	switch (id) {
 	case AFE_PORT_ID_PRIMARY_TDM_RX:
@@ -10450,7 +10451,7 @@ static int msm_pcm_add_afe_dyn_mclk_control(struct snd_soc_dai *dai)
 	return rc;
 }
 
-int jitter_cleaner_afe_enable_mclk_and_get_info_cb_func(void *private_data,
+static int jitter_cleaner_afe_enable_mclk_and_get_info_cb_func(void *private_data,
 			uint32_t enable, uint32_t mclk_freq,
 			struct afe_param_id_clock_set_v2_t *dyn_mclk_cfg)
 {

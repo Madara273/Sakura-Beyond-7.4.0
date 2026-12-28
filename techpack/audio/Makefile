@@ -86,9 +86,6 @@ ifeq ($(CONFIG_ARCH_SM6150), y)
 LINUXINCLUDE    += \
                 -include $(srctree)/techpack/audio/config/sm6150autoconf.h
 endif
-# The vendor code has no prototypes for functions used in one file only
-subdir-ccflags-y += -Wno-missing-prototypes
-
 obj-y += soc/
 obj-y += dsp/
 obj-y += ipc/

@@ -28,5 +28,19 @@
 TFA_INTERNAL enum Tfa98xx_Error tfa98xx_check_rpc_status_v6(struct tfa_device *tfa, int *pRpcStatus);
 TFA_INTERNAL enum Tfa98xx_Error tfa98xx_wait_result_v6(struct tfa_device *tfa, int waitRetryCount);
 
+/* the operations of each device type, tfa_init_v6.c */
+void tfanone_ops(struct tfa_device_ops *ops);
+void tfa9872_ops(struct tfa_device_ops *ops);
+void tfa9873_ops(struct tfa_device_ops *ops);
+void tfa9874_ops(struct tfa_device_ops *ops);
+void tfa9912_ops(struct tfa_device_ops *ops);
+void tfa9888_ops_v6(struct tfa_device_ops *ops);
+void tfa9891_ops_v6(struct tfa_device_ops *ops);
+void tfa9897_ops_v6(struct tfa_device_ops *ops);
+void tfa9896_ops(struct tfa_device_ops *ops);
+void tfa9890_ops_v6(struct tfa_device_ops *ops);
+void tfa9895_ops(struct tfa_device_ops *ops);
+void tfa9894_ops(struct tfa_device_ops *ops);
+
 #endif /* __TFA_INTERNAL_H__ */
 

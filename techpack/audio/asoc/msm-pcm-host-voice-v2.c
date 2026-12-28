@@ -20,6 +20,7 @@
 #include <asm/dma.h>
 #include <dsp/msm_audio_ion.h>
 #include <dsp/q6voice.h>
+#include "platform_init.h"
 
 #define DRV_NAME "msm-pcm-host-voice-v2"
 
@@ -730,7 +731,7 @@ static void hpcm_copy_capture_data_to_queue(struct dai_data *dai_data,
 	wake_up(&dai_data->queue_wait);
 }
 
-void hpcm_notify_evt_processing(uint8_t *data, char *session,
+static void hpcm_notify_evt_processing(uint8_t *data, char *session,
 				void *private_data)
 {
 	struct hpcm_drv *prtd = (struct hpcm_drv *)private_data;

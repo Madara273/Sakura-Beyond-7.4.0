@@ -51,19 +51,7 @@ extern bool aging_flag;
 /*To support tfa9873*/
 #define MIN_BATT_LEVEL 640
 #define MAX_BATT_LEVEL 670
-void tfanone_ops(struct tfa_device_ops *ops);
-void tfa9872_ops(struct tfa_device_ops *ops);
 /*To support tfa9873*/
-void tfa9873_ops(struct tfa_device_ops *ops);
-void tfa9874_ops(struct tfa_device_ops *ops);
-void tfa9912_ops(struct tfa_device_ops *ops);
-void tfa9888_ops_v6(struct tfa_device_ops *ops);
-void tfa9891_ops_v6(struct tfa_device_ops *ops);
-void tfa9897_ops_v6(struct tfa_device_ops *ops);
-void tfa9896_ops(struct tfa_device_ops *ops);
-void tfa9890_ops_v6(struct tfa_device_ops *ops);
-void tfa9895_ops(struct tfa_device_ops *ops);
-void tfa9894_ops(struct tfa_device_ops *ops);
 
 #ifndef MIN
 #define MIN(A,B) (A<B?A:B)
@@ -582,7 +570,7 @@ enum Tfa98xx_Error tfa98xx_auto_copy_mtp_to_iic(struct tfa_device *tfa)
 }
 
 /* the ops wrapper for tfa98xx_faim_protect */
-enum Tfa98xx_Error tfa98xx_faim_protect(struct tfa_device *tfa, int state)
+static enum Tfa98xx_Error tfa98xx_faim_protect(struct tfa_device *tfa, int state)
 {
 	return (tfa->dev_ops.faim_protect)(tfa, state);
 }
@@ -631,7 +619,7 @@ enum Tfa98xx_Error tfa98xx_dsp_write_tables_v6(struct tfa_device *tfa, int sampl
 *
 *  @return Tfa98xx_Error_Ok when successfull, error otherwise.
 */
-enum Tfa98xx_Error tfa98xx_set_osc_powerdown(struct tfa_device *tfa, int state)
+static enum Tfa98xx_Error tfa98xx_set_osc_powerdown(struct tfa_device *tfa, int state)
 {
 	if (tfa->dev_ops.set_osc_powerdown) {
 		return tfa->dev_ops.set_osc_powerdown(tfa, state);
@@ -648,7 +636,7 @@ enum Tfa98xx_Error tfa98xx_set_osc_powerdown(struct tfa_device *tfa, int state)
 *
 *  @return Tfa98xx_Error_Ok when successfull, error otherwise.
 */
-enum Tfa98xx_Error tfa98xx_update_lpm(struct tfa_device *tfa, int state)
+static enum Tfa98xx_Error tfa98xx_update_lpm(struct tfa_device *tfa, int state)
 {
 	if (tfa->dev_ops.update_lpm) {
 		return tfa->dev_ops.update_lpm(tfa, state);
@@ -662,7 +650,7 @@ enum Tfa98xx_Error tfa98xx_update_lpm(struct tfa_device *tfa, int state)
 *
 *  @return -1 when error, 0 or 1 depends on switch settings.
 */
-int tfa98xx_powerswitch_is_enabled(struct tfa_device *tfa)
+static int tfa98xx_powerswitch_is_enabled(struct tfa_device *tfa)
 {
 	uint16_t value;
 	enum Tfa98xx_Error ret;
@@ -800,7 +788,7 @@ void tfa98xx_key2_v6(struct tfa_device *tfa, int lock)
 		tfa_reg_write(tfa, (tfa->tfa_family == 1) ? 0x40 : 0x0F, 0);
 }
 
-void tfa2_manual_mtp_cpy(struct tfa_device *tfa, uint16_t reg_row_to_keep, uint16_t reg_row_to_set, uint8_t row)///MCH_TO_TEST
+static void tfa2_manual_mtp_cpy(struct tfa_device *tfa, uint16_t reg_row_to_keep, uint16_t reg_row_to_set, uint8_t row)///MCH_TO_TEST
 {
 	uint16_t value;
 	int loop = 0;
