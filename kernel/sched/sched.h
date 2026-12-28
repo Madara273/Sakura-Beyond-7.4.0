@@ -3010,6 +3010,10 @@ static inline bool sched_fair_runnable(struct rq *rq)
 	return rq->cfs.nr_queued > 0;
 }
 
+extern struct task_struct *pick_task(struct rq *rq, struct rq_flags *rf);
+extern int __select_fallback_rq(int cpu, struct task_struct *p);
+extern bool cpu_busy_with_softirqs(int cpu);
+
 extern struct task_struct *pick_task_fair(struct rq *rq, struct rq_flags *rf);
 extern struct task_struct *pick_task_idle(struct rq *rq, struct rq_flags *rf);
 
