@@ -1150,9 +1150,6 @@ static inline void _sde_plane_setup_csc(struct sde_plane *psde)
 	else
 		psde->csc_ptr = (struct sde_csc_cfg *)&sde_csc_YUV2RGB_601L;
 
-#if defined(OPLUS_FEATURE_PXLW_IRIS5)
-	iris_sde_plane_setup_csc(psde->csc_ptr);
-#endif
 	SDE_DEBUG_PLANE(psde, "using 0x%X 0x%X 0x%X...\n",
 			psde->csc_ptr->csc_mv[0],
 			psde->csc_ptr->csc_mv[1],
