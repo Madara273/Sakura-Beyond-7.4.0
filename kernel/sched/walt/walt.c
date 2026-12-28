@@ -6166,7 +6166,6 @@ static bool walt_perf_domains_ready(void)
 static void walt_init(struct work_struct *work)
 {
 	static atomic_t already_inited = ATOMIC_INIT(0);
-	int i;
 
 	might_sleep();
 
@@ -6229,11 +6228,8 @@ static void walt_init(struct work_struct *work)
 	walt_boost_init();
 	waltgov_register();
 
-	i = match_string(sched_feat_names, __SCHED_FEAT_NR, "TTWU_QUEUE");
-	if (i >= 0) {
-		static_key_disable(&sched_feat_keys[i]);
-		sysctl_sched_features &= ~(1UL << i);
-	}
+	static_branch_disable(&sched_feat_keys[__SCHED_FEAT_TTWU_QUEUE].key_true);
+	sysctl_sched_features &= ~(1UL << __SCHED_FEAT_TTWU_QUEUE);
 
 	topology_clear_scale_freq_source(SCALE_FREQ_SOURCE_ARCH, cpu_online_mask);
 
