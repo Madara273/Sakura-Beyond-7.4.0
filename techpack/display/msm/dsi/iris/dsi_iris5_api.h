@@ -51,7 +51,6 @@ bool iris_is_chip_supported(void);
 bool iris_is_softiris_supported(void);
 bool iris_is_dual_supported(void);
 
-void iris_sde_plane_setup_csc(void *csc_ptr);
 int iris_sde_kms_iris_operate(struct msm_kms *kms,
 		u32 operate_type, struct msm_iris_operate_value *operate_value);
 void iris_sde_update_dither_depth_map(uint32_t *map);

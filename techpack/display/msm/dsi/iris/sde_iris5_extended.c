@@ -12,47 +12,6 @@
 #include "dsi_iris5_log.h"
 
 
-/* Only the local copy changes, the plane keeps its own table */
-void iris_sde_plane_setup_csc(void * __maybe_unused csc_ptr)
-{
-	static const struct sde_csc_cfg hdrYUV = {
-		{
-			0x00010000, 0x00000000, 0x00000000,
-			0x00000000, 0x00010000, 0x00000000,
-			0x00000000, 0x00000000, 0x00010000,
-		},
-		{ 0x0, 0x0, 0x0,},
-		{ 0x0, 0x0, 0x0,},
-		{ 0x0, 0x3ff, 0x0, 0x3ff, 0x0, 0x3ff,},
-		{ 0x0, 0x3ff, 0x0, 0x3ff, 0x0, 0x3ff,},
-	};
-	static const struct sde_csc_cfg hdrRGB10 = {
-		/* S15.16 format */
-		{
-			0x00012A15, 0x00000000, 0x0001ADBE,
-			0x00012A15, 0xFFFFD00B, 0xFFFF597E,
-			0x00012A15, 0x0002244B, 0x00000000,
-		},
-		/* signed bias */
-		{ 0xffc0, 0xfe00, 0xfe00,},
-		{ 0x0, 0x0, 0x0,},
-		/* unsigned clamp */
-		{ 0x40, 0x3ac, 0x40, 0x3c0, 0x40, 0x3c0,},
-		{ 0x00, 0x3ff, 0x00, 0x3ff, 0x00, 0x3ff,},
-	};
-
-	if (!iris_is_chip_supported())
-		return;
-
-	if (iris_get_hdr_enable() == 1)
-		csc_ptr = (void *)&hdrYUV;
-	else if (iris_get_hdr_enable() == 2)
-		csc_ptr = (void *)&hdrRGB10;
-
-	return;
-}
-
-
 int iris_sde_kms_iris_operate(struct msm_kms *kms,
 		u32 operate_type, struct msm_iris_operate_value *operate_value)
 {

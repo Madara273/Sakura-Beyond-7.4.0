@@ -44,6 +44,14 @@ int nolp_state = 0;
 //#ifdef OPLUS_FEATURE_TP_BASIC
 #include <linux/msm_drm_notify.h>
 #include <drm/drm_panel.h>
+
+const char * const msm_spr_pack_type_str[MSM_DISPLAY_SPR_TYPE_MAX] = {
+	[MSM_DISPLAY_SPR_TYPE_NONE] = "",
+	[MSM_DISPLAY_SPR_TYPE_PENTILE] = "pentile",
+	[MSM_DISPLAY_SPR_TYPE_RGBW] = "rgbw",
+	[MSM_DISPLAY_SPR_TYPE_YYGM] = "yygm",
+	[MSM_DISPLAY_SPR_TYPE_YYGW] = "yygw"
+};
 //#endif /*OPLUS_FEATURE_TP_BASIC*/
 
 /**
