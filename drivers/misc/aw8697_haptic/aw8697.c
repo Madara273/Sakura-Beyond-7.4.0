@@ -7,6 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/i2c.h>
 #include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/firmware.h>
@@ -10793,9 +10794,9 @@ static int aw8697_hw_reset(struct aw8697 *aw8697)
     pr_info("%s enter\n", __func__);
 
     if (aw8697 && gpio_is_valid(aw8697->reset_gpio)) {
-        gpio_set_value_cansleep(aw8697->reset_gpio, 0);
+        gpiod_set_raw_value_cansleep(gpio_to_desc(aw8697->reset_gpio), 0);
         usleep_range(1000, 2000);
-        gpio_set_value_cansleep(aw8697->reset_gpio, 1);
+        gpiod_set_raw_value_cansleep(gpio_to_desc(aw8697->reset_gpio), 1);
         usleep_range(3500, 4000);
     } else {
         if (aw8697)
