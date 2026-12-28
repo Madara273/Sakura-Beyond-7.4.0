@@ -62,6 +62,16 @@ QDF_STATUS qdf_idr_destroy(qdf_idr *idp);
 QDF_STATUS qdf_idr_alloc(qdf_idr *idp, void *ptr, int32_t *id);
 
 /**
+ * qdf_idr_alloc_id() - Allocates the given ID
+ * @idp: pointer to qdf idr
+ * @ptr: pointer to be associated with the ID
+ * @id:  the ID to allocate
+ *
+ * Return: QDF status, an error if the ID is in use
+ */
+QDF_STATUS qdf_idr_alloc_id(qdf_idr *idp, void *ptr, int32_t id);
+
+/**
  * qdf_idr_remove() - Removes this ID from the IDR.
  * @idp: pointer to qdf idr
  * @id:  ID to be remove

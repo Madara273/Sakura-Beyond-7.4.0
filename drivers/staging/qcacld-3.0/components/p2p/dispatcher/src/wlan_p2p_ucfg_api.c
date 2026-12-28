@@ -114,6 +114,32 @@ QDF_STATUS ucfg_p2p_psoc_stop(struct wlan_objmgr_psoc *soc)
 	return p2p_psoc_stop(soc);
 }
 
+/**
+ * p2p_alloc_request_id() - Allocate the ID of a request
+ * @p2p_soc_obj: P2P soc object
+ * @ctx: context of the request
+ * @cookie: cookie which cfg80211 has given to the request, 0 if there is none
+ * @id: pointer to return the ID
+ *
+ * cfg80211 hands out the cookies since Linux 7.4. Use its cookie as the ID, so
+ * that the events and the cancel requests carry the number it knows.
+ *
+ * Return: QDF status
+ */
+static QDF_STATUS p2p_alloc_request_id(struct p2p_soc_priv_obj *p2p_soc_obj,
+				       void *ctx, uint64_t cookie, int32_t *id)
+{
+	if (!cookie)
+		return qdf_idr_alloc(&p2p_soc_obj->p2p_idr, ctx, id);
+
+	if (cookie >= INT_MAX)
+		return QDF_STATUS_E_INVAL;
+
+	*id = (int32_t)cookie;
+
+	return qdf_idr_alloc_id(&p2p_soc_obj->p2p_idr, ctx, *id);
+}
+
 QDF_STATUS ucfg_p2p_roc_req(struct wlan_objmgr_psoc *soc,
 			    struct p2p_roc_req *roc_req,
 			    uint64_t *cookie,
@@ -152,7 +178,7 @@ QDF_STATUS ucfg_p2p_roc_req(struct wlan_objmgr_psoc *soc,
 	/* Include scheduler queue time and idle queued RoCs in admission. */
 	p2p_sta_mon_roc_begin(roc_ctx);
 
-	status = qdf_idr_alloc(&p2p_soc_obj->p2p_idr, roc_ctx, &id);
+	status = p2p_alloc_request_id(p2p_soc_obj, roc_ctx, *cookie, &id);
 	if (QDF_IS_STATUS_ERROR(status)) {
 		p2p_free_roc_context(roc_ctx);
 		p2p_err("failed to alloc idr, status %d", status);
@@ -392,8 +418,8 @@ QDF_STATUS ucfg_p2p_mgmt_tx(struct wlan_objmgr_psoc *soc,
 	if (mgmt_frm->dont_wait_for_ack)
 		id = 0;
 	else {
-		status = qdf_idr_alloc(&p2p_soc_obj->p2p_idr,
-				       tx_action, &id);
+		status = p2p_alloc_request_id(p2p_soc_obj, tx_action,
+					      *cookie, &id);
 		if (QDF_IS_STATUS_ERROR(status)) {
 			qdf_mem_free(tx_action);
 			p2p_err("failed to alloc idr, status :%d", status);
