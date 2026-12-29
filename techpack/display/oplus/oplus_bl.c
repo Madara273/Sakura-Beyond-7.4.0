@@ -94,6 +94,14 @@ int oplus_display_panel_backlight_mapping(struct dsi_panel *panel, u32 *backligh
 
 	if (!strcmp(panel->oplus_priv.vendor_name, "AMB670YF01")) {
 		if(bl_lvl <= PANEL_MAX_NOMAL_BRIGHTNESS) {
+			/* A jump from the top can skip the range below that leaves HBM */
+			if(oplus_global_hbm_flags == 1) {
+				if(dsi_panel_tx_cmd_set(panel, DSI_CMD_HBM_EXIT_SWITCH)){
+					DSI_ERR("Failed to send DSI_CMD_HBM_EXIT_SWITCH commands\n");
+					return 0;
+				}
+				oplus_global_hbm_flags = 0;
+			}
 			bl_lvl = backlight_buf[bl_lvl];
 		} else if(bl_lvl > HBM_BASE_600NIT) {
 			if(panel->panel_id2 <= 2) {
