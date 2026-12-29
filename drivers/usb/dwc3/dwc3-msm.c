@@ -529,6 +529,7 @@ struct dwc3_msm {
 
 	bool			perf_mode;
 	bool			usb_data_enabled;
+	enum usb_role		requested_role;
 };
 
 #define USB_HSPHY_3P3_VOL_MIN		3050000 /* uV */
@@ -4300,7 +4301,13 @@ static int dwc3_msm_usb_set_role(struct device *dev, enum usb_role role)
 static int dwc3_msm_role_switch_set(struct usb_role_switch *sw,
 				    enum usb_role role)
 {
-	return dwc3_msm_usb_set_role(usb_role_switch_get_drvdata(sw), role);
+	struct device *dev = usb_role_switch_get_drvdata(sw);
+	struct dwc3_msm *mdwc = dev_get_drvdata(dev);
+
+	/* Remembered for usb_data_enabled_store() */
+	mdwc->requested_role = role;
+
+	return dwc3_msm_usb_set_role(dev, role);
 }
 
 static enum usb_role dwc3_msm_role_switch_get(struct usb_role_switch *sw)
@@ -4741,8 +4748,8 @@ static ssize_t usb_data_enabled_store(struct device *dev,
 		return -EINVAL;
 
 	mdwc->usb_data_enabled = enabled;
-	if (!enabled)
-		dwc3_msm_usb_set_role(dev, USB_ROLE_NONE);
+	/* Take up a connection that was made while the data was off. */
+	dwc3_msm_usb_set_role(dev, enabled ? mdwc->requested_role : USB_ROLE_NONE);
 
 	return count;
 }
