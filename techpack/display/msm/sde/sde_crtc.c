@@ -2664,6 +2664,7 @@ void sde_crtc_complete_commit(struct drm_crtc *crtc,
 		if (old_cstate->fingerprint_pressed != cstate->fingerprint_pressed) {
 			blank = cstate->fingerprint_pressed;
 			notifier_data.data = &blank;
+			WRITE_ONCE(oplus_fp_active_jiffies, jiffies);
 
 			if (cstate->fingerprint_defer_sync) {
 				u32 target_vblank = oplus_onscreenfp_vblank_count + 1;
@@ -4875,6 +4876,8 @@ extern ktime_t oplus_backlight_time;
 extern u32 oplus_backlight_delta;
 extern int oplus_request_power_status;
 
+#define OPLUS_FP_STALE_MS	500
+
 static int sde_crtc_onscreenfinger_atomic_check(struct sde_crtc_state *cstate,
 		struct plane_state *pstates, int cnt)
 {
@@ -4918,6 +4921,17 @@ static int sde_crtc_onscreenfinger_atomic_check(struct sde_crtc_state *cstate,
 
 	if (!is_dsi_panel(cstate->base.crtc))
 		return 0;
+
+	/*
+	 * A finger down that arrives after the unlock is never followed by a
+	 * finger up. Without the finger light on a lit screen the request is
+	 * stale, and honouring it would block every brightness change.
+	 */
+	if (dimlayer_hbm && fppressed_index < 0 &&
+	    oplus_get_panel_power_mode() == SDE_MODE_DPMS_ON &&
+	    time_after(jiffies, READ_ONCE(oplus_fp_active_jiffies) +
+		       msecs_to_jiffies(OPLUS_FP_STALE_MS)))
+		dimlayer_hbm = 0;
 
 	if (oplus_dimlayer_bl_enable) {
 		int backlight = oplus_get_panel_brightness();

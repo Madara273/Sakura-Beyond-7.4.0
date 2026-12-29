@@ -759,6 +759,8 @@ int oplus_display_panel_set_dimlayer_hbm(void *data)
 	int value = (*dimlayer_hbm);
 
 	value = !!value;
+	if (value)
+		WRITE_ONCE(oplus_fp_active_jiffies, jiffies);
 	if (oplus_dimlayer_hbm == value)
 		return 0;
 	if (!dsi_connector || !dsi_connector->state || !dsi_connector->state->crtc) {
