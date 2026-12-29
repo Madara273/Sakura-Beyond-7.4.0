@@ -2513,6 +2513,23 @@ static int msm_geni_serial_startup(struct uart_port *uport)
 							__func__, ret);
 			return ret;
 		}
+
+		/*
+		 * The serial core keeps the port active for a while after it
+		 * is closed. If it is opened again before the runtime suspend,
+		 * no resume follows and the pins stay in the shutdown state.
+		 */
+		if (!IS_ERR_OR_NULL(msm_port->serial_rsc.geni_gpio_shutdown)) {
+			ret = pinctrl_select_state(msm_port->serial_rsc.geni_pinctrl,
+					msm_port->serial_rsc.geni_gpio_active);
+			if (ret) {
+				dev_err(uport->dev, "%s:Failed to select pins %d\n",
+							__func__, ret);
+				msm_geni_serial_power_off(&msm_port->uport);
+				msm_port->startup_in_progress = false;
+				return ret;
+			}
+		}
 	}
 
 	get_tx_fifo_size(msm_port);
