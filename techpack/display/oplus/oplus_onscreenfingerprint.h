@@ -33,6 +33,8 @@ int oplus_get_panel_brightness(void);
 
 int oplus_get_panel_power_mode(void);
 
+extern unsigned long oplus_fp_active_jiffies;
+
 int dsi_panel_parse_oplus_fod_config(struct dsi_panel *panel);
 
 int dsi_panel_parse_oplus_config(struct dsi_panel *panel);

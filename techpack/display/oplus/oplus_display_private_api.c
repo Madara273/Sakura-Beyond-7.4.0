@@ -85,6 +85,8 @@ u32 oplus_last_backlight = 0;
 u32 oplus_backlight_delta = 0;
 
 int oplus_dimlayer_hbm = 0;
+/* Last time the finger light was requested, shown or removed */
+unsigned long oplus_fp_active_jiffies;
 
 #ifdef OPLUS_FEATURE_TP_BASIC
 int shutdown_flag = 0;
@@ -2044,6 +2046,9 @@ static ssize_t oplus_display_set_dimlayer_hbm(struct kobject *obj,
 
 	sscanf(buf, "%d", &value);
 	value = !!value;
+
+	if (value)
+		WRITE_ONCE(oplus_fp_active_jiffies, jiffies);
 
 	if (oplus_dimlayer_hbm == value) {
 		return count;
