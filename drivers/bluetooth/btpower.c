@@ -632,6 +632,10 @@ static int bluetooth_toggle_radio(void *data, bool blocked)
 	power_control =
 		((struct bluetooth_power_platform_data *)data)->bt_power_setup;
 
+	/* The Bluetooth HAL has the chip on, a power cycle would reset it */
+	if (pwr_state)
+		return 0;
+
 	if (previous != blocked)
 		ret = (*power_control)(!blocked);
 	if (!ret)
