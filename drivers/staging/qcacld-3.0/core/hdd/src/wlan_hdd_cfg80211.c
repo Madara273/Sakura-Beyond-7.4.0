@@ -15524,14 +15524,16 @@ static int hdd_get_mlo_max_band_info(struct wlan_hdd_link_info *link_info,
 	struct hdd_station_ctx *sta_ctx;
 	uint8_t nl80211_chwidth;
 	uint8_t chn_width;
-	int8_t ret = 0;
+	int ret;
 
-	chwidth = wma_cli_get_command(link_info->vdev_id,
-				      wmi_vdev_param_chwidth, VDEV_CMD);
-	if (chwidth < 0) {
-		hdd_err("Failed to get chwidth %u", chwidth);
+	ret = wma_cli_get_command(link_info->vdev_id,
+				  wmi_vdev_param_chwidth, VDEV_CMD);
+	if (ret < 0) {
+		hdd_err("Failed to get chwidth %d", ret);
 		return -EINVAL;
 	}
+	chwidth = ret;
+	ret = 0;
 
 	vdev = hdd_objmgr_get_vdev_by_user(link_info, WLAN_OSIF_ID);
 	if (!vdev)
