@@ -5,6 +5,7 @@
 #include <linux/bpf.h>
 #include <linux/bpf-cgroup.h>
 #include <linux/bpf_trace.h>
+#include <linux/kgsl_gpu_mem.h>
 #include <linux/bpf_lirc.h>
 #include <linux/bpf_verifier.h>
 #include <linux/bsearch.h>
@@ -927,6 +928,10 @@ static void bpf_map_free_deferred(struct work_struct *work)
 {
 	struct bpf_map *map = container_of(work, struct bpf_map, work);
 
+#ifdef CONFIG_BPF_ANDROID_GPU_MEM_FALLBACK
+	if (map->gpu_mem_registered)
+		kgsl_gpu_mem_unregister_notifier(&map->gpu_mem_notifier);
+#endif
 	security_bpf_map_free(map);
 	bpf_map_release_memcg(map);
 	bpf_map_owner_free(map);
@@ -1711,6 +1716,69 @@ free_map:
 	bpf_token_put(token);
 	return err;
 }
+
+#ifdef CONFIG_BPF_ANDROID_GPU_MEM_FALLBACK
+static long bpf_android_gpu_mem_update(struct bpf_map *map, u64 key, u64 size)
+{
+	long ret;
+
+	if (size)
+		return map->ops->map_update_elem(map, &key, &size, BPF_ANY);
+
+	ret = map->ops->map_delete_elem(map, &key);
+	return ret == -ENOENT ? 0 : ret;
+}
+
+static int bpf_android_gpu_mem_notify(struct notifier_block *nb, unsigned long action, void *data)
+{
+	struct bpf_map *map = container_of(nb, struct bpf_map, gpu_mem_notifier);
+	const struct kgsl_gpu_mem_event *event = data;
+	long ret = 0, total_ret;
+
+	/* The GPU ID, always zero, is in the high 32 bits of the key */
+	bpf_disable_instrumentation();
+	rcu_read_lock();
+	if (event->pid)
+		ret = bpf_android_gpu_mem_update(map, event->pid, event->size);
+	total_ret = bpf_android_gpu_mem_update(map, 0, event->total);
+	rcu_read_unlock();
+	bpf_enable_instrumentation();
+
+	if (ret || total_ret)
+		pr_warn_ratelimited("bpf: GPU memory map not updated: %ld\n", ret ?: total_ret);
+	return NOTIFY_OK;
+}
+
+int bpf_android_gpu_mem_map_register(struct bpf_map *map)
+{
+	int ret;
+
+	map->gpu_mem_notifier.notifier_call = bpf_android_gpu_mem_notify;
+	ret = kgsl_gpu_mem_register_notifier(&map->gpu_mem_notifier);
+	if (!ret)
+		map->gpu_mem_registered = true;
+	return ret;
+}
+
+int bpf_android_gpu_mem_map_create(void)
+{
+	struct bpf_common_attr attr_common = {};
+	union bpf_attr attr = {
+		.map_type = BPF_MAP_TYPE_HASH,
+		.key_size = sizeof(u64),
+		.value_size = sizeof(u64),
+		.max_entries = 1024,
+		.map_name = "gpu_mem_total_m",
+	};
+	int err;
+
+	/* The map belongs to the BPF loader, which SELinux allows to create it */
+	err = security_bpf(BPF_MAP_CREATE, &attr, sizeof(attr), false);
+	if (err)
+		return err;
+	return map_create(&attr, USER_BPFPTR(NULL), &attr_common, USER_BPFPTR(NULL), 0);
+}
+#endif
 
 void bpf_map_inc(struct bpf_map *map)
 {
