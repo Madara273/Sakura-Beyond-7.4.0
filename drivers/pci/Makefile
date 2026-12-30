@@ -50,4 +50,4 @@ obj-y				+= switch/
 subdir-ccflags-$(CONFIG_PCI_DEBUG) := -DDEBUG
 
 CFLAGS_trace.o := -I$(src)
-obj-$(CONFIG_TRACING)		+= trace.o
+obj-$(CONFIG_TRACEPOINTS)		+= trace.o

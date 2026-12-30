@@ -128,7 +128,8 @@
 #undef DECLARE_TRACE_EVENT_CONDITION
 #define DECLARE_TRACE_EVENT_CONDITION(name, proto, args, cond)
 
-#ifdef TRACEPOINTS_ENABLED
+/* Vendor hooks need the tracepoints, but only tracefs reads the events */
+#if defined(TRACEPOINTS_ENABLED) && defined(CONFIG_EVENT_TRACING)
 #include <trace/trace_events.h>
 #include <trace/perf.h>
 #include <trace/bpf_probe.h>

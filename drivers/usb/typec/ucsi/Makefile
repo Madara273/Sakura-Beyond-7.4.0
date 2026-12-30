@@ -7,7 +7,7 @@ typec_ucsi-y				:= ucsi.o
 
 typec_ucsi-$(CONFIG_DEBUG_FS)		+= debugfs.o
 
-typec_ucsi-$(CONFIG_TRACING)		+= trace.o
+typec_ucsi-$(CONFIG_TRACEPOINTS)		+= trace.o
 
 ifneq ($(CONFIG_POWER_SUPPLY),)
 	typec_ucsi-y			+= psy.o
