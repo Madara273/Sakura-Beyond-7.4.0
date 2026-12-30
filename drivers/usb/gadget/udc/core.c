@@ -1757,6 +1757,16 @@ int usb_gadget_register_driver_owner(struct usb_gadget_driver *driver,
 	if (!driver || !driver->bind || !driver->setup)
 		return -EINVAL;
 
+	/*
+	 * Android keeps trying to bind its gadget while the screen is locked.
+	 * Refuse before the controller is powered up and the log is flooded.
+	 */
+	if (deny_new_usb && driver->match_existing_only) {
+		pr_info_once("%s: USB gadgets are blocked by deny_new_usb\n",
+			     driver->function);
+		return -EBUSY;
+	}
+
 	driver->driver.bus = &gadget_bus_type;
 	driver->driver.owner = owner;
 	driver->driver.mod_name = mod_name;
