@@ -1630,13 +1630,17 @@ static int oplus_chg_intf_batt_get_prop(struct oplus_chg_mod *ocm,
 			pval->intval = -1;
 		else
 			pval->intval = rc;
+		/* The value is not an error code */
+		rc = 0;
 		break;
 	case OPLUS_CHG_PROP_TIME_TO_EMPTY_AVG:
 		rc = oplus_gauge_get_batt_current();
 		if (rc <= 0)
 			pval->intval = 5000;
 		else
-			pval->intval = (chip->batt_rm / rc) * 3600 * -1;
+			pval->intval = chip->batt_rm * 3600 / rc;
+		/* The value is not an error code */
+		rc = 0;
 		break;
 	case OPLUS_CHG_PROP_POWER_NOW:
 		/* Series pack voltage in mV times signed gauge current in mA. */
