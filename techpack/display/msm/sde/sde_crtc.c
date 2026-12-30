@@ -4933,6 +4933,15 @@ static int sde_crtc_onscreenfinger_atomic_check(struct sde_crtc_state *cstate,
 		       msecs_to_jiffies(OPLUS_FP_STALE_MS)))
 		dimlayer_hbm = 0;
 
+	/*
+	 * Userspace arms HBM for the whole enrollment. The AMB655X turns purple in HBM
+	 * behind the dim layer, so only use it while the pressed layer is shown.
+	 */
+	if (fppressed_index < 0 && !strcmp(display->panel->oplus_priv.vendor_name, "AMB655X") &&
+	    oplus_get_panel_power_mode() != SDE_MODE_DPMS_LP1 &&
+	    oplus_get_panel_power_mode() != SDE_MODE_DPMS_LP2)
+		dimlayer_hbm = 0;
+
 	if (oplus_dimlayer_bl_enable) {
 		int backlight = oplus_get_panel_brightness();
 
