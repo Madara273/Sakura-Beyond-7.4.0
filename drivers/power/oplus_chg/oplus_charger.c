@@ -108,7 +108,7 @@ static struct oplus_chg_chip *g_charger_chip = NULL;
 
 #define OPLUS_CHG_DEFAULT_CHARGING_CURRENT	512
 
-int enable_charger_log = 2;
+int enable_charger_log = CHG_LOG_CRTI;
 int charger_abnormal_log = 0;
 int tbatt_pwroff_enable = 1;
 extern bool oplus_is_power_off_charging(struct oplus_warp_chip *chip);
@@ -628,7 +628,7 @@ int oplus_battery_set_property(struct power_supply *psy,
 #define OPLUS_MIDAS_CHG_DEBUG 1
 #ifdef OPLUS_MIDAS_CHG_DEBUG
 #define	midas_debug(fmt, args...)	\
-	pr_notice("[OPLUS_MIDAS_CHG_DEBUG]" fmt, ##args)
+	pr_debug("[OPLUS_MIDAS_CHG_DEBUG]" fmt, ##args)
 #else
 #define	midas_debug(fmt, args...)
 #endif /* OPLUS_MIDAS_CHG_DEBUG */
@@ -6491,7 +6491,7 @@ void oplus_check_ovp_status(struct oplus_chg_chip *chg)
 		pr_info("chg->hw_detected:%d return\n", chg->hw_detected);
 		return;
 	}
-	chg_err("oplus_check_ovp_status vph:%d,vbus:%d \n", chg->vph_voltage, chg->charger_volt);
+	pr_debug("oplus_check_ovp_status vph:%d,vbus:%d\n", chg->vph_voltage, chg->charger_volt);
 	volt_diff = chg->vph_voltage - chg->charger_volt;
 	if ((volt_diff > VOLT_LOW_DIFF_VALUE) && (volt_diff < VOLT_HIGH_DIFF_VALUE)
 		&& ((chg->charger_volt >= VOLT_LOW_VBUS_VALUE) && (chg->charger_volt <= VOLT_HIGH_VBUS_VALUE))
@@ -6532,7 +6532,7 @@ static void oplus_check_battery_vol_diff(struct oplus_chg_chip *chg)
 		vbat_cell_min = 3800;
 	}
 	vbat_cell_min = pval.intval;
-	pr_info("bat vol:(%d,%d)\n", vbat_cell_max, vbat_cell_min);
+	pr_debug("bat vol:(%d,%d)\n", vbat_cell_max, vbat_cell_min);
 	if (abs(vbat_cell_max - vbat_cell_min) > ALLOW_DIFF_VALUE) {
 		chg->check_battery_vol_count++;
 		if (chg->check_battery_vol_count > 5) {
@@ -7938,8 +7938,11 @@ static void oplus_chg_kpoc_power_off_check(struct oplus_chg_chip *chip)
 
 static void oplus_chg_print_log(struct oplus_chg_chip *chip)
 {
+	/* Without a charger these lines only matter at the full log level */
+	int level = chip->charger_exist ? CHG_LOG_CRTI : CHG_LOG_FULL;
+
 	if(chip->vbatt_num == 1){
-		charger_xlog_printk(CHG_LOG_CRTI,
+		charger_xlog_printk(level,
 			" CHGR[ %d / %d / %d / %d / %d ], "
 			"BAT[ %d / %d / %d / %d / %d / %d ], "
 			"GAUGE[ %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d / %d /], "
@@ -7962,10 +7965,12 @@ static void oplus_chg_print_log(struct oplus_chg_chip *chip)
 			chip->otg_switch, chip->mmi_chg, chip->boot_reason, chip->boot_mode,
 			chip->chargerid_volt, chip->chargerid_volt_got, chip->shell_temp);
 	}else{
-		if (chip->prop_status != POWER_SUPPLY_STATUS_CHARGING) {
+		/* The dump reads the gauge many times over I2C, only to print it */
+		if (enable_charger_log >= CHG_LOG_FULL &&
+		    chip->prop_status != POWER_SUPPLY_STATUS_CHARGING) {
 			oplus_gauge_dump_register();
 		}
-		charger_xlog_printk(CHG_LOG_CRTI,
+		charger_xlog_printk(level,
 			"CHGR[ %d / %d / %d / %d / %d ],"
 			"BAT[ %d / %d / %d / %d / %d / %d ],"
 			"GAUGE[ %d / %d / %d / %d / %d / %d / %d / %d / %d ],"
