@@ -735,7 +735,7 @@ static enum tfa_error tfa98xx_tfa_start(struct tfa98xx *tfa98xx, int next_profil
 		start_time = ktime_get_boottime();
 	}
 
-	dev_info(&tfa98xx->i2c->dev, "tfa98xx_tfa_start enter\n");
+	dev_dbg(&tfa98xx->i2c->dev, "tfa98xx_tfa_start enter\n");
 
 	err = tfa_dev_start(tfa98xx->tfa, next_profile, vstep);
 
@@ -2262,7 +2262,7 @@ static int tfa98xx_set_profile(struct snd_kcontrol *kcontrol,
 		pr_err("tfa98xx: sample rate [%d] not supported for this mixer profile [%d].\n", tfa98xx->rate, new_profile);
 		return 0;
 	}
-	pr_info("selected container profile [%d]\n", prof_idx);
+	pr_debug("selected container profile [%d]\n", prof_idx);
 
 	/* update mixer profile */
 	tfa98xx_mixer_profile = new_profile;
@@ -2477,7 +2477,7 @@ static int tfa98xx_set_stereo_ctl(struct snd_kcontrol *kcontrol,
 	#ifdef OPLUS_FEATURE_SPEAKER_MUTE
 	selector_for_speaker_mute = ucontrol->value.integer.value[0];
 	#endif/*OPLUS_FEATURE_SPEAKER_MUTE*/
-	pr_info("%s: selector = %d\n", __func__, selector);
+	pr_debug("%s: selector = %d\n", __func__, selector);
 
 	mutex_lock(&tfa98xx_mutex);
 	list_for_each_entry(tfa98xx, &tfa98xx_device_list, list) {
@@ -2614,7 +2614,7 @@ static int tfa98xx_set_check_feedback(struct snd_kcontrol *kcontrol,
 		}
 	}
 */
-	pr_info("%s: need_chk = %d\n", __func__, need_chk);
+	pr_debug("%s: need_chk = %d\n", __func__, need_chk);
 	g_chk_err = need_chk;
 
 	if (0 == need_chk) {
@@ -2630,7 +2630,7 @@ static int tfa98xx_get_check_feedback(struct snd_kcontrol *kcontrol,
 							struct snd_ctl_elem_value *ucontrol)
 {
 	ucontrol->value.integer.value[0] = g_chk_err;
-	pr_info("%s: g_chk_err = %d\n", __func__, g_chk_err);
+	pr_debug("%s: g_chk_err = %d\n", __func__, g_chk_err);
 
 	return 0;
 }
@@ -2655,7 +2655,7 @@ static int tfa98xx_check_speaker_status(struct tfa98xx *tfa98xx)
 					FW_PAR_ID_GET_STATUS_CHANGE, 6, (unsigned char *)buffer);
 		mutex_unlock(&tfa98xx->dsp_lock);
 
-		pr_info("%s: ret=%d, get value=%d\n", __func__, err, buffer[2]);
+		pr_debug("%s: ret=%d, get value=%d\n", __func__, err, buffer[2]);
 
 		if (err == Tfa98xx_Error_Ok) {
 			if (buffer[2] & 0x6) {
@@ -3619,7 +3619,7 @@ static void tfa98xx_dsp_init(struct tfa98xx *tfa98xx)
 		return;
 	}
 
-	dev_info(&tfa98xx->i2c->dev, "tfa98xx_dsp_init enter\n");
+	dev_dbg(&tfa98xx->i2c->dev, "tfa98xx_dsp_init enter\n");
 
 	mutex_lock(&tfa98xx->dsp_lock);
 
@@ -3667,7 +3667,7 @@ static void tfa98xx_dsp_init(struct tfa98xx *tfa98xx)
 
 			/* Subsystem ready, tfa init complete */
 			tfa98xx->dsp_init = TFA98XX_DSP_INIT_DONE;
-			dev_info(&tfa98xx->i2c->dev,
+			dev_dbg(&tfa98xx->i2c->dev,
 						"tfa_dev_start success (%d)\n",
 						tfa98xx->init_count);
 			/* cancel other pending init works */
@@ -3721,7 +3721,7 @@ static void tfa98xx_dsp_init(struct tfa98xx *tfa98xx)
 				tfa_dev_set_state(tfa98xx->tfa, TFA_STATE_UNMUTE);
 				#else
 				if (!g_speaker_resistance_fail) {
-					pr_info("set umute state\n");
+					pr_debug("set umute state\n");
 					tfa_dev_set_state(tfa98xx->tfa, TFA_STATE_UNMUTE);
 					if (g_tfa98xx_ana_vol < 16) {
 						ret = tfa98xx_set_ana_volume_v6(tfa98xx->tfa, g_tfa98xx_ana_vol);
@@ -4052,7 +4052,7 @@ static int tfa98xx_hw_params(struct snd_pcm_substream *substream,
 
 	/* Supported */
 	rate = params_rate(params);
-	pr_info("Requested rate: %d, sample size: %d, physical size: %d\n",
+	pr_debug("Requested rate: %d, sample size: %d, physical size: %d\n",
 			rate, snd_pcm_format_width(params_format(params)),
 			snd_pcm_format_physical_width(params_format(params)));
 
@@ -4065,7 +4065,7 @@ static int tfa98xx_hw_params(struct snd_pcm_substream *substream,
 		pr_err("tfa98xx: invalid sample rate %d.\n", rate);
 		return -EINVAL;
 	}
-	pr_info("mixer profile:container profile = [%d:%d]\n", tfa98xx_mixer_profile, prof_idx);
+	pr_debug("mixer profile:container profile = [%d:%d]\n", tfa98xx_mixer_profile, prof_idx);
 
 
 	/* update 'real' profile (container profile) */
@@ -4087,7 +4087,7 @@ static enum Tfa98xx_Error tfa98xx_adsp_send_calib_values(void)
 
 	/* if the calibration value was sent to host DSP, we clear flag only (stereo case). */
 	if ((tfa98xx_device_count > 1) && (tfa98xx_device_count == bytes[0])) {
-		pr_info("The calibration value was sent to host DSP.\n");
+		pr_debug("The calibration value was sent to host DSP.\n");
 		bytes[0] = 0;
 		return Tfa98xx_Error_Ok;
 	}
@@ -4109,7 +4109,7 @@ static enum Tfa98xx_Error tfa98xx_adsp_send_calib_values(void)
 					nr = 7;
 			}
 			value = tfa_dev_mtp_get(tfa, TFA_MTP_RE25);
-			pr_info("Device 0x%x, nr %d, cal value is %d\n", tfa98xx->i2c->addr, nr, value);
+			pr_debug("Device 0x%x, nr %d, cal value is %d\n", tfa98xx->i2c->addr, nr, value);
 			dsp_cal_value = (value * 65536) / 1000;
 
 
@@ -4124,7 +4124,7 @@ static enum Tfa98xx_Error tfa98xx_adsp_send_calib_values(void)
 	if (1 == tfa98xx_device_count) {
 		memcpy(&bytes[7], &bytes[4], sizeof(char)*3);
 	}
-	pr_info("tfa98xx_device_count=%d  bytes[0]=%d\n", tfa98xx_device_count, bytes[0]);
+	pr_debug("tfa98xx_device_count=%d  bytes[0]=%d\n", tfa98xx_device_count, bytes[0]);
 
 	/* we will send it to host DSP algorithm once calibraion value loaded from all device. */
 	if (tfa98xx_device_count == bytes[0]) {
@@ -4132,7 +4132,7 @@ static enum Tfa98xx_Error tfa98xx_adsp_send_calib_values(void)
 		bytes[2] = 0x81;
 		bytes[3] = 0x05;
 
-		pr_info("calibration value send to host DSP.\n");
+		pr_debug("calibration value send to host DSP.\n");
 		ret = send_tfa_cal_in_band(&bytes[1], sizeof(bytes) - 1);
 		#ifdef OPLUS_FEATURE_FADE_IN
 		tfa98xx_dsp_cmd = 1;
@@ -4170,7 +4170,7 @@ static int tfa98xx_mute(struct snd_soc_dai *dai, int mute, int stream)
 	struct snd_soc_component *component = dai->component;
 	struct tfa98xx *tfa98xx = snd_soc_component_get_drvdata(component);
 
-	dev_info(&tfa98xx->i2c->dev, "%s: state: %d\n", __func__, mute);
+	dev_dbg(&tfa98xx->i2c->dev, "%s: state: %d\n", __func__, mute);
 
 	if (no_start) {
 		pr_info("no_start parameter set no tfa_dev_start or tfa_dev_stop, returning\n");
@@ -4252,7 +4252,7 @@ static int tfa98xx_mute(struct snd_soc_dai *dai, int mute, int stream)
 			                   &tfa98xx->init_work, 0);
 		#else /* OPLUS_ARCH_EXTENDS */
 		if (tfa98xx->dsp_init != TFA98XX_DSP_INIT_PENDING) {
-			dev_info(&tfa98xx->i2c->dev, "tfa98xx->flags:0x%x\n", tfa98xx->flags);
+			dev_dbg(&tfa98xx->i2c->dev, "tfa98xx->flags:0x%x\n", tfa98xx->flags);
 			if (tfa98xx->flags & TFA98XX_FLAG_CHIP_SELECTED) {
 				tfa98xx_dsp_init(tfa98xx);
 			}
