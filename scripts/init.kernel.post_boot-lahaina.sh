@@ -217,8 +217,8 @@ for d in $SOC/*lat/devfreq/*lat $SOC/*latfloor/devfreq/*latfloor; do
 	esac
 done
 
-# Storage: keep the clock of the UFS controller up
-w /sys/class/scsi_host/host0/../../../clkscale_enable 0
+# Storage: let the clock of the UFS controller follow the load
+w /sys/class/scsi_host/host0/../../../clkscale_enable 1
 
 # Sleep
 w /sys/module/lpm_levels/parameters/sleep_disabled N
