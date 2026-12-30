@@ -20,6 +20,8 @@
 #include <linux/filter.h>
 #include <linux/bpf.h>
 #include <linux/bpf_trace.h>
+#include <linux/fdtable.h>
+#include <linux/file.h>
 #include <linux/kstrtox.h>
 #include <linux/xattr.h>
 #include <linux/security.h>
@@ -493,11 +495,79 @@ static int bpf_iter_link_pin_kernel(struct dentry *parent,
 	return ret;
 }
 
+#ifdef CONFIG_BPF_ANDROID_GPU_MEM_FALLBACK
+/*
+ * The map is created when the BPF loader of Android pins its objects. By then
+ * bpffs and its security labels are ready.
+ */
+static int bpf_pin_android_gpu_mem_map(const struct path *path)
+{
+	struct bpf_map *map;
+	struct dentry *dentry;
+	int fd, ret;
+
+	dentry = simple_start_creating(path->dentry, "map_gpuMem_gpu_mem_total_map");
+	/* An object supplied by the ROM belongs to its loader */
+	if (IS_ERR(dentry))
+		return PTR_ERR(dentry) == -EEXIST ? 0 : PTR_ERR(dentry);
+
+	fd = bpf_android_gpu_mem_map_create();
+	if (fd < 0) {
+		ret = fd;
+		goto out;
+	}
+
+	map = bpf_map_get_with_uref(fd);
+	close_fd(fd);
+	if (IS_ERR(map)) {
+		ret = PTR_ERR(map);
+		goto out;
+	}
+
+	ret = bpf_android_gpu_mem_map_register(map);
+	if (!ret)
+		ret = security_path_mknod(path, dentry, S_IFREG | 0640, 0);
+	if (!ret)
+		ret = vfs_mkobj(dentry, S_IFREG | 0640, bpf_mkmap, map);
+	if (ret)
+		bpf_map_put_with_uref(map);
+	else
+		d_inode(dentry)->i_gid = KGIDT_INIT(1003); /* AID_GRAPHICS */
+out:
+	simple_done_creating(dentry);
+	return ret;
+}
+
+static void bpf_init_android_gpu_mem_map(const struct path *path)
+{
+	struct path program;
+	int ret;
+
+	if (path->dentry->d_sb->s_user_ns != &init_user_ns ||
+	    !uid_eq(current_fsuid(), GLOBAL_ROOT_UID))
+		return;
+
+	/* A ROM without the GPU program does not need the map */
+	if (kern_path("/system/etc/bpf/gpuMem.bpf", LOOKUP_FOLLOW, &program))
+		return;
+	path_put(&program);
+
+	ret = bpf_pin_android_gpu_mem_map(path);
+	if (ret)
+		pr_warn_ratelimited("bpffs: no GPU memory map for Android: %d\n", ret);
+}
+#else
+static inline void bpf_init_android_gpu_mem_map(const struct path *path)
+{
+}
+#endif
+
 static int bpf_obj_do_pin(int path_fd, const char __user *pathname, void *raw,
 			  enum bpf_type type)
 {
 	struct dentry *dentry;
 	struct inode *dir;
+	struct path root = {};
 	struct path path;
 	umode_t mode;
 	int ret;
@@ -531,7 +601,18 @@ static int bpf_obj_do_pin(int path_fd, const char __user *pathname, void *raw,
 		ret = -EPERM;
 	}
 out:
+	if (IS_ENABLED(CONFIG_BPF_ANDROID_GPU_MEM_FALLBACK) && !ret) {
+		root.mnt = path.mnt;
+		root.dentry = path.dentry->d_sb->s_root;
+		path_get(&root);
+	}
 	end_creating_path(&path, dentry);
+
+	/* The root is locked in there, so the parent has to be unlocked first */
+	if (root.dentry) {
+		bpf_init_android_gpu_mem_map(&root);
+		path_put(&root);
+	}
 	return ret;
 }
 

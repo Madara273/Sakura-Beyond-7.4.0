@@ -43,6 +43,16 @@ config BPF_SYSCALL
 	  Enable the bpf() system call that allows to manipulate BPF programs
 	  and maps via file descriptors.
 
+config BPF_ANDROID_GPU_MEM_FALLBACK
+	bool "Android GPU memory map without BPF tracing"
+	depends on BPF_SYSCALL && !BPF_EVENTS && QCOM_KGSL=y
+	default y
+	help
+	  Supply the gpuMem accounting map for Android when its program
+	  /system/etc/bpf/gpuMem.bpf cannot run, because the kernel has no
+	  BPF tracing. KGSL feeds the map with the GPU memory of every
+	  process. A map that the ROM has pinned itself is left alone.
+
 config BPF_JIT
 	bool "Enable BPF Just In Time compiler"
 	depends on BPF

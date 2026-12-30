@@ -20,6 +20,7 @@
 #include <linux/irq_work_types.h>
 #include <linux/refcount.h>
 #include <linux/mutex.h>
+#include <linux/notifier.h>
 #include <linux/module.h>
 #include <linux/kallsyms.h>
 #include <linux/capability.h>
@@ -356,6 +357,10 @@ struct bpf_map {
 	 * the map, BPF_MAP_USER_MANY - more than one.
 	 */
 	unsigned long user;
+#ifdef CONFIG_BPF_ANDROID_GPU_MEM_FALLBACK
+	struct notifier_block gpu_mem_notifier;
+	bool gpu_mem_registered;
+#endif
 };
 
 #define BPF_MAP_USER_MANY	1UL
@@ -2948,6 +2953,10 @@ void __bpf_obj_drop_impl(void *p, const struct btf_record *rec, bool percpu);
 
 struct bpf_map *bpf_map_get(u32 ufd);
 struct bpf_map *bpf_map_get_with_uref(u32 ufd);
+#ifdef CONFIG_BPF_ANDROID_GPU_MEM_FALLBACK
+int bpf_android_gpu_mem_map_create(void);
+int bpf_android_gpu_mem_map_register(struct bpf_map *map);
+#endif
 
 /*
  * The __bpf_map_get() and __btf_get_by_fd() functions parse a file
