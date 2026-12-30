@@ -1762,7 +1762,7 @@ static void _iris_reset_out_cmds(void)
 	struct iris_cfg *pcfg = iris_get_cfg();
 	int sum = pcfg->dtsi_cmds_cnt + pcfg->lut_cmds_cnt;
 
-	IRIS_LOGI("%s(), seq = %u, lut = %u, sum = %d", __func__,
+	IRIS_LOGD("%s(), seq = %u, lut = %u, sum = %d", __func__,
 			pcfg->dtsi_cmds_cnt, pcfg->lut_cmds_cnt, sum);
 
 	memset(pcfg->iris_cmds.iris_cmds_buf, 0x00, IRIS_SEQ_LUT_CMDS_LEN * sizeof(struct dsi_cmd_desc));
