@@ -1093,7 +1093,7 @@ static ssize_t proc_dir_control_read(struct file *file, char __user *user_buf,
 		return 0;
 	}
 
-	TPD_INFO("limit_enable is: 0x%x\n", ts->limit_enable);
+	TPD_DETAIL("limit_enable is: 0x%x\n", ts->limit_enable);
 	ret = snprintf(page, PAGESIZE - 1, "%d\n", ts->limit_enable);
 
 	ret = simple_read_from_buffer(user_buf, count, ppos, page, strlen(page));
