@@ -3272,7 +3272,7 @@ enum tfa_error tfa_dev_start(struct tfa_device *tfa, int next_profile, int vstep
 	enum Tfa98xx_Error err = Tfa98xx_Error_Ok;
 	int active_profile = -1;
 
-	pr_info("tfa_dev_start enter\n");
+	pr_debug("tfa_dev_start enter\n");
 
 	/* Get currentprofile */
 	active_profile = tfa_dev_get_swprof(tfa);
@@ -3395,7 +3395,7 @@ enum tfa_error tfa_dev_stop(struct tfa_device *tfa)
 	}
 
 	if (times < total_wait_count) {
-		pr_info("tfa stop: already in PowerDown\n");
+		pr_debug("tfa stop: already in PowerDown\n");
 	} else {
 		pr_info("tfa stop: Not in PowerDown\n");
 	}
