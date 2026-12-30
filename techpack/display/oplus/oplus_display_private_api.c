@@ -2703,6 +2703,9 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 			       int power_mode, void *disp)
 {
 	struct dsi_display *display = disp;
+	/* no crtc while the display is torn down, e.g. restart from always-on */
+	struct drm_crtc_state *cstate = connector->state->crtc ?
+			connector->state->crtc->state : NULL;
 	int rc = 0;
 	struct msm_drm_notifier notifier_data;
 	int blank;
@@ -2768,7 +2771,7 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 		case OPLUS_DISPLAY_AOD_HBM_SCENE:
 
 			/* Skip aod off if fingerprintpress exist */
-			if (!sde_crtc_get_fingerprint_pressed(connector->state->crtc->state)) {
+			if (!sde_crtc_get_fingerprint_pressed(cstate)) {
 				mutex_lock(&display->panel->panel_lock);
 				dsi_display_clk_ctrl(display->dsi_clk_handle,
 						     DSI_CORE_CLK, DSI_CLK_ON);
@@ -2844,7 +2847,7 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 				}
 			}
 			#endif
-			if (sde_crtc_get_fingerprint_mode(connector->state->crtc->state) && oplus_dimlayer_hbm) {
+			if (sde_crtc_get_fingerprint_mode(cstate) && oplus_dimlayer_hbm) {
 				mutex_lock(&display->panel->panel_lock);
 				dsi_display_clk_ctrl(display->dsi_clk_handle,
 							DSI_CORE_CLK, DSI_CLK_ON);
@@ -2870,7 +2873,7 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 				set_oplus_display_scene(OPLUS_DISPLAY_NORMAL_SCENE);
 			}
 		}
-		if (!sde_crtc_get_fingerprint_mode(connector->state->crtc->state)) {
+		if (!sde_crtc_get_fingerprint_mode(cstate)) {
 			oplus_dsi_update_seed_mode(display);
 		}
 
