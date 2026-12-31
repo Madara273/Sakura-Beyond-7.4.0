@@ -15,6 +15,7 @@
 #include "oplus_display_private_api.h"
 #include "oplus_display_panel.h"
 #include "oplus_adfr.h"
+#include "oplus_dc_diming.h"
 
 #define DSI_PANEL_OPLUS_DUMMY_VENDOR_NAME  "PanelVendorDummy"
 #define DSI_PANEL_OPLUS_DUMMY_MANUFACTURE_NAME  "dummy1024"
@@ -282,6 +283,14 @@ static int oplus_get_panel_brightness_to_alpha(void)
 		} else {
 			DSI_ERR("invalid p_apollo_backlight\n");
 		}
+	}
+
+	if (oplus_dimlayer_hbm && oplus_fod_normal_light(display->panel)) {
+		/* The table is for HBM, at the top of the normal range nothing is dimmed */
+		int top = 255 - bl_to_alpha(display->panel->bl_config.bl_normal_max_level);
+		int open = 255 - bl_to_alpha(display->panel->bl_config.bl_level);
+
+		return 255 - open * 255 / max(top, 1);
 	}
 
 	return brightness_to_alpha(display->panel->bl_config.bl_level);

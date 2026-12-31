@@ -505,6 +505,21 @@ static int fingerprint_wait_vsync(struct drm_encoder *drm_enc, struct dsi_panel 
 
 extern struct dc_apollo_pcc_sync dc_apollo;
 
+/*
+ * Light the sensor of the AMB655X at the top of the normal range instead of
+ * HBM, where the panel shows dark colors purple. The sensor gets less light.
+ */
+static bool fod_normal_light = true;
+module_param(fod_normal_light, bool, 0644);
+
+bool oplus_fod_normal_light(const struct dsi_panel *panel)
+{
+	return READ_ONCE(fod_normal_light) &&
+		!strcmp(panel->oplus_priv.vendor_name, "AMB655X") &&
+		get_oplus_display_scene() == OPLUS_DISPLAY_NORMAL_SCENE &&
+		panel->bl_config.bl_level <= panel->bl_config.bl_normal_max_level;
+}
+
 int sde_connector_update_hbm(struct drm_connector *connector)
 {
 	struct sde_connector *c_conn = to_sde_connector(connector);
@@ -668,7 +683,11 @@ int sde_connector_update_hbm(struct drm_connector *connector)
 							}
 						}
 						SDE_ATRACE_BEGIN("DSI_CMD_HBM_ON");
-						rc = dsi_panel_tx_cmd_set(dsi_display->panel, DSI_CMD_HBM_ON);
+						if (oplus_fod_normal_light(panel))
+							rc = mipi_dsi_dcs_set_display_brightness_large(&panel->mipi_device,
+									panel->bl_config.bl_normal_max_level);
+						else
+							rc = dsi_panel_tx_cmd_set(dsi_display->panel, DSI_CMD_HBM_ON);
 						SDE_ATRACE_END("DSI_CMD_HBM_ON");
 				} else if (!strcmp(dsi_display->panel->oplus_priv.vendor_name, "AMS662ZS01")) {
 					fingerprint_wait_vsync(c_conn->encoder, dsi_display->panel);
