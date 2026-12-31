@@ -25,7 +25,8 @@ EXTRA_CFLAGS += -I../hal/phydm -I$(srctree)/drivers/staging/rtl8188eus/hal/phydm
 EXTRA_CFLAGS += -I../platform -I$(srctree)/drivers/staging/rtl8188eus/platform
 
 EXTRA_LDFLAGS += --strip-debug
-EXTRA_CFLAGS += -std=gnu89
+EXTRA_CFLAGS += -DCONFIG_LITTLE_ENDIAN
+EXTRA_CFLAGS += -DCONFIG_IOCTL_CFG80211 -DRTW_USE_CFG80211_STA_EVENT
 
 CONFIG_AUTOCFG_CP = n
 
@@ -99,7 +100,7 @@ CONFIG_RTW_SDIO_PM_KEEP_POWER = y
 ###################### MP HW TX MODE FOR VHT #######################
 CONFIG_MP_VHT_HW_TX_MODE = n
 ###################### Platform Related #######################
-CONFIG_PLATFORM_I386_PC = y
+CONFIG_PLATFORM_I386_PC = n
 CONFIG_PLATFORM_ARM_RPI = n
 CONFIG_PLATFORM_ARM64_RPI = n
 CONFIG_PLATFORM_ANDROID_X86 = n
@@ -2064,26 +2065,8 @@ endif
 
 obj-$(CONFIG_RTL8188EU) := $(MODULE_NAME).o
 
-# Support for kernel 6.15+ configuration
-KVER = $(shell uname -r)
-KMAJ = $(shell echo $(KVER) | \
-sed -e 's/^\([0-9][0-9]*\)\.[0-9][0-9]*\.[0-9][0-9]*.*/\1/')
-KMIN = $(shell echo $(KVER) | \
-sed -e 's/^[0-9][0-9]*\.\([0-9][0-9]*\)\.[0-9][0-9]*.*/\1/')
-KREV = $(shell echo $(KVER) | \
-sed -e 's/^[0-9][0-9]*\.[0-9][0-9]*\.\([0-9][0-9]*\).*/\1/')
-GET_KERNEL_VERSION = $(shell \
-echo test | awk '{if($(KMAJ) < $(1)) {print 0} else { \
-if($(KMAJ) > $(1)) {print 1} else { \
-if($(KMIN) < $(2)) {print 0} else { \
-if($(KMIN) > $(2)) {print 1} else { \
-if($(KREV) < $(3)) {print 0} else { print 1 } \
-}}}}}' \
-)
-
-ifeq ($(call GET_KERNEL_VERSION,6,15,0),1)
-ccflags-y = $(EXTRA_CFLAGS)
-endif
+# The kernel stopped to read EXTRA_CFLAGS in 6.15.
+ccflags-y += $(EXTRA_CFLAGS)
 
 else
 
