@@ -222,6 +222,18 @@ typedef void *timer_hdl_context;
 
 typedef unsigned long systime;
 
+/* ndo_do_ioctl is gone since 7.4 */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+	#define rtw_ndo_ioctl	ndo_eth_ioctl
+#else
+	#define rtw_ndo_ioctl	ndo_do_ioctl
+#endif
+
+/* strncpy() is gone since 7.2 */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 2, 0))
+	#include "linux/istring.h"
+#endif
+
 /* Since 5.15 dev_addr is const and shadowed; writes must go through the API */
 static inline void rtw_netdev_addr_set(struct net_device *ndev, const u8 *addr)
 {

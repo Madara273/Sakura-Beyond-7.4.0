@@ -23,6 +23,12 @@
 
 #ifdef CONFIG_IOCTL_CFG80211
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+typedef enum nl80211_key_type rtw_key_type_t;
+#else
+typedef bool rtw_key_type_t;
+#endif
+
 #ifndef DBG_RTW_CFG80211_STA_PARAM
 #define DBG_RTW_CFG80211_STA_PARAM 0
 #endif
@@ -1677,7 +1683,7 @@ static int cfg80211_rtw_add_key(struct wiphy *wiphy
 #endif
 	, u8 key_index
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
-	, bool pairwise
+	, rtw_key_type_t pairwise
 #endif
 	, const u8 *mac_addr, struct key_params *params)
 {
@@ -1832,7 +1838,7 @@ static int cfg80211_rtw_get_key(struct wiphy *wiphy
 #endif
 								,u8 keyid
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
-								,bool pairwise
+								,rtw_key_type_t pairwise
 #endif
 								,const u8 *mac_addr, void *cookie
 								,void (*callback)(void *cookie, struct key_params *))
@@ -2009,7 +2015,7 @@ static int cfg80211_rtw_del_key(struct wiphy *wiphy
 #endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
 								,u8 key_index
-								,bool pairwise
+								,rtw_key_type_t pairwise
 								,const u8 *mac_addr)
 #else	/* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
 								,u8 key_index
@@ -6525,7 +6531,10 @@ static s32 cfg80211_rtw_remain_on_channel(struct wiphy *wiphy
 	is_p2p_find = (duration < (pwdinfo->ext_listen_interval)) ? _TRUE : _FALSE;
 #endif
 
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(7, 3, 0))
+	/* Newer kernels hand out the cookie and wait for the same one. */
 	*cookie = ATOMIC_INC_RETURN(&pcfg80211_wdinfo->ro_ch_cookie_gen);
+#endif
 
 	RTW_INFO(FUNC_ADPT_FMT"%s ch:%u duration:%d, cookie:0x%llx\n"
 		, FUNC_ADPT_ARG(padapter), wdev == wiphy_to_pd_wdev(wiphy) ? " PD" : ""
@@ -7168,7 +7177,9 @@ static int cfg80211_rtw_mgmt_tx(struct wiphy *wiphy,
 	pwdev_priv = adapter_wdev_data(padapter);
 
 	/* cookie generation */
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(7, 3, 0))
 	*cookie = pwdev_priv->mgmt_tx_cookie++;
+#endif
 
 #ifdef CONFIG_DEBUG_CFG80211
 	RTW_INFO(FUNC_ADPT_FMT"%s len=%zu, ch=%d"
