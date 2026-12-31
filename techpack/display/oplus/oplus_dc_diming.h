@@ -21,6 +21,7 @@
 int sde_connector_update_backlight(struct drm_connector *connector, bool post);
 
 int sde_connector_update_hbm(struct drm_connector *connector);
+bool oplus_fod_normal_light(const struct dsi_panel *panel);
 
 int oplus_seed_bright_to_alpha(int brightness);
 
