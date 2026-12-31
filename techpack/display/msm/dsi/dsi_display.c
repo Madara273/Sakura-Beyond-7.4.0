@@ -5877,6 +5877,13 @@ int dsi_display_cont_splash_config(void *dsi_display)
 	iris_control_pwr_regulator(true);
 #endif
 
+	/*
+	 * The bootloader has left the panel on. Without this the first AOD after
+	 * a boot does not look like a screen off, and the touch panel is not told
+	 * to switch to its gestures.
+	 */
+	display->panel->power_mode = SDE_MODE_DPMS_ON;
+
 	mutex_unlock(&display->display_lock);
 
 	/* Set the current brightness level */
