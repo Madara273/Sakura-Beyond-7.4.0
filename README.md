@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/sakura-banner.png" alt="Sakura Kernel, dark banner with cherry blossoms in front of a pink moon" width="100%">
+  <img src="assets/sakura-banner.png" alt="Sakura Beyond kernel, Linux 7.4, dark portrait with cherry blossoms in the eyes" width="100%">
 </p>
 
 <p align="center">
