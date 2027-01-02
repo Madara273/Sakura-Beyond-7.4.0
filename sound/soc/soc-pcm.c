@@ -2736,6 +2736,10 @@ static int soc_dpcm_fe_runtime_update(struct snd_soc_pcm_runtime *fe, int new)
 
 	for_each_pcm_streams(stream) {
 
+		/* A shared DAI can be active in a direction this FE lacks. */
+		if (!snd_soc_dpcm_get_substream(fe, stream))
+			continue;
+
 		/* skip if FE doesn't have playback/capture capability */
 		if (!snd_soc_dai_stream_valid(snd_soc_rtd_to_cpu(fe, 0),   stream) ||
 		    !snd_soc_dai_stream_valid(snd_soc_rtd_to_codec(fe, 0), stream))
